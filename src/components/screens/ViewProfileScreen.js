@@ -8,7 +8,7 @@ import { BLOCK_EFFECT_KEYS } from '../../utils/safety';
 import { confirmUnblock } from '../../utils/blockActions';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, requestFailureText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import { BookingsIcon, GlobeIcon, LinkIcon, HeartIcon } from '../../utils/icons';
 import ConnectionChoiceModal from '../common/ConnectionChoiceModal';
@@ -323,7 +323,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
 
       // Only show alert for non-limit errors
       console.error('Connection request failed:', error);
-      if (!isVerificationGate(error)) appAlert(t('search.failedToSendRequest'));
+      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
     } finally {
       setActionBusy(false);
     }
@@ -413,7 +413,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
       }
 
       // Only show alert for non-limit errors
-      if (!isVerificationGate(error)) appAlert(t('search.failedToSendRequest'));
+      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
     } finally {
       setActionBusy(false);
     }

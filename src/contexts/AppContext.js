@@ -709,8 +709,10 @@ export const AppProvider = ({ children }) => {
     }
 
     try {
-      // Send connection request to backend
-      await apiService.sendConnectionRequest(user.id, profileId, message);
+      // Send connection request to backend. The request also likes the
+      // profile (server side); say so when that like arms a travel alert.
+      const sent = await apiService.sendConnectionRequest(user.id, profileId, message);
+      if (sent?.liked) announceTravelAlert(sent.liked, true);
 
       // Reload profile data to get updated sent requests
       await reloadProfileData();

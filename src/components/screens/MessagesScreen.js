@@ -8,17 +8,27 @@ import LoadingGlobe from '../common/LoadingGlobe';
 import { getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import CountBadge from '../common/CountBadge';
+import Modal from '../common/Modal';
+import { FilterButton } from '../common/FilterSheet';
+import RequestFilterSetting, { REQUEST_FILTER_DEFAULT, canSetRequestFilter } from '../common/RequestFilterSetting';
 
 const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = true }) => {
   const { user, getConversations, acceptRequest, declineRequest } = useAppContext();
   const { t } = useLanguage();
   const [conversations, setConversations] = useState([]);
   const [connectionRequests, setConnectionRequests] = useState([]);
+  // Requests that didn't pass a venue's/promoter's request filter: a folder
+  // of their own, never in the tab count or the nav badge.
+  const [filteredRequests, setFilteredRequests] = useState([]);
   // Agencies asking this artist to confirm they know them, plus what was
   // recently answered — so a mis-tap is findable and reversible.
   const [vouches, setVouches] = useState({ pending: [], answered: [] });
   const [vouchBusy, setVouchBusy] = useState(null);
   const [activeTab, setActiveTab] = useState('messages'); // 'messages' or 'requests'
+  const [showFiltered, setShowFiltered] = useState(false);
+  const [showFilterPicker, setShowFilterPicker] = useState(false);
+  // Venues and promoters choose, right here, which artists' requests reach the list.
+  const canFilter = canSetRequestFilter(user?.role);
 
   // A notification whose subject lives on the Requests sub-tab has to land
   // there; opening the Messages tab alone shows a conversation list the item
@@ -97,6 +107,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
 
       setConversations(convos);
       setConnectionRequests(requestsData.requests || []);
+      setFilteredRequests(requestsData.filteredRequests || []);
       setVouches({ pending: vouchData.vouches || [], answered: vouchData.answered || [] });
       setDataLoaded(true);
     } catch (error) {
@@ -197,6 +208,64 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
 
   const totalUnread = conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
 
+  const respond = async (request, accept) => {
+    const id = request.requestId;
+    if (request.type === 'REPRESENTATION_REQUEST') {
+      await (accept ? apiService.acceptRepresentationRequest(id) : apiService.declineRepresentationRequest(id));
+    } else {
+      await (accept ? acceptRequest(id) : declineRequest(id));
+    }
+    await fetchData(); // Refresh the requests list
+  };
+  const nothingPending = !connectionRequests.length && !filteredRequests.length
+    && !vouches.pending.length && !vouches.answered.length;
+
+  // inFolder: a filtered request, drawn quieter inside its folder with the
+  // artist's genres, so the venue sees why it landed there.
+  const renderRequest = (request, inFolder = false) => (
+    <div
+      key={request.requestId}
+      className={`rounded-2xl border p-3.5 cursor-pointer ${inFolder ? 'border-white/[0.06] bg-white/[0.02]' : 'border-white/10 bg-[#0a0a0e]'}
+                 transition-colors hover:border-infrared/40 hover:bg-[#111117]`}
+      onClick={() => onOpenChat && onOpenChat(request.profile)}
+    >
+      <div className="flex items-center gap-3">
+        <div className={`message-avatar shrink-0 ${getAvatarClass(request.profile.role)}`}>
+          {request.profile.avatar ? (
+            <img src={request.profile.avatar} alt={request.profile.name} />
+          ) : (
+            getInitial(request.profile.name)
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-[15px] font-medium text-white truncate">{request.profile.name}</h3>
+          {inFolder && request.profile.genres?.length > 0 ? (
+            <p className="text-[11px] text-white/35 truncate mt-0.5">{request.profile.genres.join(' · ')}</p>
+          ) : null}
+          <p className="text-xs text-white/50 truncate mt-0.5">
+            {request.type === 'REPRESENTATION_REQUEST'
+              ? t('messages.representationRequest')
+              : (request.message || t('messages.connectionRequest'))}
+          </p>
+        </div>
+      </div>
+      <div className="flex gap-2 mt-3">
+        <button
+          className="btn btn-sm btn-primary flex-1"
+          onClick={(e) => { e.stopPropagation(); respond(request, true); }}
+        >
+          {t('messages.accept')}
+        </button>
+        <button
+          className="btn btn-sm btn-outline flex-1"
+          onClick={(e) => { e.stopPropagation(); respond(request, false); }}
+        >
+          {t('messages.decline')}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="screen active messages-screen relative isolate">
       {/* faint engineering grid fading from the top (quiet-premium backdrop) */}
@@ -285,6 +354,19 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
           // Requests Tab — vouch requests, connection/representation requests,
           // then anything recently answered that can still be reversed.
           <>
+          {canFilter && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 text-[12px] text-white/50 truncate">
+                  {t('requestFilter.title')}: <span className="text-white/80">{t(`requestFilter.${user?.requestFilter || REQUEST_FILTER_DEFAULT}.label`)}</span>
+                </span>
+                <FilterButton label={t('requestFilter.title')} onClick={() => setShowFilterPicker(true)} />
+              </div>
+              <Modal isOpen={showFilterPicker} onClose={() => setShowFilterPicker(false)} title={t('requestFilter.title')}>
+                <RequestFilterSetting onSaved={() => setShowFilterPicker(false)} />
+              </Modal>
+            </>
+          )}
           {vouches.pending.map((v) => (
             <div key={v.id} className="rounded-2xl border border-white/10 bg-[#0a0a0e] p-3.5">
               <div className="flex items-center gap-3">
@@ -345,64 +427,32 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
             </div>
           ))}
 
-            {connectionRequests.map(request => (
-              <div
-                key={request.requestId}
-                className="rounded-2xl border border-white/10 bg-[#0a0a0e] p-3.5 cursor-pointer
-                           transition-colors hover:border-infrared/40 hover:bg-[#111117]"
-                onClick={() => onOpenChat && onOpenChat(request.profile)}
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`message-avatar shrink-0 ${getAvatarClass(request.profile.role)}`}>
-                    {request.profile.avatar ? (
-                      <img src={request.profile.avatar} alt={request.profile.name} />
-                    ) : (
-                      getInitial(request.profile.name)
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-[15px] font-medium text-white truncate">{request.profile.name}</h3>
-                    <p className="text-xs text-white/50 truncate mt-0.5">
-                      {request.type === 'REPRESENTATION_REQUEST'
-                        ? t('messages.representationRequest')
-                        : (request.message || t('messages.connectionRequest'))}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-2 mt-3">
-                  <button
-                    className="btn btn-sm btn-primary flex-1"
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      if (request.type === 'REPRESENTATION_REQUEST') {
-                        await apiService.acceptRepresentationRequest(request.requestId);
-                      } else {
-                        await acceptRequest(request.requestId);
-                      }
-                      await fetchData(); // Refresh the requests list
-                    }}
-                  >
-                    {t('messages.accept')}
-                  </button>
-                  <button
-                    className="btn btn-sm btn-outline flex-1"
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      if (request.type === 'REPRESENTATION_REQUEST') {
-                        await apiService.declineRepresentationRequest(request.requestId);
-                      } else {
-                        await declineRequest(request.requestId);
-                      }
-                      await fetchData(); // Refresh the requests list
-                    }}
-                  >
-                    {t('messages.decline')}
-                  </button>
-                </div>
-              </div>
-            ))}
+            {connectionRequests.map((r) => renderRequest(r))}
 
-            {connectionRequests.length === 0 && vouches.pending.length === 0 && vouches.answered.length === 0 && (
+            {filteredRequests.length > 0 && (
+              <div className="mt-2 rounded-2xl border border-white/[0.07] bg-[#08080b]">
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-between px-3.5 py-3 text-left"
+                  onClick={() => setShowFiltered((v) => !v)}
+                  aria-expanded={showFiltered}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[13px] text-white/70">{t('messages.filteredRequests', { count: filteredRequests.length })}</span>
+                    <span className="block text-[11px] text-white/35 mt-0.5">{t('messages.filteredRequestsHint')}</span>
+                  </span>
+                  <span className="shrink-0 text-white/40 text-xs ml-3">{showFiltered ? '−' : '+'}</span>
+                </button>
+                {/* No InlineDrawer: its height cap would clip a long folder. */}
+                {showFiltered && (
+                  <div className="flex flex-col gap-2.5 px-2.5 pb-2.5">
+                    {filteredRequests.map((r) => renderRequest(r, true))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {nothingPending && (
               <p className="text-center text-sm text-white/40 py-16">{t('messages.noPendingRequests')}</p>
             )}
           </>

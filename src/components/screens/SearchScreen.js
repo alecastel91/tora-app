@@ -2,7 +2,7 @@ import AgencyTeamSheet, { AgencySearchCard } from '../common/AgencyTeamSheet';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, requestFailureText } from '../../utils/errors';
 import { zones, countriesByZone, citiesByCountry, genresList } from '../../data/profiles';
 import { HeartIcon, FilterIcon, SlashCircleIcon, SearchIcon, GlobeIcon, ListIcon } from '../../utils/icons';
 import LikeConnectTip from '../common/LikeConnectTip';
@@ -30,7 +30,7 @@ const NEAR_RADII = [25, 50, 100, 300];
 const DEFAULT_NEAR_KM = 100;
 
 const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, accountUser }) => {
-  const { user, likedProfiles, toggleLike, sentRequests, sendConnectionRequest, connectedUsers, receivedRequests, acceptRequest, declineRequest } = useAppContext();
+  const { user, likedProfiles, toggleLike, sentRequests, sendConnectionRequest, connectedUsers, receivedRequests } = useAppContext();
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   // What the globe has open (a city or a country); carried into the list
@@ -61,13 +61,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   const [hasSearched, setHasSearched] = useState(false);
   const [viewingProfile, setViewingProfile] = useState(null);
   const [showMessageModal, setShowMessageModal] = useState(false);
-  const [showReviewModal, setShowReviewModal] = useState(false);
   const [showConnectionChoice, setShowConnectionChoice] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [profilesLoaded, setProfilesLoaded] = useState(false); // Track if profiles loaded
-  const [reviewingRequest, setReviewingRequest] = useState(null);
   const [showLikeLimitModal, setShowLikeLimitModal] = useState(false);
   const [likeLimitData, setLikeLimitData] = useState(null);
   const [showConnectionLimitModal, setShowConnectionLimitModal] = useState(false);
@@ -424,7 +422,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
 
       // Only show alert for non-limit errors
       console.error('Connection request failed:', error);
-      if (!isVerificationGate(error)) appAlert(t('search.failedToSendRequest'));
+      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
     }
   };
 
@@ -433,64 +431,6 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     // onNavigateToMessages as well used to undo it — tab navigation closes
     // overlays, including the chat just opened.
     if (onOpenChat) onOpenChat(profile);
-  };
-
-  const handleReview = async (profile) => {
-    try {
-      const profileId = profile.id;
-      // Fetch the full profile data to get the request details
-      const data = await apiService.getProfileData(user.id);
-
-      // Find the request from this profile
-      const request = (data.requests || []).find(req => {
-        const fromId = req.from.id || req.from;
-        return String(fromId) === String(profileId) && req.type === 'CONNECTION_REQUEST' && req.status === 'PENDING';
-      });
-
-      if (request) {
-        setReviewingRequest(request);
-        setSelectedProfile(profile);
-        setShowReviewModal(true);
-      }
-    } catch (error) {
-      console.error('Error fetching request details:', error);
-    }
-  };
-
-  const handleAcceptRequest = async () => {
-    if (reviewingRequest && selectedProfile) {
-      try {
-        const requestId = reviewingRequest.id;
-        await acceptRequest(requestId);
-        setShowReviewModal(false);
-        setReviewingRequest(null);
-        setSelectedProfile(null);
-
-        // Refetch profiles to update UI
-        await fetchProfiles();
-      } catch (error) {
-        console.error('Error accepting request:', error);
-        appAlert(t('search.failedToAcceptRequest'));
-      }
-    }
-  };
-
-  const handleDeclineRequest = async () => {
-    if (reviewingRequest && selectedProfile) {
-      try {
-        const requestId = reviewingRequest.id;
-        await declineRequest(requestId);
-        setShowReviewModal(false);
-        setReviewingRequest(null);
-        setSelectedProfile(null);
-
-        // Refetch profiles to update UI
-        await fetchProfiles();
-      } catch (error) {
-        console.error('Error declining request:', error);
-        appAlert(t('search.failedToDeclineRequest'));
-      }
-    }
   };
 
   const handleSendMessage = async () => {
@@ -534,7 +474,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         }
 
         // Only show alert for non-limit errors
-        if (!isVerificationGate(error)) appAlert(t('search.failedToSendRequest'));
+        if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
       }
     }
   };
@@ -1059,62 +999,6 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
           }}
           onConnect={handleConnectionChoice}
         />
-      )}
-
-      {/* Review Request Modal */}
-      {showReviewModal && selectedProfile && reviewingRequest && (
-        <OverlayPortal><div className="message-modal-overlay" onClick={() => {
-          setShowReviewModal(false);
-          setSelectedProfile(null);
-          setReviewingRequest(null);
-        }}>
-          <div className="message-modal-bottom" onClick={(e) => e.stopPropagation()}>
-            <h2 className="message-modal-title">{t('search.connectionRequestFrom', { name: selectedProfile.name })}</h2>
-
-            <div className="review-modal-profile">
-              <div className={`result-avatar avatar-${selectedProfile.role.toLowerCase()}`}>
-                {selectedProfile.avatar ? (
-                  <img src={selectedProfile.avatar} alt={selectedProfile.name} />
-                ) : (
-                  selectedProfile.name.charAt(0).toUpperCase()
-                )}
-              </div>
-              <div className="review-modal-info">
-                <h3>{selectedProfile.name}</h3>
-                <p className="result-location">{selectedProfile.location}</p>
-                <span className={`role-badge badge-${selectedProfile.role.toLowerCase()}`}>
-                  {t(`editProfile.${selectedProfile.role.toLowerCase()}`)}
-                </span>
-              </div>
-            </div>
-
-            {reviewingRequest.message && reviewingRequest.message.trim() ? (
-              <div className="review-modal-message">
-                <label>{t('search.messageLabel')}</label>
-                <div className="message-content">{reviewingRequest.message}</div>
-              </div>
-            ) : (
-              <div className="review-modal-message">
-                <p className="system-message-text">{t('search.wantsToConnect', { name: selectedProfile.name })}</p>
-              </div>
-            )}
-
-            <div className="message-modal-actions">
-              <button
-                className="btn btn-outline btn-modal-cancel"
-                onClick={handleDeclineRequest}
-              >
-                {t('search.decline')}
-              </button>
-              <button
-                className="btn btn-primary btn-modal-send"
-                onClick={handleAcceptRequest}
-              >
-                {t('search.accept')}
-              </button>
-            </div>
-          </div>
-        </div></OverlayPortal>
       )}
 
       {/* Like Limit Modal */}

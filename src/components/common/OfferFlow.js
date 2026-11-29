@@ -7,7 +7,7 @@ import { HandshakeIcon, InfoIcon, UserIcon } from '../../utils/icons';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate, connectionLimitOf } from '../../utils/errors';
+import { isVerificationGate, connectionLimitOf, requestFailureText } from '../../utils/errors';
 import { toRepEntries } from '../../utils/representation';
 import apiService from '../../services/api';
 
@@ -105,7 +105,7 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
     } catch (error) {
       const reached = connectionLimitOf(error);
       if (reached) setLimit(reached);
-      else if (!isVerificationGate(error)) appAlert(t('search.failedToSendRequest'));
+      else if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
     } finally {
       setBusy(false);
     }

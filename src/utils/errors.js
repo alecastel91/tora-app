@@ -1,3 +1,5 @@
+import { formatTimestamp } from './dates';
+
 // The identity gate answers with 403 { code: 'VERIFICATION_REQUIRED' }, and
 // api.js turns that into a global `tora:verification-required` event which
 // opens the verification screen. A call site that ALSO shows its own generic
@@ -20,4 +22,15 @@ export function connectionLimitOf(error) {
 export function fillLimitOf(error) {
   const data = error?.response?.data;
   return data?.code === 'FILL_LIMIT' ? { scope: data.scope, limit: data.limit } : null;
+}
+
+// Why a connection request was refused, in the member's language: the
+// 90-day wait after a decline names the date; anything else is the generic
+// "try again".
+export function requestFailureText(error, t) {
+  const data = error?.response?.data;
+  if (data?.code === 'REQUEST_COOLDOWN' && data.retryAt) {
+    return t('search.requestCooldown', { date: formatTimestamp(data.retryAt, t('dateFormat.locale'), { hour: undefined, minute: undefined }) });
+  }
+  return t('search.failedToSendRequest');
 }

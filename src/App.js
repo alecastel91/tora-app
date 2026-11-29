@@ -477,6 +477,7 @@ function App() {
           apiService.getActionSummary(user.id).catch(() => null)
         ]);
 
+        // `requests` leaves out filtered ones (they wait in their folder, never badged).
         const requestsCount = (requestsData.requests || []).length;
         setUnreadMessagesCount((countData.unreadCount || 0) + requestsCount);
 

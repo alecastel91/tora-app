@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate, connectionLimitOf } from '../../utils/errors';
+import { isVerificationGate, connectionLimitOf, requestFailureText } from '../../utils/errors';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import OverlayPortal from './OverlayPortal';
 import ConnectionChoiceModal from './ConnectionChoiceModal';
@@ -29,10 +29,10 @@ const ConnectAction = ({ profile, onMessage, onOpenPremium }) => {
 
   // A 403 limit answer is the one error worth its own modal; the verification
   // gate is handled globally by api.js.
-  const report = (error, fallbackKey) => {
+  const report = (error) => {
     const reached = connectionLimitOf(error);
     if (reached) setLimit(reached);
-    else if (!isVerificationGate(error)) appAlert(t(fallbackKey));
+    else if (!isVerificationGate(error)) appAlert(requestFailureText(error, t));
   };
 
   const start = () => {
@@ -53,7 +53,7 @@ const ConnectAction = ({ profile, onMessage, onOpenPremium }) => {
       appAlert(t('search.connectionRequestSent', { name }));
       setShowChoice(false);
     } catch (error) {
-      report(error, 'search.failedToSendRequest');
+      report(error);
     } finally {
       setBusy(false);
     }
@@ -69,7 +69,7 @@ const ConnectAction = ({ profile, onMessage, onOpenPremium }) => {
       setShowNote(false);
       setNote('');
     } catch (error) {
-      report(error, 'search.failedToSendRequest');
+      report(error);
     } finally {
       setBusy(false);
     }
