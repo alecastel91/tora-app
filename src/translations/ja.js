@@ -111,7 +111,7 @@ const ja = {
     statusOn: "オン",
     statusOff: "オフ",
     linkLabel: "あなたのカレンダーリンク",
-    linkHint: "ギャランティや保留中のオファーが含まれるため、他の人と共有しないでください。共有してしまった場合はリセットしてください。",
+    linkHint: "ギャランティや返答待ちのオファーが含まれるため、他の人と共有しないでください。共有してしまった場合はリセットしてください。",
   },
 
   invoices: {
@@ -561,7 +561,7 @@ const ja = {
     notes: 'メモ',
     theVenue: 'ヴェニュー側',
     theArtist: 'アーティスト側',
-    statusPending: '保留中',
+    statusPending: '返答待ち',
     statusNegotiating: '交渉中',
     statusDeclined: '辞退',
     statusCompleted: '完了',
