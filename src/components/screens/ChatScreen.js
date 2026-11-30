@@ -25,6 +25,7 @@ import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
+import { isNotConnected } from '../../utils/errors';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
 
@@ -494,6 +495,17 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // The message box is only offered to a connected member, so a "not
+  // connected" refusal means the other side removed the connection while this
+  // chat was open. Say so and refresh, so the box gives way to the standing
+  // notice. Returns whether the error was that refusal.
+  const refusedAsNotConnected = (error) => {
+    if (!isNotConnected(error)) return false;
+    appAlert(t('chat.notConnectedNotice', { name: user.name }));
+    reloadProfileData();
+    return true;
+  };
+
   // Optimistic send: the message shows at once (faded until the server has
   // it), sends go out one after another so they keep their order, and a
   // failed one stays in the thread with a retry instead of vanishing.
@@ -508,6 +520,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         fetchMessages(true);
       } catch (error) {
         console.error('Error sending message:', error);
+        // A retry can never get through: drop the bubble instead of offering one.
+        if (refusedAsNotConnected(error)) {
+          setUserMessages(prev => prev.filter(m => m.id !== localId));
+          return;
+        }
         setUserMessages(prev => prev.map(m => (m.id === localId ? { ...m, pending: false, failed: true } : m)));
       }
     });
@@ -562,6 +579,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await fetchMessages();
     } catch (error) {
       console.error('Error sending document:', error);
+      if (refusedAsNotConnected(error)) { setShowDocumentPicker(false); return; }
       appAlert(t('chat.failedToSendDocument'));
     }
   };
@@ -595,6 +613,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await fetchMessages();
     } catch (error) {
       console.error('Error uploading chat attachment:', error);
+      if (refusedAsNotConnected(error)) { setShowDocumentPicker(false); return; }
       appAlert(error.message || t('chat.failedToUploadFile'));
     }
   };
@@ -1515,7 +1534,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                 // Refresh messages to show the new request
                                 await fetchMessages();
                               } catch (err) {
-                                appAlert(err.message || t('chat.failedToSendModificationRequest'));
+                                if (!refusedAsNotConnected(err)) appAlert(err.message || t('chat.failedToSendModificationRequest'));
                               }
                             }
                           }}

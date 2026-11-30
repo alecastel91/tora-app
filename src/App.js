@@ -1161,11 +1161,14 @@ function App() {
                   <div className="usage-header">
                     <span className="usage-label">{t('settingsExtra.likesToday')}</span>
                     <span className="usage-count">
-                      {user?.likesSentToday || 0} / {(() => {
+                      {(() => {
                         const tier = user?.subscriptionTier || 'FREE';
-                        if (tier === 'YEARLY') return '∞';
-                        if (tier === 'MONTHLY') return '5';
-                        return '2'; // FREE or TRIAL
+                        const used = user?.likesSentToday || 0;
+                        if (tier === 'YEARLY') return `${used} / ∞`;
+                        // A connection request likes the profile even at the
+                        // limit, so the count can pass it; show it capped.
+                        const limit = tier === 'MONTHLY' ? 5 : 2; // FREE or TRIAL: 2
+                        return `${Math.min(used, limit)} / ${limit}`;
                       })()}
                     </span>
                   </div>
