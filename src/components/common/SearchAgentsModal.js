@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OverlayPortal from './OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText } from '../../utils/errors';
+import { isVerificationGate, requestFailureText, connectionLimitOf } from '../../utils/errors';
+import { useAppContext } from '../../contexts/AppContext';
+import LimitReachedModal from './LimitReachedModal';
 import { CloseIcon } from '../../utils/icons';
 import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
@@ -10,7 +12,12 @@ import ViewProfileScreen from '../screens/ViewProfileScreen';
 import LoadingGlobe from './LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat }) => {
+const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat, onOpenPremium }) => {
+  // The shared connect path: it announces a travel alert when the request's
+  // like arms one and refreshes the app-wide sent list. currentArtistId is always
+  // the active profile here, which is who that path sends from.
+  const { sendConnectionRequest } = useAppContext();
+  const [connectionLimit, setConnectionLimit] = useState(null);
   const { t } = useLanguage();
   // Desktop v3: your agents beside the search (desktop-v3.css .d3-agents)
   const nativeDesktop = useNativeDesktop();
@@ -311,7 +318,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
       const agentId = selectedAgent.id;
 
       // Send connection request (from currentArtistId to agentId)
-      await apiService.sendConnectionRequest(currentArtistId, agentId, connectionMessage);
+      await sendConnectionRequest(agentId, connectionMessage);
 
       // Update local state to show "Requested" immediately
       setPendingConnectionIds(prev => new Set([...prev, agentId]));
@@ -326,7 +333,13 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
 
     } catch (error) {
       console.error('Error sending connection request:', error);
-      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t, 'findAgent.failedToSendConnection'));
+      const limit = connectionLimitOf(error);
+      if (limit) {
+        setShowConnectionModal(false);
+        setConnectionLimit(limit);
+      } else if (!isVerificationGate(error)) {
+        appAlert(requestFailureText(error, t, 'findAgent.failedToSendConnection'));
+      }
     } finally {
       setSending(false);
     }
@@ -940,6 +953,15 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
             </div>
           </div>
         </div></OverlayPortal>
+      )}
+
+      {connectionLimit && (
+        <LimitReachedModal
+          type="connections"
+          data={connectionLimit}
+          onClose={() => setConnectionLimit(null)}
+          onOpenPremium={onOpenPremium}
+        />
       )}
     </>
   );

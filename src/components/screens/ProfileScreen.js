@@ -980,6 +980,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       <RepresentedArtistsScreen
         onClose={() => setShowRepresentedArtists(false)}
         onSwitchTab={onSwitchTab}
+        onOpenPremium={onOpenPremium}
       />
     );
   }
@@ -1012,6 +1013,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
         onClose={() => setShowFindAgent(false)}
         onSelectAgent={handleSelectAgent}
         currentArtistId={user?.id}
+        onOpenPremium={onOpenPremium}
         onOpenChat={(agent) => {
           setShowFindAgent(false);
           setAgentProfile(agent);

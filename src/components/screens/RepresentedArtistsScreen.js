@@ -13,7 +13,7 @@ import { rosterUsage, isDormantArtist } from '../../utils/agentTiers';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-const RepresentedArtistsScreen = ({ onClose, onSwitchTab }) => {
+const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   const { t } = useLanguage();
   const { user, reloadProfileData, updateUser } = useAppContext();
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -331,6 +331,7 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab }) => {
             onClose={() => setShowSearchModal(false)}
             onSelectArtist={handleSelectArtist}
             currentAgentId={user?.id}
+            onOpenPremium={onOpenPremium}
           />
         )}
 
