@@ -7,6 +7,7 @@ import { subscribeToInbox } from '../../services/realtime';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
+import { isVerificationGate } from '../../utils/errors';
 import CountBadge from '../common/CountBadge';
 import Modal from '../common/Modal';
 import { FilterButton } from '../common/FilterSheet';
@@ -24,6 +25,8 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
   // recently answered — so a mis-tap is findable and reversible.
   const [vouches, setVouches] = useState({ pending: [], answered: [] });
   const [vouchBusy, setVouchBusy] = useState(null);
+  // The request being answered: both its buttons wait, so a double tap can't answer twice.
+  const [requestBusy, setRequestBusy] = useState(null);
   const [activeTab, setActiveTab] = useState('messages'); // 'messages' or 'requests'
   const [showFiltered, setShowFiltered] = useState(false);
   const [showFilterPicker, setShowFilterPicker] = useState(false);
@@ -210,12 +213,27 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
 
   const respond = async (request, accept) => {
     const id = request.requestId;
-    if (request.type === 'REPRESENTATION_REQUEST') {
-      await (accept ? apiService.acceptRepresentationRequest(id) : apiService.declineRepresentationRequest(id));
-    } else {
-      await (accept ? acceptRequest(id) : declineRequest(id));
+    if (requestBusy) return;
+    setRequestBusy(id);
+    try {
+      if (request.type === 'REPRESENTATION_REQUEST') {
+        await (accept ? apiService.acceptRepresentationRequest(id) : apiService.declineRepresentationRequest(id));
+      } else {
+        await (accept ? acceptRequest(id) : declineRequest(id));
+      }
+    } catch (error) {
+      // The verification gate opens its own screen; a second alert would say the wrong thing.
+      if (!isVerificationGate(error)) {
+        appAlert(error.message || t(accept ? 'search.failedToAcceptRequest' : 'search.failedToDeclineRequest'));
+      }
     }
-    await fetchData(); // Refresh the requests list
+    // Refetch either way (a failure may mean it was already answered), and only
+    // then free the buttons, so they don't come back before the card leaves.
+    try {
+      await fetchData();
+    } finally {
+      setRequestBusy(null);
+    }
   };
   const nothingPending = !connectionRequests.length && !filteredRequests.length
     && !vouches.pending.length && !vouches.answered.length;
@@ -252,12 +270,14 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       <div className="flex gap-2 mt-3">
         <button
           className="btn btn-sm btn-primary flex-1"
+          disabled={requestBusy === request.requestId}
           onClick={(e) => { e.stopPropagation(); respond(request, true); }}
         >
           {t('messages.accept')}
         </button>
         <button
           className="btn btn-sm btn-outline flex-1"
+          disabled={requestBusy === request.requestId}
           onClick={(e) => { e.stopPropagation(); respond(request, false); }}
         >
           {t('messages.decline')}
