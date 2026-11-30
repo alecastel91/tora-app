@@ -312,13 +312,15 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
 
   const handleSendConnection = async () => {
     if (!selectedAgent) return;
+    // The server refuses a request with no message; say so instead of a vague failure.
+    if (!connectionMessage.trim()) { appAlert(t('search.pleaseWriteMessage')); return; }
 
     setSending(true);
     try {
       const agentId = selectedAgent.id;
 
       // Send connection request (from currentArtistId to agentId)
-      await sendConnectionRequest(agentId, connectionMessage);
+      await sendConnectionRequest(agentId, connectionMessage.trim());
 
       // Update local state to show "Requested" immediately
       setPendingConnectionIds(prev => new Set([...prev, agentId]));

@@ -237,13 +237,15 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
   const handleSendConnection = async () => {
     if (!selectedArtist) return;
+    // The server refuses a request with no message; say so instead of a vague failure.
+    if (!connectionMessage.trim()) { appAlert(t('search.pleaseWriteMessage')); return; }
 
     setSending(true);
     try {
       const artistId = selectedArtist.id;
 
       // Send connection request (from currentAgentId to artistId)
-      await sendConnectionRequest(artistId, connectionMessage);
+      await sendConnectionRequest(artistId, connectionMessage.trim());
 
       // Update local state to show "Requested" immediately
       setPendingConnectionIds(prev => new Set([...prev, artistId]));

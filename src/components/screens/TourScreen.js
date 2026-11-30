@@ -704,9 +704,11 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
   const handleSendMessage = async () => {
     if (!selectedProfile || sendingRequest) return;
+    // The server refuses a request with no message; say so instead of a vague failure.
+    if (!message.trim()) { appAlert(t('search.pleaseWriteMessage')); return; }
     setSendingRequest(true);
     try {
-      await sendConnectionRequest(selectedProfile.id, message.trim() || '');
+      await sendConnectionRequest(selectedProfile.id, message.trim());
       const name = selectedProfile.name;
       closeMessageModal();
       appAlert(t('search.connectionRequestSent', { name }));
