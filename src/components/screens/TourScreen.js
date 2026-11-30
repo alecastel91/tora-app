@@ -707,7 +707,9 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     setSendingRequest(true);
     try {
       await sendConnectionRequest(selectedProfile.id, message.trim() || '');
+      const name = selectedProfile.name;
       closeMessageModal();
+      appAlert(t('search.connectionRequestSent', { name }));
     } catch (error) {
       // Same handling as Search: the limit gets its upgrade sheet, the
       // verification gate its own screen, anything else says why (the
