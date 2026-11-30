@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import OverlayPortal from './OverlayPortal';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, requestFailureText } from '../../utils/errors';
 import { CloseIcon } from '../../utils/icons';
 import apiService from '../../services/api';
 import ViewProfileScreen from '../screens/ViewProfileScreen';
@@ -251,7 +251,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId }) => {
 
     } catch (error) {
       console.error('Error sending connection request:', error);
-      if (!isVerificationGate(error)) appAlert(t('findArtist.failedToSendConnection'));
+      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t, 'findArtist.failedToSendConnection'));
     } finally {
       setSending(false);
     }

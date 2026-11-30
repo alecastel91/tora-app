@@ -14,7 +14,8 @@ import { roleLabel } from '../../utils/roles';
 import TourPoster from '../common/TourPoster';
 import OfferFlow from '../common/OfferFlow';
 import { CalendarIcon, PlaneIcon, LocationIcon, HandshakeIcon, DollarIcon, TargetIcon, StarIcon, EyeIcon, SlidersIcon, HeartIcon } from '../../utils/icons';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, connectionLimitOf, requestFailureText } from '../../utils/errors';
+import LimitReachedModal from '../common/LimitReachedModal';
 import apiService from '../../services/api';
 import LoadingGlobe from '../common/LoadingGlobe';
 import CalendarScreen from './CalendarScreen';
@@ -234,6 +235,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
   const screenRef = useRef(null);
   useFitScreenHeight(screenRef, '--tour-screen-h', [viewingProfile]);
   const [showMessageModal, setShowMessageModal] = useState(false);
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const [connectionLimit, setConnectionLimit] = useState(null);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [message, setMessage] = useState('');
   // Matches/feed filters: period, geography, genres (roles are fixed to the
@@ -693,13 +696,31 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     if (onOpenChat) onOpenChat(profile, null, draft);
   };
 
-  const handleSendMessage = () => {
-    if (selectedProfile) {
-      const profileId = selectedProfile.id;
-      sendConnectionRequest(profileId, message.trim() || '');
-      setShowMessageModal(false);
-      setMessage('');
-      setSelectedProfile(null);
+  const closeMessageModal = () => {
+    setShowMessageModal(false);
+    setMessage('');
+    setSelectedProfile(null);
+  };
+
+  const handleSendMessage = async () => {
+    if (!selectedProfile || sendingRequest) return;
+    setSendingRequest(true);
+    try {
+      await sendConnectionRequest(selectedProfile.id, message.trim() || '');
+      closeMessageModal();
+    } catch (error) {
+      // Same handling as Search: the limit gets its upgrade sheet, the
+      // verification gate its own screen, anything else says why (the
+      // 90-day wait names its date). The draft stays for a retry.
+      const limit = connectionLimitOf(error);
+      if (limit) {
+        closeMessageModal();
+        setConnectionLimit(limit);
+      } else if (!isVerificationGate(error)) {
+        appAlert(requestFailureText(error, t));
+      }
+    } finally {
+      setSendingRequest(false);
     }
   };
 
@@ -2336,11 +2357,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
       {/* Message Modal */}
       {showMessageModal && selectedProfile && (
-        <OverlayPortal><div className="message-modal-overlay" onClick={() => {
-          setShowMessageModal(false);
-          setSelectedProfile(null);
-          setMessage('');
-        }}>
+        <OverlayPortal><div className="message-modal-overlay" onClick={closeMessageModal}>
           <div className="message-modal-bottom" onClick={(e) => e.stopPropagation()}>
             <h2 className="message-modal-title">{t('tour.connectWith', { name: selectedProfile.name })}</h2>
             <textarea
@@ -2353,16 +2370,13 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
             <div className="message-modal-actions">
               <button
                 className="btn btn-outline btn-modal-cancel"
-                onClick={() => {
-                  setShowMessageModal(false);
-                  setSelectedProfile(null);
-                  setMessage('');
-                }}
+                onClick={closeMessageModal}
               >
                 {t('common.cancel')}
               </button>
               <button
                 className="btn btn-primary btn-modal-send"
+                disabled={sendingRequest}
                 onClick={handleSendMessage}
               >
                 {t('tour.sendRequest')}
@@ -2370,6 +2384,15 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
             </div>
           </div>
         </div></OverlayPortal>
+      )}
+
+      {connectionLimit && (
+        <LimitReachedModal
+          type="connections"
+          data={connectionLimit}
+          onClose={() => setConnectionLimit(null)}
+          onOpenPremium={onOpenPremium}
+        />
       )}
 
       {/* Create Tour Modal */}

@@ -25,12 +25,12 @@ export function fillLimitOf(error) {
 }
 
 // Why a connection request was refused, in the member's language: the
-// 90-day wait after a decline names the date; anything else is the generic
-// "try again".
-export function requestFailureText(error, t) {
+// 90-day wait after a decline names the date; anything else is the screen's
+// own "try again" (fallbackKey).
+export function requestFailureText(error, t, fallbackKey = 'search.failedToSendRequest') {
   const data = error?.response?.data;
   if (data?.code === 'REQUEST_COOLDOWN' && data.retryAt) {
     return t('search.requestCooldown', { date: formatTimestamp(data.retryAt, t('dateFormat.locale'), { hour: undefined, minute: undefined }) });
   }
-  return t('search.failedToSendRequest');
+  return t(fallbackKey);
 }

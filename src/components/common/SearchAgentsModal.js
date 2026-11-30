@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OverlayPortal from './OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, requestFailureText } from '../../utils/errors';
 import { CloseIcon } from '../../utils/icons';
 import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
@@ -326,7 +326,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
 
     } catch (error) {
       console.error('Error sending connection request:', error);
-      if (!isVerificationGate(error)) appAlert(t('findAgent.failedToSendConnection'));
+      if (!isVerificationGate(error)) appAlert(requestFailureText(error, t, 'findAgent.failedToSendConnection'));
     } finally {
       setSending(false);
     }
