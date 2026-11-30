@@ -10,9 +10,9 @@ export function isVerificationGate(error) {
   return error?.response?.data?.code === 'VERIFICATION_REQUIRED';
 }
 
-// A message or document the server refused because the two are not (or no
-// longer) connected and share no live booking: 403 { code: 'NOT_CONNECTED' }.
-// Retrying cannot work, so the chat says why instead of "try again".
+// The server refused because the two are not (or no longer) connected:
+// 403 { code: 'NOT_CONNECTED' }, from messages, documents and offers.
+// Retrying cannot work, so the screen says why instead of "try again".
 export function isNotConnected(error) {
   return error?.response?.data?.code === 'NOT_CONNECTED';
 }

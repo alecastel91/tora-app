@@ -184,6 +184,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // an agreed booking — rendered exactly like a deactivated account.
   const [partnerInactive, setPartnerInactive] = useState(false);
   const partnerGone = user?.isDeleted || user?.deleted || partnerInactive;
+  // The server refused a send as not connected: the message box goes at once,
+  // without waiting for the reload to say the same. Cleared once it does, so
+  // a later reconnection brings the box back.
+  const [refused, setRefused] = useState(false);
+  const isConnected = connectedUsers.has(user.id);
+  useEffect(() => { if (!isConnected) setRefused(false); }, [isConnected]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const inputRef = useRef(null);
   const otherFileInputRef = useRef(null);
@@ -497,10 +503,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
   // The message box is only offered to a connected member, so a "not
   // connected" refusal means the other side removed the connection while this
-  // chat was open. Say so and refresh, so the box gives way to the standing
-  // notice. Returns whether the error was that refusal.
+  // chat was open. Say so, swap the box for the standing notice and refresh.
+  // Returns whether the error was that refusal.
   const refusedAsNotConnected = (error) => {
     if (!isNotConnected(error)) return false;
+    setRefused(true);
     appAlert(t('chat.notConnectedNotice', { name: user.name }));
     reloadProfileData();
     return true;
@@ -2127,7 +2134,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         }
 
         // User is connected - show full chat functionality
-        if (connectedUsers.has(user.id || user.id)) {
+        if (isConnected && !refused) {
           return (
             <>
               {canMakeOffer() && (

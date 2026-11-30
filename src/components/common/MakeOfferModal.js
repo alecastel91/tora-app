@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
 import ReactDOM from 'react-dom';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isNotConnected, isVerificationGate } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import CitySearch from './CitySearch';
@@ -478,7 +478,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       const code = err.response?.data?.code;
       // OFFER_LIMIT / VERIFICATION_REQUIRED are handled by the global
       // dialogs (api.js events) — no second error inside the modal.
-      if (code === 'NOT_CONNECTED') {
+      if (isNotConnected(err)) {
         setError(t('offer.notConnected'));
       } else if (code !== 'OFFER_LIMIT' && !isVerificationGate(err)) {
         setError(err.message || t('offer.createFailed'));

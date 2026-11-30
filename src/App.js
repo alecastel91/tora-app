@@ -1157,45 +1157,36 @@ function App() {
                 <h4>{t('settingsExtra.usageThisPeriod')}</h4>
 
                 {/* Likes Today */}
-                <div className="usage-item">
-                  <div className="usage-header">
-                    <span className="usage-label">{t('settingsExtra.likesToday')}</span>
-                    <span className="usage-count">
-                      {(() => {
-                        const tier = user?.subscriptionTier || 'FREE';
-                        const used = user?.likesSentToday || 0;
-                        if (tier === 'YEARLY') return `${used} / ∞`;
-                        // A connection request likes the profile even at the
-                        // limit, so the count can pass it; show it capped.
-                        const limit = tier === 'MONTHLY' ? 5 : 2; // FREE or TRIAL: 2
-                        return `${Math.min(used, limit)} / ${limit}`;
-                      })()}
-                    </span>
-                  </div>
-                  {user?.subscriptionTier !== 'YEARLY' && (
-                    <div className="usage-progress-bar">
-                      <div
-                        className={`usage-progress-fill ${(() => {
-                          const tier = user?.subscriptionTier || 'FREE';
-                          const limit = tier === 'MONTHLY' ? 5 : 2;
-                          const used = user?.likesSentToday || 0;
-                          if (used >= limit) return 'danger';
-                          if (used >= limit - 1) return 'warning';
-                          return 'safe';
-                        })()}`}
-                        style={{ width: `${(() => {
-                          const tier = user?.subscriptionTier || 'FREE';
-                          const limit = tier === 'MONTHLY' ? 5 : 2;
-                          const used = user?.likesSentToday || 0;
-                          return Math.min((used / limit) * 100, 100);
-                        })()}%` }}
-                      />
+                {(() => {
+                  const tier = user?.subscriptionTier || 'FREE';
+                  const used = user?.likesSentToday || 0;
+                  // Yearly, or a bought week of unlimited likes.
+                  const unlimited = tier === 'YEARLY' || new Date(user?.unlimitedLikesUntil || 0) > new Date();
+                  const limit = tier === 'MONTHLY' ? 5 : 2; // FREE or TRIAL: 2
+                  return (
+                    <div className="usage-item">
+                      <div className="usage-header">
+                        <span className="usage-label">{t('settingsExtra.likesToday')}</span>
+                        {/* Bought extra likes, and the like a connection request
+                            carries, count past the daily limit; show it capped. */}
+                        <span className="usage-count">
+                          {unlimited ? `${used} / ∞` : `${Math.min(used, limit)} / ${limit}`}
+                        </span>
+                      </div>
+                      {!unlimited && (
+                        <div className="usage-progress-bar">
+                          <div
+                            className={`usage-progress-fill ${used >= limit ? 'danger' : used >= limit - 1 ? 'warning' : 'safe'}`}
+                            style={{ width: `${Math.min((used / limit) * 100, 100)}%` }}
+                          />
+                        </div>
+                      )}
+                      <div className="usage-reset">
+                        {unlimited ? t('settingsExtra.unlimitedLikes') : t('settingsExtra.resetsDaily')}
+                      </div>
                     </div>
-                  )}
-                  <div className="usage-reset">
-                    {user?.subscriptionTier === 'YEARLY' ? t('settingsExtra.unlimitedLikes') : t('settingsExtra.resetsDaily')}
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {/* Connections This Month */}
                 <div className="usage-item">
