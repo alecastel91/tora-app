@@ -53,6 +53,13 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
   // and re-run once the current one lands, so the last state always wins.
   const inFlightRef = React.useRef(false);
   const refetchQueuedRef = React.useRef(false);
+  // Callers that outlive a render (the realtime subscription, the queued
+  // re-run) go through fetchRef so they always run the latest fetchData:
+  // an old closure still thinks it's the first load (globe over the list)
+  // or fetches for the profile that was active back then.
+  const fetchRef = React.useRef(null);
+  const activeIdRef = React.useRef(user?.id);
+  activeIdRef.current = user?.id;
 
   const answerVouch = async (vouchId, confirm, { wasConfirmed = false, agentName = '' } = {}) => {
     if (vouchBusy) return;
@@ -87,6 +94,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       return;
     }
     inFlightRef.current = true;
+    const uid = user.id;
 
     try {
       // Spinner only on the very first load — later refreshes (realtime,
@@ -108,6 +116,8 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
           : Promise.resolve({ vouches: [], answered: [] }),
       ]);
 
+      // Switched profile while this was loading: the answer belongs to the old one.
+      if (activeIdRef.current !== uid) return;
       setConversations(convos);
       setConnectionRequests(requestsData.requests || []);
       setFilteredRequests(requestsData.filteredRequests || []);
@@ -120,10 +130,12 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       inFlightRef.current = false;
       if (refetchQueuedRef.current) {
         refetchQueuedRef.current = false;
-        fetchData();
+        fetchRef.current();
       }
     }
   };
+
+  useEffect(() => { fetchRef.current = fetchData; });
 
   useEffect(() => {
     // Fetch data when component mounts or user changes
@@ -159,7 +171,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
   useEffect(() => {
     if (!user?.id) return;
     const unsubscribe = subscribeToInbox(user.id, () => {
-      if (isActiveRef.current) fetchData();
+      if (isActiveRef.current) fetchRef.current();
       // hidden tab: the unconditional refetch-on-activation covers it
     });
     return unsubscribe;
