@@ -78,8 +78,9 @@ export const CURRENCIES = [
 export const getCurrencySymbol = (code = 'USD') =>
   CURRENCIES.find((c) => c.code === code)?.symbol || code;
 
-// Currencies with no minor unit: an amount is always a whole number.
-const ZERO_DECIMAL = ['CLP', 'ISK', 'JPY', 'KRW', 'PYG', 'UGX', 'VND', 'XOF'];
+// Currencies handled as whole numbers. Mirror of ZERO_DECIMAL in
+// tora-backend/src/utils/currencies.js: keep the two lists the same.
+const ZERO_DECIMAL = ['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'HUF', 'TWD', 'UGX', 'XAF', 'XOF', 'PYG', 'RWF', 'KMF', 'GNF', 'DJF', 'BIF', 'VUV', 'XPF', 'MGA'];
 
 /** An amount rounded to what its currency can carry: whole yen and won, cents elsewhere. */
 export const roundAmount = (amount, currency) => {
@@ -88,10 +89,11 @@ export const roundAmount = (amount, currency) => {
 };
 
 /**
- * A typed amount as a number: "1500", "1500.50" and the comma-decimal
- * keyboard's "1500,50". Anything else (a thousands separator, stray text) is NaN.
+ * A typed amount as a number: "1500", "1500.50", the comma-decimal keyboard's
+ * "1500,50", full-width digits from a Japanese keyboard and "1 500".
+ * Anything else (a thousands separator, stray text) is NaN.
  */
 export const parseAmount = (value) => {
-  const s = String(value ?? '').trim().replace(',', '.');
+  const s = String(value ?? '').normalize('NFKC').replace(/\s/g, '').replace(',', '.');
   return /^\d+(\.\d{1,2})?$/.test(s) ? parseFloat(s) : NaN;
 };

@@ -561,6 +561,8 @@ const es = {
     proofWrongType: "El comprobante debe ser un PDF o una imagen",
     depositTransferred: "Depósito transferido ({{currency}} · caché total {{fee}})",
     depositPlaceholder: "p. ej. 500",
+    depositInvalid: "Escribe el importe como un número, por ejemplo 1500 o 1500,50",
+    proofFileHint: "(PDF o imagen, máx. 10 MB)",
     declineExamplePlaceholder: 'p. ej., conflicto de fechas, presupuesto insuficiente, etc.',
     notes: 'Notas',
     theVenue: 'el local',

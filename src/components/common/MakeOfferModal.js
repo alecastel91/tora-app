@@ -1,5 +1,5 @@
 import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
-import { roundAmount } from '../../utils/currencies';
+import { parseAmount, roundAmount } from '../../utils/currencies';
 import { setLength } from '../../utils/setLength';
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
@@ -305,12 +305,13 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
 
     // The date is YYYY-MM-DD: compared as a string, so the local time zone
     // cannot shift it into yesterday.
-    if (String(formData.date).slice(0, 10) < localIsoDay()) {
+    if (formData.date < localIsoDay()) {
       appAlert(t('offer.dateInPast'));
       return;
     }
 
-    if (!formData.fee || parseFloat(formData.fee) <= 0) {
+    // "1500", "1500,50", full-width digits: one reading for every keyboard.
+    if (!(parseAmount(formData.fee) > 0)) {
       failOn('fee', t('chat.enterValidFee'));
       return;
     }
@@ -377,7 +378,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
 
       // Call backend API to create deal
       // Whole yen and won, cents elsewhere (also clears floating point noise).
-      const feeValue = roundAmount(parseFloat(formData.fee), formData.currency);
+      const feeValue = roundAmount(parseAmount(formData.fee), formData.currency);
 
       const dealData = {
         initiatorProfileId: currentUser.id,
@@ -672,13 +673,11 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
               <div className="form-group" style={{ flex: 2 }}>
                 <label>{t('tour.fee')} *</label>
                 <input
-                  type="number"
-                  step="1"
-                  min="0"
+                  type="text"
+                  inputMode="decimal"
                   name="fee"
                   value={formData.fee}
                   onChange={(e) => handleChange('fee', e.target.value)}
-                  onWheel={(e) => e.target.blur()}
                   placeholder="0"
                   className="form-input"
                   required

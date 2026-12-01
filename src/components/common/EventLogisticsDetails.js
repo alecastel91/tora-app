@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { capacityLabel } from '../../utils/venueRooms';
 
 /**
  * Read-only render of a deal's event-logistics details — capacity, rooms,
@@ -29,7 +30,7 @@ const EventLogisticsDetails = ({ deal, rowClass = 'offer-detail-row' }) => {
       {hasCapacity && (
         <div className={rowClass}>
           <span className="detail-label">{t('offer.eventCapacity')}</span>
-          <span className="detail-value">{Number(deal.eventCapacity).toLocaleString()}</span>
+          <span className="detail-value">{capacityLabel(deal.eventCapacity, t('dateFormat.locale'))}</span>
         </div>
       )}
       {(hasRooms || hasStage) && (

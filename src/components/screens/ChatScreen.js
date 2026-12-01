@@ -4,7 +4,8 @@ import { CURRENCY_OPTIONS } from '../common/CurrencyOptions';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { renderSystemText } from '../../utils/systemMessage';
-import { formatEventDate, clampDateRange } from '../../utils/dates';
+import { formatEventDate, clampDateRange, localIsoDay } from '../../utils/dates';
+import { parseAmount, roundAmount } from '../../utils/currencies';
 import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
 import contractService from '../../services/contractService';
@@ -734,7 +735,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     // Pre-fill review form with current offer values
     const latest = latestTerms(selectedOffer);
     const newReviewData = {
-      fee: selectedOffer.currentFee || '',
+      fee: selectedOffer.currentFee ? String(roundAmount(selectedOffer.currentFee, selectedOffer.currency)) : '',
       currency: selectedOffer.currency || preferredCurrency || 'EUR',
       extras: latest.extras,
       depositDeadline: latest.depositDeadline,
@@ -990,15 +991,15 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       return;
     }
 
-    const feeStr = String(reviewData.fee || '').trim();
-    if (!feeStr || isNaN(parseFloat(feeStr)) || parseFloat(feeStr) <= 0) {
+    const typedFee = parseAmount(reviewData.fee);
+    if (!(typedFee > 0)) {
       appAlert(t('chat.enterValidFee'));
       return;
     }
 
     setActionBusy(true);
     try {
-      const feeValue = Math.round(parseFloat(feeStr) * 100) / 100;
+      const feeValue = roundAmount(typedFee, reviewData.currency);
 
       const extras = {};
       if (reviewData.extras && Object.keys(reviewData.extras).length > 0) {
@@ -2599,12 +2600,10 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   <div className="form-group" style={{ flex: 2 }}>
                     <label>{t('chat.feeAmountRequired')}</label>
                     <input
-                      type="number"
-                      step="1"
-                      min="0"
+                      type="text"
+                      inputMode="decimal"
                       value={reviewData.fee}
                       onChange={(e) => setReviewData({ ...reviewData, fee: e.target.value })}
-                      onWheel={(e) => e.target.blur()}
                       placeholder="0"
                       className="form-input"
                     />
@@ -2771,6 +2770,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       <input
                         className="form-input"
                         type="date"
+                        min={localIsoDay()}
                         value={reviewData.depositDeadline || ''}
                         onChange={(e) => setReviewData((prev) => clampDateRange(prev, 'depositDeadline', e.target.value, DEADLINE_KEYS))}
                       />
@@ -2780,7 +2780,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       <input
                         className="form-input"
                         type="date"
-                        min={reviewData.depositDeadline || undefined}
+                        min={reviewData.depositDeadline || localIsoDay()}
                         value={reviewData.finalPaymentDeadline || ''}
                         onChange={(e) => setReviewData((prev) => clampDateRange(prev, 'finalPaymentDeadline', e.target.value, DEADLINE_KEYS))}
                       />

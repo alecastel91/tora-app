@@ -561,6 +561,8 @@ const pt = {
     proofWrongType: "O comprovante tem de ser um PDF ou uma imagem",
     depositTransferred: "Sinal transferido ({{currency}} · cachet total {{fee}})",
     depositPlaceholder: "ex.: 500",
+    depositInvalid: "Digite o valor como um número, por exemplo 1500 ou 1500,50",
+    proofFileHint: "(PDF ou imagem, máx. 10 MB)",
     declineExamplePlaceholder: 'ex.: conflito de datas, orçamento insuficiente, etc.',
     notes: 'Notas',
     theVenue: 'o espaço',

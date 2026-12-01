@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatEventDate, formatTimestamp, clampDateRange } from './dates.js';
+import { formatEventDate, formatTimestamp, clampDateRange, isPastDay, localIsoDay } from './dates.js';
 
 // This file is run under TZ=America/Sao_Paulo (see package.json "test") — a zone
 // 3 hours west of UTC, where the off-by-one bug (F5-01) manifests. If the pin
@@ -39,4 +39,11 @@ test('clampDateRange: valid changes pass through, empty values never snap, custo
   assert.deepEqual(clampDateRange({ startDate: '2026-09-09', endDate: '' }, 'endDate', ''), { startDate: '2026-09-09', endDate: '' });
   const keys = { start: 'depositDeadline', end: 'finalPaymentDeadline' };
   assert.deepEqual(clampDateRange({ depositDeadline: '2026-11-01', finalPaymentDeadline: '2026-11-10' }, 'depositDeadline', '2026-11-20', keys), { depositDeadline: '2026-11-20', finalPaymentDeadline: '2026-11-20' });
+});
+
+test('a stored day is past only once the viewer\'s own day has moved on', () => {
+  assert.equal(isPastDay(localIsoDay()), false);
+  assert.equal(isPastDay(`${localIsoDay()}T00:00:00.000Z`), false);
+  assert.equal(isPastDay(localIsoDay(-1)), true);
+  assert.equal(isPastDay(localIsoDay(1)), false);
 });

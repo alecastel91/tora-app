@@ -5,6 +5,7 @@ import { isArtistSideForDeal } from '../../utils/contractSigner';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { bookingStatusLine } from '../../utils/bookingStatus';
 import { isOffDeal, formatFee, isConsentOnlyFor } from '../../utils/dealStatus';
+import { isPastDay } from '../../utils/dates';
 
 const STATUS_KEY = {
   PENDING: 'statusPending',
@@ -64,8 +65,7 @@ export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0)
 /** upcoming | past | declined — the Bookings tab a deal belongs to. */
 export function tabFor(deal) {
   if (isOffDeal(deal)) return 'declined';
-  const day = new Date(deal.date); day.setHours(0, 0, 0, 0);
-  return day >= startOfToday() ? 'upcoming' : 'past';
+  return isPastDay(deal.date) ? 'past' : 'upcoming';
 }
 
 export const feeText = (deal) => {

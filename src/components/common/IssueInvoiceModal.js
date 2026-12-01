@@ -4,6 +4,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { showToast } from '../../utils/toast';
 import { formatFee } from '../../utils/dealStatus';
+import { parseAmount, roundAmount } from '../../utils/currencies';
 import useBusyAction from '../../hooks/useBusyAction';
 import usePdfPreview from '../../hooks/usePdfPreview';
 import { appAlert } from '../../utils/dialogs';
@@ -52,10 +53,13 @@ const IssueInvoiceForm = ({ isOpen, deal, currentUser, onClose, onIssued }) => {
   const pay = deal?.payment || {};
   const paid = Number(pay.depositAmount) || 0;
   const fee = Number(deal?.currentFee) || 0;
-  const defaults = { deposit: Math.round(fee * 50) / 100, final: Math.max(0, fee - paid), full: fee };
   const currency = deal?.currency || 'EUR';
+  const defaults = { deposit: roundAmount(fee / 2, currency), final: Math.max(0, fee - paid), full: fee };
   const givenFields = () => Object.fromEntries(FIELD_KEYS.filter((k) => fields[k].trim()).map((k) => [k, fields[k].trim()]));
-  const body = () => ({ profileId: currentUser.id, dealId: deal.id, kind, templateId, ...(amount !== '' ? { amount: Number(amount) } : {}), ...(number.trim() ? { number: number.trim() } : {}), fields: givenFields() });
+  // A typed amount the app cannot read goes as typed: the server refuses it
+  // ("Enter an amount above zero") instead of silently billing the default.
+  const typedAmount = () => (Number.isNaN(parseAmount(amount)) ? amount : parseAmount(amount));
+  const body = () => ({ profileId: currentUser.id, dealId: deal.id, kind, templateId, ...(amount.trim() ? { amount: typedAmount() } : {}), ...(number.trim() ? { number: number.trim() } : {}), fields: givenFields() });
   // Changing the template starts the amount and number over; changing the
   // kind also the due date (deposit and balance have their own deadlines).
   // Bill-to, address and description are the member's corrections: kept.
@@ -150,7 +154,7 @@ const IssueInvoiceForm = ({ isOpen, deal, currentUser, onClose, onIssued }) => {
           <div className="invoice-fields">
             <div className="invoice-field">
               <label className="form-label">{t('invoices.amount')} ({currency})</label>
-              <input type="number" min="0" step="0.01" className="form-input" placeholder={String(defaults[kind])} value={amount} onChange={(e) => { setAmount(e.target.value); preview.markStale(); }} />
+              <input type="text" inputMode="decimal" className="form-input" placeholder={String(defaults[kind])} value={amount} onChange={(e) => { setAmount(e.target.value); preview.markStale(); }} />
             </div>
             <div className="invoice-field">
               <label className="form-label">{t('invoices.number')}</label>

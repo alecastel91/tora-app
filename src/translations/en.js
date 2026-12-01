@@ -561,6 +561,8 @@ const en = {
     proofWrongType: "Proof must be a PDF or an image",
     depositTransferred: "Deposit transferred ({{currency}} · total fee {{fee}})",
     depositPlaceholder: "e.g. 500",
+    depositInvalid: "Enter the amount as a number, for example 1500 or 1500.50",
+    proofFileHint: "(PDF or image, max 10 MB)",
     declineExamplePlaceholder: 'e.g., Date conflict, budget doesn\'t work, etc.',
     notes: 'Notes',
     theVenue: 'the venue',

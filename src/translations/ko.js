@@ -561,6 +561,8 @@ const ko = {
     proofWrongType: "결제 증빙은 PDF 또는 이미지여야 합니다",
     depositTransferred: "송금한 보증금 ({{currency}} · 총 개런티 {{fee}})",
     depositPlaceholder: "예: 500",
+    depositInvalid: "금액은 숫자로 입력해 주세요 (예: 1500 또는 1500.50)",
+    proofFileHint: "(PDF 또는 이미지, 최대 10MB)",
     declineExamplePlaceholder: '예: 일정 겹침, 예산 불일치 등',
     notes: '메모',
     theVenue: '베뉴 측',

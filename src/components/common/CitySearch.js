@@ -32,6 +32,7 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
   const boxRef = useRef(null);
+  const beforeManual = useRef(null); // the place held when manual entry opened
 
   // A place set from outside (Fill with Claude) shows in the box. While the
   // member types, the parent holds empty strings (or, compact, the typed text
@@ -128,7 +129,12 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
         </select>
         <button
           type="button"
-          onClick={() => { setManual(false); setManualCity(''); setManualCountry(''); }}
+          onClick={() => {
+            // A half-typed manual place emptied the parent: put back what was there.
+            const was = beforeManual.current;
+            if (!(city && country)) onSelect(was.city || '', was.country || '', was.zone || '');
+            setManual(false); setManualCity(''); setManualCountry('');
+          }}
           className="self-start bg-transparent border-none p-0 text-xs text-white/40 hover:text-infrared cursor-pointer font-tech transition-colors"
         >
           ← {t('common.back')}
@@ -174,7 +180,7 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
       )}
       {!compact && <button
         type="button"
-        onClick={() => { setManual(true); setOpen(false); }}
+        onClick={() => { beforeManual.current = { city, country, zone }; setManual(true); setOpen(false); }}
         className="mt-3 bg-transparent border-none p-0 text-xs text-white/40 hover:text-infrared cursor-pointer font-tech transition-colors"
       >
         {t('editProfile.cityNotFound')}

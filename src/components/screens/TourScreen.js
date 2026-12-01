@@ -6,7 +6,7 @@ import { CURRENCY_OPTIONS, CURRENCY_OPTIONS_WITH_SYMBOL } from '../common/Curren
 import ReactDOM from 'react-dom';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { formatEventDate, clampDateRange } from '../../utils/dates';
+import { formatEventDate, clampDateRange, localIsoDay } from '../../utils/dates';
 import { subscribeToTours } from '../../services/realtime';
 import ViewProfileScreen from './ViewProfileScreen';
 import PhotoCard from '../common/PhotoCard';
@@ -619,6 +619,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
   // profile (the artist, for agents), so we only apply the role/period
   // filters here — re-checking genre against user.genres would wrongly drop
   // every agent match (an agent has no genres of their own).
+  const monthRange = monthFilter !== 'all' ? monthKeyToRange(monthFilter) : null;
+  const inMonth = (d) => { const day = normalizeDate(d); return day >= monthRange.from && day <= monthRange.to; };
   const filteredMatches = allMatches.filter(match => {
     // Represented-artist filter (agents only)
     if (selectedArtistId !== 'all' && match.forArtist?.id !== selectedArtistId) {
@@ -639,14 +641,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     // Month filter: any shared date inside the month, compared as YYYY-MM-DD
     // strings. The displayed text is in the member's language and can span
     // months, so it is never parsed.
-    if (monthFilter !== 'all') {
-      const range = monthKeyToRange(monthFilter);
-      if (range && !(match.rawDates || []).some((d) => {
-        const day = normalizeDate(d);
-        return day >= range.from && day <= range.to;
-      })) {
-        return false;
-      }
+    if (monthRange && !(match.rawDates || []).some(inMonth)) {
+      return false;
     }
 
     return true;
@@ -666,7 +662,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
   // The first shared night from today on, as YYYY-MM-DD, for the offer form.
   const firstSharedDate = (match) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localIsoDay();
     return (match?.rawDates || []).map(normalizeDate).filter((d) => d && d >= today).sort()[0] || null;
   };
 

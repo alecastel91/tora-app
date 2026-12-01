@@ -561,6 +561,8 @@ const zh = {
     proofWrongType: "付款凭证必须是 PDF 或图片",
     depositTransferred: "已转定金（{{currency}} · 总费用 {{fee}}）",
     depositPlaceholder: "例如 500",
+    depositInvalid: "请用数字输入金额，例如 1500 或 1500.50",
+    proofFileHint: "（PDF 或图片，最大 10 MB）",
     declineExamplePlaceholder: '例如：日期冲突、预算不合适等',
     notes: '备注',
     theVenue: '场地方',

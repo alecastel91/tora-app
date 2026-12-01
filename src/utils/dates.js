@@ -49,6 +49,12 @@ export function localIsoDay(offsetDays = 0) {
 }
 
 /**
+ * A stored calendar date ('YYYY-MM-DD…') before the viewer's own today.
+ * Compared as strings: a show stays upcoming all of its day, in every zone.
+ */
+export const isPastDay = (value) => String(value || '').slice(0, 10) < localIsoDay();
+
+/**
  * Format a `DateTime` moment in the viewer's LOCAL zone (a timestamp, not a
  * calendar date). Returns '' for a null/invalid value.
  */

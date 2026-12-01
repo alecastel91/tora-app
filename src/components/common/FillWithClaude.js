@@ -37,26 +37,32 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
   const [text, setText] = useState('');
   const [files, setFiles] = useState([]); // { name, dataUrl }
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false); // files being read: no second pick meanwhile
   const [result, setResult] = useState(null); // { draft, unread }
   const [keep, setKeep] = useState({});
   const fileRef = useRef(null);
 
   const addFiles = async (e) => {
-    const picked = [...e.target.files].slice(0, MAX_FILES - files.length);
+    const chosen = [...e.target.files].slice(0, MAX_FILES - files.length);
     e.target.value = '';
+    // Keep the files that fit together; say so once when one has to stay out.
+    let total = files.reduce((sum, f) => sum + dataUrlBytes(f.dataUrl), 0);
+    const fits = (size) => {
+      if (total + size > MAX_TOTAL_BYTES) return false;
+      total += size;
+      return true;
+    };
+    // A PDF goes as it is, so it is counted before it is read. An image is
+    // downscaled first: its size is known only afterwards.
+    const isImage = (f) => f.type.startsWith('image/');
+    const picked = chosen.filter((f) => isImage(f) || fits(f.size));
+    setReading(true);
     try {
       const read = await Promise.all(picked.map(async (f) => ({ name: f.name, ...(await fileForClaude(f)) })));
-      // Keep the files that fit together; say so when one has to stay out.
-      let total = files.reduce((sum, f) => sum + dataUrlBytes(f.dataUrl), 0);
-      const fit = read.filter((f) => {
-        const size = dataUrlBytes(f.dataUrl);
-        if (total + size > MAX_TOTAL_BYTES) return false;
-        total += size;
-        return true;
-      });
-      if (fit.length < read.length) appAlert(t('fill.filesTooLarge'));
-      setFiles((prev) => [...prev, ...fit].slice(0, MAX_FILES));
-    } catch (err) { appAlert(err.message); }
+      const fit = read.filter((f, i) => !isImage(picked[i]) || fits(dataUrlBytes(f.dataUrl)));
+      if (fit.length < chosen.length) appAlert(t('fill.filesTooLarge'));
+      setFiles((prev) => [...prev, ...fit]);
+    } catch (err) { appAlert(err.message); } finally { setReading(false); }
   };
 
   // The fields Claude filled, each with its review label; empty ones are not shown.
@@ -145,7 +151,7 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
                       </span>
                     ))}
                     {files.length < MAX_FILES && (
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => fileRef.current?.click()}>+ {t('fill.addFile')}</button>
+                      <button type="button" className="btn btn-outline btn-sm" disabled={reading} onClick={() => fileRef.current?.click()}>+ {t('fill.addFile')}</button>
                     )}
                     <input ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden onChange={addFiles} />
                   </div>
@@ -153,7 +159,7 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
                 </div>
                 <div className="flex gap-2">
                   <button type="button" className="btn btn-outline flex-1" onClick={onClose}>{t('common.cancel')}</button>
-                  <button type="button" className="btn btn-primary flex-1" disabled={!links.trim() && !text.trim() && !files.length} onClick={read}>{t('fill.read')}</button>
+                  <button type="button" className="btn btn-primary flex-1" disabled={reading || (!links.trim() && !text.trim() && !files.length)} onClick={read}>{t('fill.read')}</button>
                 </div>
               </>
             ) : (

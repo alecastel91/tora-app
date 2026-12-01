@@ -20,6 +20,7 @@ import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../util
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { summarizeDealPayment, dealDeadlines } from '../../utils/paymentSummary';
 import { parseAmount, roundAmount } from '../../utils/currencies';
+import { capacityLabel } from '../../utils/venueRooms';
 import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContractFile, isPdfFile } from '../../utils/urls';
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { OFF_STATUSES, formatFee, isConsentOnlyFor } from '../../utils/dealStatus';
@@ -31,6 +32,7 @@ import { formatTimestamp, formatEventDate } from '../../utils/dates';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
+import { tabFor } from '../desktop/dealRow';
 
 function validatePaymentProof(file, t) {
   if (!file) return t('bookings.proofRequired');
@@ -184,9 +186,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     const deal = deals.find((d) => d.id === id);
     if (!deal) return;
     pendingOpenDealId.current = null;
-    const day = new Date(deal.date); day.setHours(0, 0, 0, 0);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    selectTab(OFF_STATUSES.includes(deal.status) ? 'declined' : day >= today ? 'upcoming' : 'past');
+    selectTab(tabFor(deal));
     setActionFilter('all');
     if (!hasBookingPage(deal, currentUser)) {
       // Consent requests have no page: bring the card into view.
@@ -541,13 +541,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
 
   // Filter deals into past, upcoming, and declined (with optional agent artist filter)
   const filterDeals = (tab = activeTab) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     return deals.filter(deal => {
-      const dealDate = new Date(deal.date);
-      dealDate.setHours(0, 0, 0, 0);
-
       // Pending venue-consent requests render separately (not in the list).
       if (isConsentOnlyDeal(deal) && deal.eventVenueStatus === 'PENDING') return false;
 
@@ -561,15 +555,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       // ones that are — that is the whole point of being able to cancel. Both
       // ways a booking dies (declined before acceptance, cancelled after) land
       // in the same tab.
-      const isOff = deal.status === 'DECLINED' || deal.status === 'CANCELLED';
-
-      if (tab === 'declined') {
-        return isOff;
-      } else if (tab === 'upcoming') {
-        return dealDate >= today && !isOff;
-      } else {
-        return dealDate < today && !isOff;
-      }
+      return tabFor(deal) === tab;
     });
   };
 
@@ -1403,7 +1389,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
         ? { label: t('bookings.termSet'), value: `${deal.setStartTime} – ${deal.setEndTime}` }
         : (deal.startTime && deal.endTime && { label: t('bookings.termEventTime'), value: deal.startTime === 'TBC' ? t('offer.timeTbc') : `${deal.startTime} – ${deal.endTime}` }),
       (deal.eventStage || deal.performanceType) && { label: deal.eventStage ? t('bookings.termStage') : t('bookings.termPerformance'), value: deal.eventStage || deal.performanceType },
-      deal.eventCapacity && { label: t('bookings.termCapacity'), value: Number(deal.eventCapacity).toLocaleString(locale) },
+      deal.eventCapacity && { label: t('bookings.termCapacity'), value: capacityLabel(deal.eventCapacity, locale) },
     ].filter(Boolean);
 
     // The details list, as label / value pairs (labels lose the trailing
@@ -2194,7 +2180,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                 backgroundColor: 'rgba(255,255,255,0.02)',
               }}>
                 <label style={{ display: 'block', fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginBottom: '8px', fontWeight: 600 }}>
-                  Proof of payment * <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400 }}>(PDF or image, max 10MB)</span>
+                  {t('bookings.proofOfPayment')} * <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400 }}>{t('bookings.proofFileHint')}</span>
                 </label>
                 {paymentProofFile ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -2240,7 +2226,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   const paySummary = summarizeDealPayment(selectedDealForWorkflow);
                   const last = paySummary.history[paySummary.history.length - 1];
                   const depositSent = paySummary.markedDeposit > 0;
-                  return depositSent && !showDepositAgain ? (
+                  return (<>
+                  {depositSent && !showDepositAgain ? (
                     <p className="payment-deposit-sent">
                       {last
                         ? t('bookings.depositAlreadySent', { amount: `${formatFee(last.amount)} ${paySummary.currency}`, date: formatTimestamp(last.date, t('dateFormat.locale')) })
@@ -2248,9 +2235,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       {' '}
                       <button type="button" className="link-btn" onClick={() => { setShowDepositAgain(true); setDepositInput(depositSuggestion(selectedDealForWorkflow)); }}>{t('bookings.addAnotherDeposit')}</button>
                     </p>
-                  ) : null;
-                })()}
-                {(summarizeDealPayment(selectedDealForWorkflow).markedDeposit === 0 || showDepositAgain) && (
+                  ) : null}
+                {(!depositSent || showDepositAgain) && (
                 <div style={{
                   border: '1px solid rgba(255,255,255,0.1)',
                   borderRadius: '8px',
@@ -2258,7 +2244,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   backgroundColor: 'rgba(255,255,255,0.02)',
                 }}>
                   <label style={{ display: 'block', fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginBottom: '8px', fontWeight: 600 }}>
-                    {t('bookings.depositTransferred', { currency: summarizeDealPayment(selectedDealForWorkflow).currency, fee: selectedDealForWorkflow.currentFee })}
+                    {t('bookings.depositTransferred', { currency: paySummary.currency, fee: selectedDealForWorkflow.currentFee })}
                   </label>
                   <input
                     type="text"
@@ -2284,7 +2270,13 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     disabled={actionBusy}
                     onClick={async () => {
                       if (actionBusy) return;
-                      const amount = parseAmount(depositInput);
+                      const typed = parseAmount(depositInput);
+                      if (depositInput.trim() && Number.isNaN(typed)) {
+                        appAlert(t('bookings.depositInvalid'));
+                        return;
+                      }
+                      // Whole yen and won, cents elsewhere.
+                      const amount = roundAmount(typed, paySummary.currency);
                       if (!Number.isFinite(amount) || amount <= 0) {
                         appAlert(t('bookings.depositGreaterThanZero'));
                         return;
@@ -2327,6 +2319,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   </button>
                 </div>
                 )}
+                  </>);
+                })()}
                 <button
                   className="btn btn-primary"
                   style={{ width: '100%', justifyContent: 'center' }}

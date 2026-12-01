@@ -17,9 +17,8 @@ import apiService from '../../services/api';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
-import { getAuthedBackendUrl, isBackendFileUrl } from '../../utils/urls';
+import { getAuthedBackendUrl, instagramUrl, isBackendFileUrl, raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { instagramUrl, raProfileUrl, safeHttpUrl } from '../../utils/urls';
 
 const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   const { user, preferredCurrency, reloadProfileData } = useAppContext();

@@ -561,6 +561,8 @@ const ja = {
     proofWrongType: "支払い証明はPDFまたは画像にしてください",
     depositTransferred: "送金したデポジット（{{currency}}・ギャランティ総額 {{fee}}）",
     depositPlaceholder: "例：500",
+    depositInvalid: "金額は数字で入力してください（例：1500 または 1500.50）",
+    proofFileHint: "（PDFまたは画像、最大10MB）",
     declineExamplePlaceholder: '例：日程の重複、予算が合わない など',
     notes: 'メモ',
     theVenue: 'ヴェニュー側',

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { bookingStepsDone } from '../../utils/bookingStatus';
 import { summarizeDealPayment } from '../../utils/paymentSummary';
+import { localIsoDay } from '../../utils/dates';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 /**
@@ -103,7 +104,7 @@ const WorkflowTimeline = ({ deal, onViewPaymentDetails }) => {
         {/* Agreed payment deadlines (become binding on accept). Overdue =
             past the date with the corresponding amount still unconfirmed. */}
         {(deal.payment?.depositDeadline || deal.payment?.finalPaymentDeadline) && (() => {
-          const today = new Date().toISOString().slice(0, 10);
+          const today = localIsoDay();
           const rows = [];
           if (deal.payment.depositDeadline) {
             const overdue = deal.payment.depositDeadline < today && confirmedDeposit <= 0;
