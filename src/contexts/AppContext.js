@@ -79,9 +79,6 @@ export const AppProvider = ({ children }) => {
   // in sync with accountUser so price-bearing components can read it anywhere.
   const [billingCurrency, setBillingCurrency] = useState('USD');
 
-  // Track loading state to prevent duplicate fetches
-  const [isLoadingProfileData, setIsLoadingProfileData] = useState(false);
-
   // Sync subscription tier from active profile whenever user changes
   useEffect(() => {
     if (user?.subscriptionTier) {
@@ -105,8 +102,6 @@ export const AppProvider = ({ children }) => {
       console.log('🔄 [AppContext] Starting to load profile data for:', userId);
 
       try {
-        setIsLoadingProfileData(true);
-
         const apiStartTime = performance.now();
         // OPTIMIZED: Fetch all data in one request
         const data = await apiService.getProfileData(userId);
@@ -134,8 +129,6 @@ export const AppProvider = ({ children }) => {
         // Only reset if this is still the active profile — a superseded load's
         // error must not wipe the profile the user actually switched to.
         if (activeProfileIdRef.current === userId) { clearProfileGraph(); setGraphLoadedFor(userId); }
-      } finally {
-        setIsLoadingProfileData(false);
       }
     };
 
@@ -256,12 +249,13 @@ export const AppProvider = ({ children }) => {
   // Reloads can overlap: the 60s poll that started BEFORE a like resolves
   // AFTER the optimistic update and writes the old likedProfiles back, then
   // the post-like reload lands — heart on, off, on. Only the newest reload
-  // may publish.
+  // may publish. A call is never dropped because another is in flight: the
+  // caller has just changed something and needs what the server says NOW,
+  // which the earlier request may have read too soon.
   const reloadSeqRef = useRef(0);
   const reloadProfileData = async () => {
     const userId = user?.id;
     if (!user || !userId || profileOnlyRef.current === null) return;
-    if (isLoadingProfileData) return; // Prevent duplicate fetches
     const seq = ++reloadSeqRef.current;
 
     // Profile-only: no graph, but the account still changes (verification
@@ -283,8 +277,6 @@ export const AppProvider = ({ children }) => {
     }
 
     try {
-      setIsLoadingProfileData(true);
-
       // OPTIMIZED: Fetch all data in one request
       const [profileData, userData] = await Promise.all([
         apiService.getProfileData(userId),
@@ -325,8 +317,6 @@ export const AppProvider = ({ children }) => {
       }
     } catch (error) {
       console.error('Error reloading profile data:', error);
-    } finally {
-      setIsLoadingProfileData(false);
     }
   };
 
@@ -342,16 +332,12 @@ export const AppProvider = ({ children }) => {
     // traffic.
     const pollInterval = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      if (!isLoadingProfileData) {
-        reloadProfileData();
-      }
+      reloadProfileData();
     }, 60000);
 
     // Catch up once on return, so pausing never leaves stale data on screen.
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && !isLoadingProfileData) {
-        reloadProfileData();
-      }
+      if (document.visibilityState === 'visible') reloadProfileData();
     };
     document.addEventListener('visibilitychange', onVisible);
 
@@ -375,7 +361,7 @@ export const AppProvider = ({ children }) => {
     const unsub = subscribeToInbox(user.id, () => {
       if (inboxReloadTimerRef.current) clearTimeout(inboxReloadTimerRef.current);
       inboxReloadTimerRef.current = setTimeout(() => {
-        if (!isLoadingProfileData) reloadProfileData();
+        reloadProfileData();
       }, 2500);
     });
     return () => {
@@ -690,8 +676,6 @@ export const AppProvider = ({ children }) => {
       await apiService.toggleLike(user.id, profileId);
       announceTravelAlert(likedProfile, !isCurrentlyLiked);
 
-      // Force reload profile data by temporarily resetting loading flag
-      setIsLoadingProfileData(false);
       await reloadProfileData();
     } catch (error) {
       console.error('Error toggling like:', error);

@@ -18,7 +18,7 @@ import Modal from './components/common/Modal';
 import AgentPlanCard from './components/common/AgentPlanCard';
 import AgentTierCard from './components/common/AgentTierCard';
 import ExtrasShop from './components/common/ExtrasShop';
-import { billingTier, accountPlan } from './utils/subscription';
+import { billingTier, accountPlan, likeAllowance, connectionAllowance } from './utils/subscription';
 import { BOOKING_ACTIONS } from './utils/actionItems';
 import { premiumFeatureRows } from './utils/premiumFeatures';
 import { formatMoney, MEMBER_PRICES, AGENT_PRICES, EXTRA_PRICES, normalizeCurrency, yearlyPerMonth } from './utils/money';
@@ -1158,11 +1158,9 @@ function App() {
 
                 {/* Likes Today */}
                 {(() => {
-                  const tier = user?.subscriptionTier || 'FREE';
                   const used = user?.likesSentToday || 0;
-                  // Yearly, or a bought week of unlimited likes.
-                  const unlimited = tier === 'YEARLY' || new Date(user?.unlimitedLikesUntil || 0) > new Date();
-                  const limit = tier === 'MONTHLY' ? 5 : 2; // FREE or TRIAL: 2
+                  const limit = likeAllowance(user);
+                  const unlimited = limit === Infinity;
                   return (
                     <div className="usage-item">
                       <div className="usage-header">
@@ -1189,47 +1187,35 @@ function App() {
                 })()}
 
                 {/* Connections This Month */}
-                <div className="usage-item">
-                  <div className="usage-header">
-                    <span className="usage-label">{t('settingsExtra.connectionsThisMonth')}</span>
-                    <span className="usage-count">
-                      {user?.connectionsSentThisMonth || 0} / {(() => {
-                        const tier = user?.subscriptionTier || 'FREE';
-                        if (tier === 'YEARLY') return '∞';
-                        if (tier === 'MONTHLY') return '10';
-                        return '3'; // FREE or TRIAL
-                      })()}
-                    </span>
-                  </div>
-                  {user?.subscriptionTier !== 'YEARLY' && (
-                    <div className="usage-progress-bar">
-                      <div
-                        className={`usage-progress-fill ${(() => {
-                          const tier = user?.subscriptionTier || 'FREE';
-                          const limit = tier === 'MONTHLY' ? 10 : 3;
-                          const used = user?.connectionsSentThisMonth || 0;
-                          if (used >= limit) return 'danger';
-                          if (used >= limit - 1) return 'warning';
-                          return 'safe';
-                        })()}`}
-                        style={{ width: `${(() => {
-                          const tier = user?.subscriptionTier || 'FREE';
-                          const limit = tier === 'MONTHLY' ? 10 : 3;
-                          const used = user?.connectionsSentThisMonth || 0;
-                          return Math.min((used / limit) * 100, 100);
-                        })()}%` }}
-                      />
+                {(() => {
+                  const used = user?.connectionsSentThisMonth || 0;
+                  const limit = connectionAllowance(user);
+                  const unlimited = limit === Infinity;
+                  const now = new Date();
+                  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+                  const daysUntil = Math.ceil((nextMonth - now) / (1000 * 60 * 60 * 24));
+                  return (
+                    <div className="usage-item">
+                      <div className="usage-header">
+                        <span className="usage-label">{t('settingsExtra.connectionsThisMonth')}</span>
+                        <span className="usage-count">{used} / {unlimited ? '∞' : limit}</span>
+                      </div>
+                      {!unlimited && (
+                        <div className="usage-progress-bar">
+                          <div
+                            className={`usage-progress-fill ${used >= limit ? 'danger' : used >= limit - 1 ? 'warning' : 'safe'}`}
+                            style={{ width: `${Math.min((used / limit) * 100, 100)}%` }}
+                          />
+                        </div>
+                      )}
+                      <div className="usage-reset">
+                        {unlimited
+                          ? t('settingsExtra.unlimitedConnections')
+                          : t(daysUntil === 1 ? 'settingsExtra.resetsInDay' : 'settingsExtra.resetsInDays', { n: daysUntil, date: nextMonth.toLocaleDateString(t('dateFormat.locale'), { month: 'short', day: 'numeric' }) })}
+                      </div>
                     </div>
-                  )}
-                  <div className="usage-reset">
-                    {user?.subscriptionTier === 'YEARLY' ? t('settingsExtra.unlimitedConnections') : (() => {
-                      const now = new Date();
-                      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-                      const daysUntil = Math.ceil((nextMonth - now) / (1000 * 60 * 60 * 24));
-                      return t(daysUntil === 1 ? 'settingsExtra.resetsInDay' : 'settingsExtra.resetsInDays', { n: daysUntil, date: nextMonth.toLocaleDateString(t('dateFormat.locale'), { month: 'short', day: 'numeric' }) });
-                    })()}
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
             </div>
 

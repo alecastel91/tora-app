@@ -184,12 +184,14 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // an agreed booking — rendered exactly like a deactivated account.
   const [partnerInactive, setPartnerInactive] = useState(false);
   const partnerGone = user?.isDeleted || user?.deleted || partnerInactive;
-  // The server refused a send as not connected: the message box goes at once,
-  // without waiting for the reload to say the same. Cleared once it does, so
-  // a later reconnection brings the box back.
-  const [refused, setRefused] = useState(false);
+  // Whether the server takes a message from me to this member: the two are
+  // connected, or a booking in progress ties them. The thread says which
+  // (canMessage); being connected is the guess until it answers, and the
+  // answer against a server that does not say yet.
   const isConnected = connectedUsers.has(user.id);
-  useEffect(() => { if (!isConnected) setRefused(false); }, [isConnected]);
+  const isConnectedRef = useRef(isConnected);
+  isConnectedRef.current = isConnected;
+  const [canMessage, setCanMessage] = useState(isConnected);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const inputRef = useRef(null);
   const otherFileInputRef = useRef(null);
@@ -361,6 +363,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       setHasOlder(!!response.hasMore);
       setFrozen(!!response.frozen);
       setPartnerInactive(!!response.partnerInactive);
+      setCanMessage(typeof response.canMessage === 'boolean' ? response.canMessage : isConnectedRef.current);
 
       // Backend now embeds the linked deal on each message, so we can
       // build dealStatuses from the same response — no second round-trip.
@@ -429,10 +432,23 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // Fetch messages when the chat pairing changes. Ids, not objects — the
   // AppContext poll republishes profile objects and would refetch the
   // whole thread every cycle.
+  const connectionSeenRef = useRef(isConnected);
   useEffect(() => {
+    connectionSeenRef.current = isConnectedRef.current;
+    setCanMessage(isConnectedRef.current);
     fetchMessages();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, user?.id]);
+
+  // A connection made or removed while this chat is open changes who may
+  // write: ask the thread again, quietly, instead of guessing from it — a
+  // booking in progress keeps the line open without the connection.
+  useEffect(() => {
+    if (connectionSeenRef.current === isConnected) return;
+    connectionSeenRef.current = isConnected;
+    fetchMessages(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected]);
 
   // Arriving from a Bookings "Review" CTA: open the offer straight away, not
   // just the conversation. A negotiated deal opens its latest counter-offer
@@ -501,14 +517,14 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // The message box is only offered to a connected member, so a "not
-  // connected" refusal means the other side removed the connection while this
-  // chat was open. Say so, swap the box for the standing notice and refresh.
+  // The message box is only offered where the server takes a message, so a
+  // "not connected" refusal means the connection, or the booking that tied
+  // the two, ended while this chat was open. The standing notice takes the
+  // box's place and says why (no pop-up repeating it on top); refresh.
   // Returns whether the error was that refusal.
   const refusedAsNotConnected = (error) => {
     if (!isNotConnected(error)) return false;
-    setRefused(true);
-    appAlert(t('chat.notConnectedNotice', { name: user.name }));
+    setCanMessage(false);
     reloadProfileData();
     return true;
   };
@@ -2133,11 +2149,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           );
         }
 
-        // User is connected - show full chat functionality
-        if (isConnected && !refused) {
+        // The server takes a message: show the message box. An offer still
+        // needs a real connection, so its button follows that alone.
+        if (canMessage) {
           return (
             <>
-              {canMakeOffer() && (
+              {canMakeOffer() && isConnected && (
                 <div className="chat-offer-button-container">
                   <button
                     className="btn-make-offer"
@@ -2208,7 +2225,9 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           );
         }
 
-        // Not connected - show cannot send message
+        // Not connected - show cannot send message. Not before the thread
+        // has answered: a booking in progress may keep the line open.
+        if (loading) return null;
         return (
           <div className="chat-input-disabled">
             <p>{t('chat.notConnectedNotice', { name: user.name })}</p>
