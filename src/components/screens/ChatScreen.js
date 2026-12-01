@@ -349,6 +349,9 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     }
   };
 
+  // The pair whose thread is on screen: a failed refresh keeps it, a failed
+  // first load of another pair must not show the previous one.
+  const shownFor = useRef(null);
   const fetchMessages = async (isPoll = false) => {
     if (!currentUser || !currentUser.id || !user || !user.id) {
       setLoading(false);
@@ -404,6 +407,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         }
         return next;
       });
+      shownFor.current = `${currentUser.id}:${user.id}`;
       if (Object.keys(embeddedStatuses).length > 0) {
         setDealStatuses(embeddedStatuses);
       }
@@ -424,7 +428,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       }
     } catch (error) {
       console.error('Error fetching messages:', error);
-      if (!isPoll) setUserMessages([]);
+      if (!isPoll && shownFor.current !== `${currentUser.id}:${user.id}`) setUserMessages([]);
     } finally {
       if (!isPoll) setLoading(false);
     }
