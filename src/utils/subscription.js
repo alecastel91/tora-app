@@ -42,7 +42,10 @@ export function isYearlyViewer(user) {
 /**
  * What a profile's plan allows, for the usage rows in Settings: likes per day
  * and connection requests per month (Infinity = no limit). A bought week of
- * unlimited likes counts as no limit until it ends.
+ * unlimited likes counts as no limit until it ends. Bought connection requests
+ * add to the month: the server counts a spent one as one more sent and takes
+ * it off extraConnections, so past the plan's number the total is what was
+ * sent plus what is left.
  * Mirrors backend utils/subscription.js (getLikeLimit, getConnectionLimit).
  */
 const USAGE_LIMITS = {
@@ -54,7 +57,11 @@ const planLimit = (kind, profile) => USAGE_LIMITS[kind][profile?.subscriptionTie
 export const likeAllowance = (profile) => (
   new Date(profile?.unlimitedLikesUntil || 0) > new Date() ? Infinity : planLimit('likes', profile)
 );
-export const connectionAllowance = (profile) => planLimit('connections', profile);
+export const connectionAllowance = (profile) => {
+  const plan = planLimit('connections', profile);
+  if (plan === Infinity) return Infinity;
+  return Math.max(plan, profile?.connectionsSentThisMonth || 0) + (profile?.extraConnections || 0);
+};
 
 /**
  * One Stripe plan per account. 'agent' = the Agent plan (marker 1 on the agent
