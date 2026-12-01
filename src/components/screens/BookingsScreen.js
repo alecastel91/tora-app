@@ -19,6 +19,7 @@ import { deriveSignerCapacity, deriveRecipientName, isArtistSideForDeal, signatu
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { summarizeDealPayment, dealDeadlines } from '../../utils/paymentSummary';
+import { parseAmount, roundAmount } from '../../utils/currencies';
 import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContractFile, isPdfFile } from '../../utils/urls';
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { OFF_STATUSES, formatFee, isConsentOnlyFor } from '../../utils/dealStatus';
@@ -31,11 +32,11 @@ import { appAlert, appConfirm } from '../../utils/dialogs';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 
-function validatePaymentProof(file) {
-  if (!file) return 'A proof of payment is required';
-  if (file.size > 10 * 1024 * 1024) return 'File must be 10 MB or smaller';
+function validatePaymentProof(file, t) {
+  if (!file) return t('bookings.proofRequired');
+  if (file.size > 10 * 1024 * 1024) return t('chat.fileTooLarge');
   if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) {
-    return 'Proof must be a PDF or an image';
+    return t('bookings.proofWrongType');
   }
   return null;
 }
@@ -144,7 +145,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
   const depositSuggestion = (deal) => {
     const pay = summarizeDealPayment(deal);
     const amount = pay.markedDeposit > 0 ? pay.remaining : pay.totalFee / 2;
-    return amount > 0 ? String(Math.round(amount * 100) / 100) : '';
+    return amount > 0 ? String(roundAmount(amount, pay.currency)) : '';
   };
   const openPaymentModal = (deal) => {
     setSelectedDealForWorkflow(deal);
@@ -2220,7 +2221,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       onChange={(e) => {
                         const file = e.target.files && e.target.files[0];
                         if (!file) return;
-                        const err = validatePaymentProof(file);
+                        const err = validatePaymentProof(file, t);
                         if (err) { appAlert(err); return; }
                         setPaymentProofFile(file);
                       }}
@@ -2257,13 +2258,12 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   backgroundColor: 'rgba(255,255,255,0.02)',
                 }}>
                   <label style={{ display: 'block', fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginBottom: '8px', fontWeight: 600 }}>
-                    Deposit transferred ({summarizeDealPayment(selectedDealForWorkflow).currency} · total fee {selectedDealForWorkflow.currentFee})
+                    {t('bookings.depositTransferred', { currency: summarizeDealPayment(selectedDealForWorkflow).currency, fee: selectedDealForWorkflow.currentFee })}
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="e.g. 500"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder={t('bookings.depositPlaceholder')}
                     value={depositInput}
                     onChange={(e) => setDepositInput(e.target.value)}
                     disabled={actionBusy}
@@ -2284,7 +2284,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     disabled={actionBusy}
                     onClick={async () => {
                       if (actionBusy) return;
-                      const amount = parseFloat(depositInput);
+                      const amount = parseAmount(depositInput);
                       if (!Number.isFinite(amount) || amount <= 0) {
                         appAlert(t('bookings.depositGreaterThanZero'));
                         return;
@@ -2294,7 +2294,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                         appAlert(t('bookings.depositExceedsFee', { fee: totalFee }));
                         return;
                       }
-                      const proofErr = validatePaymentProof(paymentProofFile);
+                      const proofErr = validatePaymentProof(paymentProofFile, t);
                       if (proofErr) { appAlert(proofErr); return; }
                       setActionBusy(true);
                       try {
@@ -2333,7 +2333,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   disabled={actionBusy}
                   onClick={async () => {
                     if (actionBusy) return;
-                    const proofErr = validatePaymentProof(paymentProofFile);
+                    const proofErr = validatePaymentProof(paymentProofFile, t);
                     if (proofErr) { appAlert(proofErr); return; }
                     setActionBusy(true);
                     try {

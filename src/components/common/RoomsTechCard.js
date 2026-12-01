@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { roomGearByCategory, gearLine, roomsHaveContent } from '../../utils/venueRooms';
+import { roomGearByCategory, gearLine, roomsHaveContent, capacityLabel } from '../../utils/venueRooms';
 
 /** "Rooms and tech" — one block per room, gear grouped by category. Used on the own profile and the public one. */
 const RoomsTechCard = ({ rooms }) => {
@@ -13,7 +13,7 @@ const RoomsTechCard = ({ rooms }) => {
         <div key={i} className={i ? 'mt-3 border-t border-white/10 pt-3' : ''}>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-semibold text-white">{room.name}</span>
-            {room.capacity ? <span className="text-xs text-white/50">{Number(room.capacity).toLocaleString()} {t('profile.capacityShort')}</span> : null}
+            {room.capacity ? <span className="text-xs text-white/50">{capacityLabel(room.capacity, t('dateFormat.locale'))} {t('profile.capacityShort')}</span> : null}
           </div>
           {roomGearByCategory(room).map((g) => (
             <div key={g.key} className="mt-1 text-sm text-white/70">

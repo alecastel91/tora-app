@@ -39,6 +39,7 @@ import { RA_LOGO_WHITE } from '../../utils/brandAssets';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import ProfilePage from '../desktop/ProfilePage';
 import AgencyBadge from '../common/AgencyBadge';
+import { capacityLabel } from '../../utils/venueRooms';
 
 // 1234 -> '1.2K', matching the own-profile stats row.
 const fmtStat = (n) => {
@@ -794,7 +795,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
           <div className="mb-5 flex divide-x divide-white/10 rounded-2xl border border-white/10 bg-[#0a0a0e] px-2 py-2.5">
             {profile.venueCapacity && (
               <div className="flex-1 px-2 text-center">
-                <div className="text-lg font-semibold text-white">{Number(profile.venueCapacity).toLocaleString()}</div>
+                <div className="text-lg font-semibold text-white">{capacityLabel(profile.venueCapacity, t('dateFormat.locale'))}</div>
                 <div className="mt-0.5 text-[10px] uppercase tracking-[0.15em] text-white/40 font-tech">{t('profile.capacity')}</div>
               </div>
             )}
@@ -848,7 +849,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
             profile.memberSince && t('viewProfile.memberSince', {
               date: new Date(profile.memberSince).toLocaleDateString(t('dateFormat.locale'), { month: 'short', year: 'numeric' }),
             }),
-            profile.role === 'VENUE' && profile.venueCapacity && `${t('profile.capacity')} ${profile.venueCapacity.toLocaleString()}`,
+            profile.role === 'VENUE' && profile.venueCapacity && `${t('profile.capacity')} ${capacityLabel(profile.venueCapacity, t('dateFormat.locale'))}`,
           ].filter(Boolean).join(' · ')}
         </p>
 

@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
-import { publicPageUrl } from './PublicPageCard';
+import { PUBLIC_PAGE_CHANGED, publicPageUrl } from './PublicPageCard';
 
 /* Edit Profile editors for the artist-page lists and the public page.
    One rule for every list: paste one link, the server fills in title and
@@ -310,6 +310,7 @@ export const PublicPageSettings = ({ profileId }) => {
       const next = await apiService.updatePublicPage(profileId, changes);
       setState(next);
       setSlug(next.slug || '');
+      window.dispatchEvent(new CustomEvent(PUBLIC_PAGE_CHANGED, { detail: { profileId, state: next } }));
     } catch (err) {
       const key = SLUG_ERRORS[err.code];
       if (key) setError(t(key, { date: err.response?.data?.nextSlugChangeAt ? new Date(err.response.data.nextSlugChangeAt).toLocaleDateString(t('dateFormat.locale')) : '' }));

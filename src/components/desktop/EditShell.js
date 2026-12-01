@@ -4,6 +4,7 @@ import { roleLabel, roleChipClass } from '../../utils/roles';
 import { Avatar } from './primitives';
 import { LocationIcon } from '../../utils/icons';
 import SettingsNav from './SettingsNav';
+import { capacityLabel } from '../../utils/venueRooms';
 
 /* Desktop v3 editor chrome around the existing Edit Profile form: a sticky
    header with the title and the Cancel / Save actions, a section index on
@@ -66,7 +67,7 @@ export const EditPreview = ({ draft, genres, photos }) => {
         )}
         <div className="flex items-center justify-between px-4 py-3 text-[10.5px] uppercase tracking-[0.12em] text-white/35">
           <span>{t('profile.links')} · {links}</span>
-          {draft?.venueCapacity && <span>{t('profile.capacity')} {Number(draft.venueCapacity).toLocaleString()}</span>}
+          {draft?.venueCapacity && <span>{t('profile.capacity')} {capacityLabel(draft.venueCapacity, t('dateFormat.locale'))}</span>}
         </div>
       </div>
     </aside>

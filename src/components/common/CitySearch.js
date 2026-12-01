@@ -128,7 +128,7 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
         </select>
         <button
           type="button"
-          onClick={() => { setManual(false); updateManual('', ''); }}
+          onClick={() => { setManual(false); setManualCity(''); setManualCountry(''); }}
           className="self-start bg-transparent border-none p-0 text-xs text-white/40 hover:text-infrared cursor-pointer font-tech transition-colors"
         >
           ← {t('common.back')}
@@ -174,7 +174,7 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
       )}
       {!compact && <button
         type="button"
-        onClick={() => { setManual(true); setOpen(false); onSelect('', '', ''); }}
+        onClick={() => { setManual(true); setOpen(false); }}
         className="mt-3 bg-transparent border-none p-0 text-xs text-white/40 hover:text-infrared cursor-pointer font-tech transition-colors"
       >
         {t('editProfile.cityNotFound')}

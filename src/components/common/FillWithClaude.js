@@ -17,6 +17,10 @@ import { mediaUrls, isNewMedia } from './ProfileMediaEditors';
  * never offered (changing it would reset the profile's verification).
  */
 const MAX_FILES = 3;
+// The server reads one request of 10 MB at most, and a file grows by a third
+// on the way there: 7 MB of files in total is what always arrives.
+const MAX_TOTAL_BYTES = 7 * 1024 * 1024;
+const dataUrlBytes = (dataUrl) => Math.floor(((dataUrl.length - dataUrl.indexOf(',') - 1) * 3) / 4);
 const LINK_KEYS = ['soundcloud', 'spotify', 'bandcamp', 'residentAdvisor', 'instagram', 'website'];
 const LINK_LABEL = { soundcloud: 'SoundCloud', spotify: 'Spotify', bandcamp: 'Bandcamp', residentAdvisor: 'Resident Advisor', instagram: 'Instagram', website: 'Website' };
 
@@ -42,7 +46,16 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
     e.target.value = '';
     try {
       const read = await Promise.all(picked.map(async (f) => ({ name: f.name, ...(await fileForClaude(f)) })));
-      setFiles((prev) => [...prev, ...read].slice(0, MAX_FILES));
+      // Keep the files that fit together; say so when one has to stay out.
+      let total = files.reduce((sum, f) => sum + dataUrlBytes(f.dataUrl), 0);
+      const fit = read.filter((f) => {
+        const size = dataUrlBytes(f.dataUrl);
+        if (total + size > MAX_TOTAL_BYTES) return false;
+        total += size;
+        return true;
+      });
+      if (fit.length < read.length) appAlert(t('fill.filesTooLarge'));
+      setFiles((prev) => [...prev, ...fit].slice(0, MAX_FILES));
     } catch (err) { appAlert(err.message); }
   };
 

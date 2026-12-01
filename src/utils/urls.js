@@ -99,6 +99,20 @@ export function raProfileUrl(residentAdvisor) {
 }
 
 /**
+ * A stored Instagram value as the profile's URL: a handle, "@handle" or a full
+ * instagram.com link all give the same address. Null when what is left is not
+ * a handle (spaces, other characters), so no link is shown instead of a broken
+ * one. Same reading as the backend's normalizeInstagramHandle.
+ */
+export function instagramUrl(instagram) {
+  const handle = String(instagram || '').trim()
+    .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '')
+    .replace(/^@/, '')
+    .split(/[/?#]/)[0];
+  return /^[a-z0-9._]{1,30}$/i.test(handle) ? `https://instagram.com/${handle}` : null;
+}
+
+/**
  * A member-typed link as a safe href: http(s) only, a bare "name.bandcamp.com"
  * gets https:// in front, anything else (javascript:, data:) is null.
  */

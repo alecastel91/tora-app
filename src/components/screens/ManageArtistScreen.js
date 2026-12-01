@@ -19,7 +19,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
 import { getAuthedBackendUrl, isBackendFileUrl } from '../../utils/urls';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
+import { instagramUrl, raProfileUrl, safeHttpUrl } from '../../utils/urls';
 
 const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   const { user, preferredCurrency, reloadProfileData } = useAppContext();
@@ -833,9 +833,9 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           marginBottom: '24px',
           flexWrap: 'wrap'
         }}>
-          {artistProfile?.instagram && (
+          {instagramUrl(artistProfile?.instagram) && (
             <a
-              href={`https://instagram.com/${artistProfile.instagram.replace('@', '')}`}
+              href={instagramUrl(artistProfile.instagram)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-outline"

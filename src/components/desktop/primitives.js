@@ -1,6 +1,6 @@
 import React from 'react';
 import { getAvatarClass } from '../../utils/roles';
-import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
+import { instagramUrl, raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import { RA_LOGO_WHITE } from '../../utils/brandAssets';
 import { GlobeIcon, LinkIcon } from '../../utils/icons';
 import { SectionTitle } from '../common/ArtistMedia';
@@ -83,7 +83,7 @@ const SpotifyGlyph = () => (
 /** The profile's outbound links as {key, href, icon, label}, only the ones set. */
 export const profileLinks = (p, t) => [
   safeHttpUrl(p?.website) && { key: 'web', href: safeHttpUrl(p.website), icon: <GlobeIcon />, label: t('profile.officialWebsite') },
-  p?.instagram && { key: 'ig', href: `https://instagram.com/${p.instagram.replace('@', '')}`, icon: <InstagramGlyph />, label: 'Instagram' },
+  instagramUrl(p?.instagram) && { key: 'ig', href: instagramUrl(p.instagram), icon: <InstagramGlyph />, label: 'Instagram' },
   p?.residentAdvisor && { key: 'ra', href: raProfileUrl(p.residentAdvisor), icon: <img src={RA_LOGO_WHITE} alt="RA" className="h-auto w-[16px]" />, label: t('editProfile.residentAdvisorLabel') },
   safeHttpUrl(p?.linkedin) && { key: 'li', href: safeHttpUrl(p.linkedin), icon: <LinkIcon />, label: 'LinkedIn' },
   safeHttpUrl(p?.soundcloud) && { key: 'sc', href: safeHttpUrl(p.soundcloud), icon: <SoundCloudGlyph />, label: 'SoundCloud' },

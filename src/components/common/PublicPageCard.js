@@ -7,6 +7,8 @@ import PublicShareSheet, { ShareGlyph } from './PublicShareSheet';
 
 export const PUBLIC_SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://torahub.io').replace(/\/$/, '');
 export const publicPageUrl = (slug) => `${PUBLIC_SITE}/@${slug}`;
+// Fired by the public page settings after a save, with { profileId, state }.
+export const PUBLIC_PAGE_CHANGED = 'tora:public-page-changed';
 
 const igStepKey = (profileId) => `tora:ig-bio-step:${profileId}`;
 const readIgStep = (profileId) => { try { return localStorage.getItem(igStepKey(profileId)) === '1'; } catch { return false; } };
@@ -32,6 +34,18 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false })
     return () => { cancelled = true; };
     // Saving the profile can change what the page shows, not whether it is live.
   }, [profile?.id, profile?.verifyStatus]);
+
+  // On desktop the card sits beside the editor: a publish or a new link
+  // saved there shows here at once.
+  useEffect(() => {
+    const onChanged = (e) => {
+      if (e.detail?.profileId !== profile?.id) return;
+      setState(e.detail.state);
+      onState?.(e.detail.state);
+    };
+    window.addEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+    return () => window.removeEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+  }, [profile?.id, onState]);
 
   if (!state) return null;
 

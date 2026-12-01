@@ -77,3 +77,21 @@ export const CURRENCIES = [
 
 export const getCurrencySymbol = (code = 'USD') =>
   CURRENCIES.find((c) => c.code === code)?.symbol || code;
+
+// Currencies with no minor unit: an amount is always a whole number.
+const ZERO_DECIMAL = ['CLP', 'ISK', 'JPY', 'KRW', 'PYG', 'UGX', 'VND', 'XOF'];
+
+/** An amount rounded to what its currency can carry: whole yen and won, cents elsewhere. */
+export const roundAmount = (amount, currency) => {
+  const unit = ZERO_DECIMAL.includes(currency) ? 1 : 100;
+  return Math.round(amount * unit) / unit;
+};
+
+/**
+ * A typed amount as a number: "1500", "1500.50" and the comma-decimal
+ * keyboard's "1500,50". Anything else (a thousands separator, stray text) is NaN.
+ */
+export const parseAmount = (value) => {
+  const s = String(value ?? '').trim().replace(',', '.');
+  return /^\d+(\.\d{1,2})?$/.test(s) ? parseFloat(s) : NaN;
+};

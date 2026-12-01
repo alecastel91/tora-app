@@ -29,6 +29,7 @@ import { counterpartRoles, normalizeDate } from '../../utils/calendarMatch';
 import { goProfileThen } from '../../utils/navigation';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import TourBoard from '../desktop/TourBoard';
+import { capacityLabel } from '../../utils/venueRooms';
 
 const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange, onOpenPremium, accountUser, isActive = true }) => {
   const { user, getCalendarMatches, sentRequests, sendConnectionRequest, connectedUsers, preferredCurrency } = useAppContext();
@@ -635,17 +636,15 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       return false;
     }
 
-    // Month/Year filter
+    // Month filter: any shared date inside the month, compared as YYYY-MM-DD
+    // strings. The displayed text is in the member's language and can span
+    // months, so it is never parsed.
     if (monthFilter !== 'all') {
-      // Extract month and year from dates string (e.g., "Jan 8-10, 2025")
-      const dateParts = match.dates.split(' ');
-      const matchMonth = dateParts[0].toLowerCase();
-      const matchYear = dateParts[dateParts.length - 1];
-
-      // Extract month and year from filter (e.g., "jan-2025")
-      const [filterMonth, filterYear] = monthFilter.split('-');
-
-      if (matchMonth !== filterMonth || matchYear !== filterYear) {
+      const range = monthKeyToRange(monthFilter);
+      if (range && !(match.rawDates || []).some((d) => {
+        const day = normalizeDate(d);
+        return day >= range.from && day <= range.to;
+      })) {
         return false;
       }
     }
@@ -952,7 +951,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
             <p className="d3-mat-hero-meta">
               {prof.location}
               {/* Real field, filled in by the venue — absent on most profiles today. */}
-              {prof.venueCapacity ? ` · ${t('profile.capacity')} ${Number(prof.venueCapacity).toLocaleString()}` : ''}
+              {prof.venueCapacity ? ` · ${t('profile.capacity')} ${capacityLabel(prof.venueCapacity, t('dateFormat.locale'))}` : ''}
               {' · '}<span className="poster-role">{roleLabel(prof.role, t)}</span>
               {isConnected ? <> · <span className="d3-mat-rel">{t('tour.feedConnected')}</span></> : null}
             </p>

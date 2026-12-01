@@ -1,4 +1,5 @@
-import { clampDateRange, formatEventDate } from '../../utils/dates';
+import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
+import { roundAmount } from '../../utils/currencies';
 import { setLength } from '../../utils/setLength';
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
@@ -302,13 +303,9 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       return;
     }
 
-    // Validate that date is not in the past
-    const selectedDate = new Date(formData.date);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    selectedDate.setHours(0, 0, 0, 0);
-
-    if (selectedDate < today) {
+    // The date is YYYY-MM-DD: compared as a string, so the local time zone
+    // cannot shift it into yesterday.
+    if (String(formData.date).slice(0, 10) < localIsoDay()) {
       appAlert(t('offer.dateInPast'));
       return;
     }
@@ -379,8 +376,8 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       if (formData.includeMeals) extras.meals = formData.mealsNote || 'Included';
 
       // Call backend API to create deal
-      // Round fee to 2 decimal places to avoid floating point precision errors
-      const feeValue = Math.round(parseFloat(formData.fee) * 100) / 100;
+      // Whole yen and won, cents elsewhere (also clears floating point noise).
+      const feeValue = roundAmount(parseFloat(formData.fee), formData.currency);
 
       const dealData = {
         initiatorProfileId: currentUser.id,
@@ -1010,6 +1007,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
                 <input
                   className="form-input"
                   type="date"
+                  min={localIsoDay()}
                   value={formData.depositDeadline}
                   onChange={(e) => setFormData((prev) => clampDateRange(prev, 'depositDeadline', e.target.value, DEADLINE_KEYS))}
                 />
@@ -1019,7 +1017,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
                 <input
                   className="form-input"
                   type="date"
-                  min={formData.depositDeadline || undefined}
+                  min={formData.depositDeadline || localIsoDay()}
                   value={formData.finalPaymentDeadline}
                   onChange={(e) => setFormData((prev) => clampDateRange(prev, 'finalPaymentDeadline', e.target.value, DEADLINE_KEYS))}
                 />

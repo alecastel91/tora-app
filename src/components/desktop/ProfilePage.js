@@ -19,6 +19,7 @@ import RepresentationSection from '../common/RepresentationSection';
 import HighlightsList from '../common/HighlightsList';
 import SafetyMenu from '../common/SafetyMenu';
 import AgencyBadge from '../common/AgencyBadge';
+import { capacityLabel } from '../../utils/venueRooms';
 import { ArtistMediaTop, ArtistMediaBottom, PlayLine, NightsList, MiniPlayer, usePlayer } from '../common/ArtistMedia';
 
 /* Desktop v3 profile page — designed for a desk, not the phone page split
@@ -124,7 +125,7 @@ const ProfilePage = ({
             {role === 'ARTIST' && profile.gigsCompleted > 0 && (
               <Stat value={fmtStat(profile.gigsCompleted)} label={t('viewProfile.gigsViaTora', { n: '' }).trim()} onClick={onOpenGigs} />
             )}
-            {role === 'VENUE' && profile.venueCapacity && <Stat value={Number(profile.venueCapacity).toLocaleString()} label={t('profile.capacity')} />}
+            {role === 'VENUE' && profile.venueCapacity && <Stat value={capacityLabel(profile.venueCapacity, t('dateFormat.locale'))} label={t('profile.capacity')} />}
             {role === 'VENUE' && profile.venueRooms && <Stat value={profile.venueRooms} label={t('profile.rooms')} />}
             {Array.isArray(profile.badges) && (
               <div className="ml-auto flex items-center gap-3"><ProfileBadges badges={profile.badges} /></div>

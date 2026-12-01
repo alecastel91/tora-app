@@ -47,6 +47,11 @@ export const roomGearByCategory = (room) => GEAR_CATEGORIES
 export const roomsHaveGear = (rooms) => Array.isArray(rooms) && rooms.some((r) => (r.equipment || []).length > 0);
 export const roomsHaveContent = (rooms) => Array.isArray(rooms) && rooms.some((r) => r.capacity || (r.equipment || []).length > 0);
 
+/** A capacity for display: a plain number gets its thousands separators, free text ("200-300") shows as typed. */
+export const capacityLabel = (value, locale) => (
+  Number.isFinite(Number(value)) ? Number(value).toLocaleString(locale) : String(value ?? '')
+);
+
 /** Seed N empty rooms from the legacy room count the first time a venue opens the editor. */
 export const roomsFromCount = (count, name) => Array.from(
   { length: Math.min(MAX_ROOMS, Math.max(0, Number(count) || 0)) },
