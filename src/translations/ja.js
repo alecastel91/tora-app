@@ -556,7 +556,7 @@ const ja = {
     viewProof: '証明を見る',
     withdrawNotice: '取り下げ後、修正した契約書を送信できます。取引のステータスは「承認済み」に戻ります。',
     skipDocsStagesConfirm: 'このブッキングの残りのドキュメント（{{list}}）をスキップしますか？',
-    depositExceedsFee: 'デポジットは合計金額（{{fee}}）を超えることはできません',
+    depositExceedsFee: 'デポジットの合計は総額（{{fee}}）を超えられません。残り：{{left}}',
     proofRequired: "支払い証明が必要です",
     proofWrongType: "支払い証明はPDFまたは画像にしてください",
     depositTransferred: "送金したデポジット（{{currency}}・ギャランティ総額 {{fee}}）",

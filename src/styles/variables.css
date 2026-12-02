@@ -18,7 +18,8 @@
    *   top      — filter screen (BetaFeedbackScreen's z-[9999] preview ties here)
    *   confirm  — destructive-confirm overlay
    * JSX (Tailwind) layers above these: lightboxes z-[10001..10002],
-   * app dialog host z-[10005] — the absolute topmost. */
+   * guide z-[10040], celebration + command palette z-[10050],
+   * app dialog host z-[10100] — the absolute topmost. */
   --z-overlay: 1000;
   --z-fab: 1500;
   --z-docked: 2000;

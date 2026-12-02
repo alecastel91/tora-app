@@ -556,7 +556,7 @@ const zh = {
     viewProof: '查看凭证',
     withdrawNotice: '撤回后可以发送修正后的合同。交易状态将恢复为"已接受"。',
     skipDocsStagesConfirm: '要跳过这场演出剩余的文件环节（{{list}}）吗？',
-    depositExceedsFee: '定金不能超过总费用（{{fee}}）',
+    depositExceedsFee: '定金合计不能超过总费用（{{fee}}）。剩余：{{left}}',
     proofRequired: "需要付款凭证",
     proofWrongType: "付款凭证必须是 PDF 或图片",
     depositTransferred: "已转定金（{{currency}} · 总费用 {{fee}}）",

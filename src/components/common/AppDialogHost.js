@@ -42,7 +42,7 @@ const AppDialogHost = () => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/70 p-5"
+      className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/70 p-5"
       onClick={() => settle(isConfirm ? false : undefined)}
     >
       <div

@@ -556,7 +556,7 @@ const it = {
     viewProof: 'Vedi prova',
     withdrawNotice: 'Dopo il ritiro potrai inviare un contratto corretto. Lo stato della trattativa tornerà ad ACCETTATA.',
     skipDocsStagesConfirm: 'Saltare le fasi documenti rimanenti ({{list}}) per questo booking?',
-    depositExceedsFee: 'L\'acconto non può superare il compenso totale ({{fee}})',
+    depositExceedsFee: 'Gli acconti insieme non possono superare il compenso totale ({{fee}}). Ancora da pagare: {{left}}',
     proofRequired: "Serve una prova di pagamento",
     proofWrongType: "La prova deve essere un PDF o un'immagine",
     depositTransferred: "Acconto versato ({{currency}} · compenso totale {{fee}})",

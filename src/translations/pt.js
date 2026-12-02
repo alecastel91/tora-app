@@ -556,7 +556,7 @@ const pt = {
     viewProof: 'Ver comprovativo',
     withdrawNotice: 'Após a retirada, pode enviar um contrato corrigido. O estado do negócio voltará a ACEITE.',
     skipDocsStagesConfirm: 'Saltar as fases de documentos restantes ({{list}}) desta reserva?',
-    depositExceedsFee: 'O sinal não pode exceder o cachet total ({{fee}})',
+    depositExceedsFee: 'A soma dos sinais não pode exceder o cachet total ({{fee}}). Falta pagar: {{left}}',
     proofRequired: "É preciso um comprovante de pagamento",
     proofWrongType: "O comprovante tem de ser um PDF ou uma imagem",
     depositTransferred: "Sinal transferido ({{currency}} · cachet total {{fee}})",

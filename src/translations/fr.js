@@ -556,7 +556,7 @@ const fr = {
     viewProof: 'Voir la preuve',
     withdrawNotice: 'Après le retrait, vous pourrez envoyer un contrat corrigé. Le statut du deal reviendra à ACCEPTÉ.',
     skipDocsStagesConfirm: 'Passer les étapes de documents restantes ({{list}}) pour cette réservation ?',
-    depositExceedsFee: 'L\'acompte ne peut pas dépasser le cachet total ({{fee}})',
+    depositExceedsFee: 'Le total des acomptes ne peut pas dépasser le cachet total ({{fee}}). Reste à payer : {{left}}',
     proofRequired: "Une preuve de paiement est requise",
     proofWrongType: "La preuve doit être un PDF ou une image",
     depositTransferred: "Acompte versé ({{currency}} · cachet total {{fee}})",

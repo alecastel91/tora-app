@@ -556,7 +556,7 @@ const es = {
     viewProof: 'Ver comprobante',
     withdrawNotice: 'Tras retirarlo, podrás enviar un contrato corregido. El estado del trato volverá a ACEPTADO.',
     skipDocsStagesConfirm: '¿Omitir las etapas de documentos restantes ({{list}}) de esta reserva?',
-    depositExceedsFee: 'El depósito no puede superar el caché total ({{fee}})',
+    depositExceedsFee: 'Los depósitos en total no pueden superar el caché total ({{fee}}). Pendiente: {{left}}',
     proofRequired: "Hace falta un comprobante de pago",
     proofWrongType: "El comprobante debe ser un PDF o una imagen",
     depositTransferred: "Depósito transferido ({{currency}} · caché total {{fee}})",

@@ -345,13 +345,16 @@ function App() {
   const { updateUser, user, setPreferredCurrency: setContextCurrency, setAccountSubscriptionTier, setRefreshAccountUserCallback, setBillingCurrency, replaceProfiles, userProfiles, setProfileOnly, switchProfile } = useAppContext();
 
   // Open the pushed conversation: switch to the profile it was sent to when
-  // that is one of ours, then load the sender and open the chat. A sender
+  // that is one of ours, then load the sender and open the chat. Signing out
+  // drops a chat still waiting, so the next account never opens it. A sender
   // who cannot be loaded (blocked, deleted) leaves the member on Messages.
   const pushChatBusy = useRef(false);
   useEffect(() => {
     if (!pushChat || !user?.id || !userProfiles.length || pushChatBusy.current) return;
-    if (pushChat.as && pushChat.as !== user.id && userProfiles.some((p) => p.id === pushChat.as)) {
-      switchProfile(pushChat.as);
+    if (pushChat.as && pushChat.as !== user.id) {
+      // Sent to a profile this account no longer has: stay on Messages.
+      if (userProfiles.some((p) => p.id === pushChat.as)) switchProfile(pushChat.as);
+      else setPushChat(null);
       return;
     }
     pushChatBusy.current = true;
@@ -396,6 +399,7 @@ function App() {
       setAccountUser(null);
       updateUser(null);
       closeAllOverlays();
+      setPushChat(null);
       setActiveTab(HOME_TAB);
       setIsAuthenticated(false);
     };
@@ -640,6 +644,7 @@ function App() {
     updateUser(null);
     // next login starts fresh on the home tab
     closeAllOverlays();
+    setPushChat(null);
     setActiveTab(HOME_TAB);
   };
 

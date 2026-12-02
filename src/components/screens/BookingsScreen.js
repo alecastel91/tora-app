@@ -2285,7 +2285,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       // Together with what was already sent: deposits never pass the fee.
                       const totalFee = Number(selectedDealForWorkflow.currentFee) || 0;
                       if (totalFee && roundAmount(paySummary.markedDeposit + amount, paySummary.currency) > totalFee) {
-                        appAlert(t('bookings.depositExceedsFee', { fee: totalFee }));
+                        appAlert(t('bookings.depositExceedsFee', { fee: totalFee, left: roundAmount(Math.max(0, totalFee - paySummary.markedDeposit), paySummary.currency) }));
                         return;
                       }
                       const proofErr = validatePaymentProof(paymentProofFile, t);

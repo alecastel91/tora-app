@@ -556,7 +556,7 @@ const ko = {
     viewProof: '증빙 보기',
     withdrawNotice: '회수 후 수정된 계약서를 보낼 수 있습니다. 딜 상태는 "수락됨"으로 되돌아갑니다.',
     skipDocsStagesConfirm: '이 부킹의 남은 문서 단계({{list}})를 건너뛰시겠습니까?',
-    depositExceedsFee: '보증금은 총 개런티({{fee}})를 초과할 수 없습니다',
+    depositExceedsFee: '보증금 합계는 총 개런티({{fee}})를 초과할 수 없습니다. 남은 금액: {{left}}',
     proofRequired: "결제 증빙이 필요합니다",
     proofWrongType: "결제 증빙은 PDF 또는 이미지여야 합니다",
     depositTransferred: "송금한 보증금 ({{currency}} · 총 개런티 {{fee}})",

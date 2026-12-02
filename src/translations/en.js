@@ -556,7 +556,7 @@ const en = {
     viewProof: 'View proof',
     withdrawNotice: 'After withdrawal, you can send a corrected contract. The deal status will revert to ACCEPTED.',
     skipDocsStagesConfirm: 'Skip the remaining document stages ({{list}}) for this booking?',
-    depositExceedsFee: 'Deposit cannot exceed the total fee ({{fee}})',
+    depositExceedsFee: 'Deposits together cannot exceed the total fee ({{fee}}). Still open: {{left}}',
     proofRequired: "A proof of payment is required",
     proofWrongType: "Proof must be a PDF or an image",
     depositTransferred: "Deposit transferred ({{currency}} · total fee {{fee}})",
