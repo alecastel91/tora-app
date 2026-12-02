@@ -16,6 +16,7 @@ import GenrePills from '../common/GenrePills';
 import VerifiedBadge from '../common/VerifiedBadge';
 import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
+import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
 
@@ -86,6 +87,12 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     const id = setTimeout(run, 300);
     return () => clearTimeout(id);
   }, [run]);
+
+  // A block or unblock elsewhere: drop the person now, then refetch.
+  useBlocksChanged((change) => {
+    if (change.blocked) setResults((rows) => rows.filter((p) => !isBlockedRow(p, change)));
+    run();
+  });
 
 
   const applyFilters = (v) => {

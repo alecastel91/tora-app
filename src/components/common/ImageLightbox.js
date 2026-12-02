@@ -2,8 +2,21 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 
+/** Saves the image under its title; the authed URL is cross-origin, so <a download> alone would just open it. */
+const saveImage = async (url, title) => {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const href = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href, download: title || 'image' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  } catch {
+    window.open(url, '_blank', 'noopener');
+  }
+};
+
 /** Full-screen image viewer (payment proofs, photos). PDFs go through PdfViewerModal. */
-const ImageLightbox = ({ url, title, onClose }) => {
+const ImageLightbox = ({ url, title, download = false, onClose }) => {
   const { t } = useLanguage();
   if (!url) return null;
   return createPortal(
@@ -16,7 +29,12 @@ const ImageLightbox = ({ url, title, onClose }) => {
         style={{ width: '100%', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh', padding: 0, display: 'flex', flexDirection: 'column', borderRadius: 0 }}
       >
         <div className="modal-header" style={{ padding: '12px 16px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: '#0c0c11', borderBottom: '1px solid rgba(255,255,255,0.1)', zIndex: 1 }}>
-          <h3 style={{ margin: 0, fontSize: '15px' }}>{title}</h3>
+          <h3 style={{ margin: 0, fontSize: '15px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h3>
+          {download && (
+            <button type="button" className="btn btn-sm btn-outline" style={{ marginLeft: 'auto', marginRight: '40px', flexShrink: 0 }} onClick={() => saveImage(url, title)}>
+              {t('docs.download')}
+            </button>
+          )}
           <button className="modal-close" onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" />

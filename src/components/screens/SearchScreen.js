@@ -20,6 +20,7 @@ import LimitReachedModal from '../common/LimitReachedModal';
 import ProfileMiniGrid from '../common/ProfileMiniGrid';
 import useProfileSuggestions from '../../hooks/useProfileSuggestions';
 import { isPremiumViewer } from '../../utils/subscription';
+import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
@@ -267,6 +268,14 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       setLoading(false);
     }
   };
+
+  // A block or unblock elsewhere: the server applies it per request, so drop
+  // the person now and refetch the list as it stands (same query, filters).
+  useBlocksChanged((change) => {
+    if (change.blocked) setSearchResults((rows) => rows.filter((p) => !isBlockedRow(p, change)));
+    if (hasSearched) handleSearch(filters);
+    else setProfilesLoaded(false);
+  });
 
   const toggleFilterItem = (filterType, value) => {
     const newFilters = { ...filters };

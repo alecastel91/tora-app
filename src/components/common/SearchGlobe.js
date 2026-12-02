@@ -12,6 +12,7 @@ import PhotoCard from './PhotoCard';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import { formatEventDate, localIsoDay } from '../../utils/dates';
+import useBlocksChanged from '../../hooks/useBlocksChanged';
 
 // Country geometry is decoded once at module load (shared across mounts).
 const LAND = feature(worldData, worldData.objects.countries);
@@ -159,6 +160,9 @@ const SearchGlobe = ({ profiles, onSelectProfile, locked = false, userCity = '',
   const [mode, setMode] = useState('based');
   const [range, setRange] = useState('today');
   const [trips, setTrips] = useState(null); // null = loading
+  // A block or unblock changes who is on the road: fetch the trips again.
+  const [blocksVersion, setBlocksVersion] = useState(0);
+  useBlocksChanged(() => setBlocksVersion((v) => v + 1));
   useEffect(() => {
     if (mode !== 'travel' || locked || !user?.id) return undefined;
     let cancelled = false;
@@ -167,7 +171,7 @@ const SearchGlobe = ({ profiles, onSelectProfile, locked = false, userCity = '',
       .then((res) => { if (!cancelled) setTrips(tripItems(res.rows || [])); })
       .catch(() => { if (!cancelled) setTrips([]); });
     return () => { cancelled = true; };
-  }, [mode, range, locked, user?.id]);
+  }, [mode, range, locked, user?.id, blocksVersion]);
   const travelling = mode === 'travel' && !locked;
 
   const { list: cities, unmapped } = useMemo(

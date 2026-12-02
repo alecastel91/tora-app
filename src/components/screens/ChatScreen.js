@@ -95,6 +95,19 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const [userMessages, setUserMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const getFullUrl = (url) => getAuthedBackendUrl(url, currentUser?.id);
+  // Proofs and plain chat files can be photos; press kits, riders and
+  // contracts are PDFs even without a contentType.
+  const openAttachment = (att) => {
+    if (['paymentProof', 'attachment'].includes(att.category) && !isPdfFile(att)) {
+      setImageViewer({ url: getFullUrl(att.url), title: att.category === 'paymentProof' ? t('bookings.proofOfPayment') : att.title });
+    } else {
+      setPdfViewerUrl(getFullUrl(att.url));
+    }
+  };
+  // A plain chat file carries no label: it is neither a contract nor a proof.
+  const attachmentLabel = (category) => (category === 'attachment' ? null : t({
+    pressKit: 'chat.pressKit', technicalRider: 'chat.technicalRider', paymentProof: 'bookings.proofOfPayment',
+  }[category] || 'chat.contract'));
   const [showMakeOffer, setShowMakeOffer] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState(null);
   const [showOfferDetails, setShowOfferDetails] = useState(false);
@@ -133,7 +146,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const [pendingContractToSign, setPendingContractToSign] = useState(null);
   const [draftContractDeal, setDraftContractDeal] = useState(null);
   const [pdfViewerUrl, setPdfViewerUrl] = useState(null);
-  const [imageViewerUrl, setImageViewerUrl] = useState(null);
+  // { url, title }: a payment proof, or a photo sent in the chat.
+  const [imageViewer, setImageViewer] = useState(null);
   // When the user opens a contract from a chat card (not from the sign modal),
   // the parent owns the tracking — record this deal id so onLoaded knows
   // what to track. Sign modal opens leave this null and use viewConfirmedSignal.
@@ -1726,6 +1740,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                           <p style={{ margin: '3px 0 0', fontSize: '10px', color: 'rgba(255,255,255,0.45)' }}>{amountsLine || msg.previewText || (msg.text.split('\n').pop() || '')}</p>
                         </div>
                       </div>
+                      {msg.documentAttachment?.category === 'paymentProof' && (
+                        <button type="button" onClick={() => openAttachment(msg.documentAttachment)} className="btn btn-outline btn-card-action">
+                          {t('bookings.viewProof')}
+                        </button>
+                      )}
                     </div>
                     <span className="message-timestamp">{formatMessageTime(msg.timestamp)}</span>
                   </div>
@@ -1937,20 +1956,14 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                         </svg>
                         <div>
                           <p style={{ fontWeight: '600', marginBottom: '2px' }}>{msg.documentAttachment.title}</p>
-                          <p style={{ fontSize: '11px', opacity: 0.7, textTransform: 'capitalize' }}>
-                            {msg.documentAttachment.category === 'pressKit' ? t('chat.pressKit') :
-                             msg.documentAttachment.category === 'technicalRider' ? t('chat.technicalRider') :
-                             msg.documentAttachment.category === 'paymentProof' ? t('bookings.proofOfPayment') : t('chat.contract')}
-                          </p>
+                          {attachmentLabel(msg.documentAttachment.category) && (
+                            <p style={{ fontSize: '11px', opacity: 0.7, textTransform: 'capitalize' }}>{attachmentLabel(msg.documentAttachment.category)}</p>
+                          )}
                         </div>
                       </div>
                       <button
                         type="button"
-                        // Payment proofs and plain chat files can be photos; press kits,
-                        // riders and contracts are PDFs even without a contentType.
-                        onClick={() => (['paymentProof', 'attachment'].includes(msg.documentAttachment.category) && !isPdfFile(msg.documentAttachment)
-                          ? setImageViewerUrl(getFullUrl(msg.documentAttachment.url))
-                          : setPdfViewerUrl(getFullUrl(msg.documentAttachment.url)))}
+                        onClick={() => openAttachment(msg.documentAttachment)}
                         className="btn btn-sm"
                         style={{
                           width: '100%',
@@ -2035,15 +2048,14 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       </svg>
                       <div>
                         <p style={{ fontWeight: '600', marginBottom: '2px' }}>{msg.documentAttachment.title}</p>
-                        <p style={{ fontSize: '11px', opacity: 0.7, textTransform: 'capitalize' }}>
-                          {msg.documentAttachment.category === 'pressKit' ? t('chat.pressKit') :
-                           msg.documentAttachment.category === 'technicalRider' ? t('chat.technicalRider') : t('chat.contract')}
-                        </p>
+                        {attachmentLabel(msg.documentAttachment.category) && (
+                          <p style={{ fontSize: '11px', opacity: 0.7, textTransform: 'capitalize' }}>{attachmentLabel(msg.documentAttachment.category)}</p>
+                        )}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setPdfViewerUrl(getFullUrl(msg.documentAttachment.url))}
+                      onClick={() => openAttachment(msg.documentAttachment)}
                       className="btn btn-sm"
                       style={{
                         width: '100%',
@@ -3446,7 +3458,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         />
       )}
 
-      <ImageLightbox url={imageViewerUrl} title={t('bookings.proofOfPayment')} onClose={() => setImageViewerUrl(null)} />
+      <ImageLightbox url={imageViewer?.url} title={imageViewer?.title} download onClose={() => setImageViewer(null)} />
       <PdfViewerModal
         url={pdfViewerUrl}
         onClose={() => { setPdfViewerUrl(null); setPdfViewerTrackDealId(null); }}

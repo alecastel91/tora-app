@@ -111,18 +111,24 @@ function App() {
   // A push-notification tap while the app is open: the service worker posts
   // the target URL (/?tab=...) instead of re-navigating the window. A tap
   // that LAUNCHES the app arrives as a real URL — handled by the same param.
+  // A chat push also names the conversation and the profile it was sent to
+  // (/?tab=messages&chat=<from>&as=<to>); opened once the profiles are known.
+  const [pushChat, setPushChat] = useState(null);
   useEffect(() => {
     const toTab = (url) => {
-      const tab = new URL(url, window.location.origin).searchParams.get('tab');
+      const q = new URL(url, window.location.origin).searchParams;
+      const tab = q.get('tab');
+      if (tab === 'messages' && q.get('chat')) setPushChat({ chat: q.get('chat'), as: q.get('as') });
       if (tab) switchTab(tab);
     };
     const onSwMessage = (e) => {
       if (e.data?.type === 'tora:push-navigate' && e.data.url) toTab(e.data.url);
     };
     navigator.serviceWorker?.addEventListener?.('message', onSwMessage);
-    // Cold start from a notification tap:
-    const bootTab = new URLSearchParams(window.location.search).get('tab');
-    if (bootTab) switchTab(bootTab);
+    // Cold start from a notification tap. The chat params are dropped from the
+    // address so a later reload does not reopen that conversation.
+    toTab(window.location.href);
+    if (new URLSearchParams(window.location.search).has('chat')) window.history.replaceState(null, '', '/?tab=messages');
     // Opening (or returning to) the app clears the icon badge the push set.
     const clearBadge = () => {
       if (document.visibilityState === 'visible') navigator.clearAppBadge?.().catch(() => {});
@@ -336,7 +342,25 @@ function App() {
   useEffect(() => {
     if (accountId) syncAccountLanguage(accountLanguage);
   }, [accountId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { updateUser, user, setPreferredCurrency: setContextCurrency, setAccountSubscriptionTier, setRefreshAccountUserCallback, setBillingCurrency, replaceProfiles, userProfiles, setProfileOnly } = useAppContext();
+  const { updateUser, user, setPreferredCurrency: setContextCurrency, setAccountSubscriptionTier, setRefreshAccountUserCallback, setBillingCurrency, replaceProfiles, userProfiles, setProfileOnly, switchProfile } = useAppContext();
+
+  // Open the pushed conversation: switch to the profile it was sent to when
+  // that is one of ours, then load the sender and open the chat. A sender
+  // who cannot be loaded (blocked, deleted) leaves the member on Messages.
+  const pushChatBusy = useRef(false);
+  useEffect(() => {
+    if (!pushChat || !user?.id || !userProfiles.length || pushChatBusy.current) return;
+    if (pushChat.as && pushChat.as !== user.id && userProfiles.some((p) => p.id === pushChat.as)) {
+      switchProfile(pushChat.as);
+      return;
+    }
+    pushChatBusy.current = true;
+    apiService.getProfile(pushChat.chat, user.id)
+      .then((data) => { const p = data?.profile || data; if (p?.id) openChatInMessages(p); })
+      .catch(() => {})
+      .finally(() => { pushChatBusy.current = false; setPushChat(null); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushChat, user?.id, userProfiles]);
 
   // Free-tier offer limit tripped anywhere: styled upgrade prompt. Declared
   // after t/setShowPremium so the [t] dependency isn't read before init.
