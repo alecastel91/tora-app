@@ -999,6 +999,8 @@ const ja = {
     startExploring: 'さっそく始める',
     sendOffers: 'オファー送信',
     perMonth: '月{{n}}回',
+    perDay: '1日{{n}}回',
+    global: 'グローバル',
     unlimited: '無制限',
     yearlySaveBadge: '2か月無料',
     billedYearly: '年額{{total}}を一括請求',

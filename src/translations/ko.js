@@ -999,6 +999,8 @@ const ko = {
     startExploring: '시작하기',
     sendOffers: '오퍼 보내기',
     perMonth: '월 {{n}}회',
+    perDay: '하루 {{n}}회',
+    global: '전 세계',
     unlimited: '무제한',
     yearlySaveBadge: '2개월 무료',
     billedYearly: '연 {{total}} 일괄 청구',

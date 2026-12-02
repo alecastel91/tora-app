@@ -16,21 +16,34 @@ function isDealAgent(deal, profile) {
   return artists.some((a) => (a.profileId || a.id) === deal.artistId);
 }
 
-export function deriveSignerCapacity(deal, profile) {
+// Who is signing, as a translation key plus params for the screen:
+// { key: 'signingAsArtist' | 'signingAsVenue' | 'signingAsAgent', agent, artist }.
+// artist is null when the deal doesn't name one (show "the artist").
+export function signerCapacityLabel(deal, profile) {
   if (!deal || !profile) return null;
-  if (deal.venueId === profile.id) return 'As Venue/Promoter';
-  if (deal.artistId === profile.id || deal.bookedArtistId === profile.id) return 'As Artist';
+  if (deal.venueId === profile.id) return { key: 'signingAsVenue' };
+  if (deal.artistId === profile.id || deal.bookedArtistId === profile.id) return { key: 'signingAsArtist' };
   if (isDealAgent(deal, profile)) {
-    const artistName = deal.artist?.name || deal.bookedArtistName || 'the artist';
-    return `As Agent (${profile.name}) on behalf of ${artistName}`;
+    return { key: 'signingAsAgent', agent: profile.name, artist: deal.artist?.name || deal.bookedArtistName || null };
   }
   return null;
 }
 
+// The same answer in English: this string is stored with the signature.
+export function deriveSignerCapacity(deal, profile) {
+  const label = signerCapacityLabel(deal, profile);
+  if (!label) return null;
+  if (label.key === 'signingAsVenue') return 'As Venue/Promoter';
+  if (label.key === 'signingAsArtist') return 'As Artist';
+  return `As Agent (${label.agent}) on behalf of ${label.artist || 'the artist'}`;
+}
+
+// The other party of a sign-and-send: { name } when known, else { key } for
+// bookings.theArtist / bookings.theVenue.
 export function deriveRecipientName(deal, profile) {
   if (!deal || !profile) return null;
-  if (deal.venueId === profile.id) return deal.artist?.name || 'the artist';
-  return deal.venue?.name || 'the venue';
+  if (deal.venueId === profile.id) return { name: deal.artist?.name || null, key: 'theArtist' };
+  return { name: deal.venue?.name || null, key: 'theVenue' };
 }
 
 // Contracts are always initiated by the artist side: the artist themselves,

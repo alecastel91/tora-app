@@ -999,6 +999,8 @@ const es = {
     startExploring: 'Empieza a explorar',
     sendOffers: 'Envío de ofertas',
     perMonth: '{{n}} al mes',
+    perDay: '{{n}} al día',
+    global: 'Global',
     unlimited: 'Ilimitadas',
     yearlySaveBadge: '2 meses gratis',
     billedYearly: 'Se factura {{total}} al año',

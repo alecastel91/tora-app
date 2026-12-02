@@ -999,6 +999,8 @@ const zh = {
     startExploring: '开始探索',
     sendOffers: '发送邀约',
     perMonth: '每月{{n}}次',
+    perDay: '每天{{n}}次',
+    global: '全球',
     unlimited: '不限',
     yearlySaveBadge: '免费2个月',
     billedYearly: '按年计费 {{total}}',

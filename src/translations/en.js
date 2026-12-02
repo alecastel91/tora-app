@@ -1034,6 +1034,8 @@ const en = {
     startExploring: 'Start Exploring',
     sendOffers: 'Send Offers',
     perMonth: '{{n}} x month',
+    perDay: '{{n}} x day',
+    global: 'Global',
     unlimited: 'Unlimited',
   },
 

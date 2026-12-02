@@ -3,28 +3,27 @@ import { createPortal } from 'react-dom';
 import SignatureCanvas from 'react-signature-canvas';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-// deriveSignerCapacity / deriveRecipientName answer in English (the capacity
-// is also stored with the signature, so it stays English there); the modal
-// shows them in the member's language.
-const capacityText = (cap, t) => {
-  if (cap === 'As Artist') return t('bookings.signingAsArtist');
-  if (cap === 'As Venue/Promoter') return t('bookings.signingAsVenue');
-  const m = /^As Agent \((.*)\) on behalf of (.*)$/.exec(cap || '');
-  if (m) return t('bookings.signingAsAgent', { agent: m[1], artist: m[2] === 'the artist' ? t('bookings.theArtist') : m[2] });
-  return t('bookings.signingAs', { capacity: cap });
+// signerLabel comes from signerCapacityLabel (a key + params); the English
+// signerCapacity is only sent with the signature.
+const capacityText = (label, t) => {
+  if (!label) return null;
+  if (label.key === 'signingAsAgent') {
+    return t('bookings.signingAsAgent', { agent: label.agent, artist: label.artist || t('bookings.theArtist') });
+  }
+  return t(`bookings.${label.key}`);
 };
-const partyText = (name, t) => {
-  if (!name) return t('bookings.theOtherParty');
-  if (name === 'the artist') return t('bookings.theArtist');
-  if (name === 'the venue') return t('bookings.theVenue');
-  return name;
+// recipientName is { name, key } from deriveRecipientName; senderName is a plain name.
+const partyText = (party, t) => {
+  if (party && typeof party === 'object') return party.name || t(`bookings.${party.key}`);
+  return party || t('bookings.theOtherParty');
 };
 
 const SignContractModal = ({
   isOpen, onClose, onSign, contractUrl, dealId, senderName, onOpenContract,
   mode = 'sign', // 'sign' (recipient) | 'sign-and-send' (sender)
-  signerCapacity, // e.g. "As Agent on behalf of Lara X"
-  recipientName, // for sign-and-send mode
+  signerCapacity, // English, stored with the signature: "As Agent (Mia) on behalf of Lara X"
+  signerLabel, // the same for the screen, from signerCapacityLabel
+  recipientName, // for sign-and-send mode: { name, key } from deriveRecipientName
   initiallyViewed = false, // true if the user already opened the contract elsewhere
   onContractViewed, // (optional) called once the contract PDF has actually loaded
   viewConfirmedSignal = 0, // increment from parent to confirm the PDF finished loading
@@ -176,9 +175,9 @@ const SignContractModal = ({
                     ? t('contract.signFirstNote')
                     : t('contract.reviewBeforeSigning')}
                 </p>
-                {signerCapacity && (
+                {signerLabel && (
                   <p className="m-0 mt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/60">
-                    {capacityText(signerCapacity, t)}
+                    {capacityText(signerLabel, t)}
                   </p>
                 )}
               </div>

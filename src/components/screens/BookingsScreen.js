@@ -15,7 +15,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import ImageLightbox from '../common/ImageLightbox';
 import TravelPermitPanel from '../common/TravelPermitPanel';
 
-import { deriveSignerCapacity, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
+import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { summarizeDealPayment, dealDeadlines } from '../../utils/paymentSummary';
@@ -2418,6 +2418,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           mode="sign"
           senderName={recipientSignData.senderName}
           signerCapacity={deriveSignerCapacity(recipientSignData.deal, currentUser)}
+          signerLabel={signerCapacityLabel(recipientSignData.deal, currentUser)}
           contractUrl={recipientSignData.contractUrl}
           dealId={recipientSignData.deal?.id}
           initiallyViewed={recipientSignData.initiallyViewed}
@@ -2463,6 +2464,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           mode="sign-and-send"
           recipientName={deriveRecipientName(pendingContractToSign.deal, currentUser)}
           signerCapacity={deriveSignerCapacity(pendingContractToSign.deal, currentUser)}
+          signerLabel={signerCapacityLabel(pendingContractToSign.deal, currentUser)}
           contractUrl={pendingContractToSign.documentData?.url}
           dealId={pendingContractToSign.deal?.id}
           onOpenContract={() => setPdfViewerUrl(getFullUrl(pendingContractToSign.documentData?.url))}

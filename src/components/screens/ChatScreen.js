@@ -20,7 +20,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import ImageLightbox from '../common/ImageLightbox';
 import SafetyMenu from '../common/SafetyMenu';
 import EventLogisticsDetails from '../common/EventLogisticsDetails';
-import { deriveSignerCapacity, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
+import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
 import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
@@ -3509,6 +3509,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           mode="sign-and-send"
           recipientName={deriveRecipientName(pendingContractToSign.deal, currentUser)}
           signerCapacity={deriveSignerCapacity(pendingContractToSign.deal, currentUser)}
+          signerLabel={signerCapacityLabel(pendingContractToSign.deal, currentUser)}
           contractUrl={pendingContractToSign.documentData?.url}
           dealId={pendingContractToSign.deal?.id}
           onOpenContract={() => setPdfViewerUrl(getFullUrl(pendingContractToSign.documentData?.url))}
