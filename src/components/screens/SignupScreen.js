@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import apiService from '../../services/api';
 import { genresList, zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { authErrorText } from '../../utils/authErrors';
 
 const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) => {
   const { t } = useLanguage();
@@ -40,6 +41,11 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
     try {
       const API_URL = import.meta.env.VITE_API_URL || '/api';
       const response = await fetch(`${API_URL}/invitations/validate/${code}`);
+      if (response.status === 429) {
+        setInvitationData(null);
+        setCodeError(t('auth.tooManyAttempts'));
+        return null;
+      }
       const data = await response.json();
       if (data.valid) {
         setInvitationData(data);
@@ -50,7 +56,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
         return data;
       }
       setInvitationData(null);
-      setCodeError(data.error || t('signup.invalidCode'));
+      setCodeError(t('signup.invalidCode')); // the server only ever says "Invalid invitation code"
     } catch (err) {
       setCodeError(t('signup.couldNotValidate'));
     } finally {
@@ -141,6 +147,13 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       return;
     }
 
+    // The server refuses every signup without a code, so don't let Step 2 be
+    // filled in for nothing.
+    if (!invitationCode.trim()) {
+      setError(t('auth.invitationCodeRequired'));
+      return;
+    }
+
     // A code typed without leaving the field (Enter) has not been checked yet:
     // check it now. With a code entered we never fall through to Step 2.
     const invitation = invitationData
@@ -161,7 +174,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
         const data = await apiService.signup(signupData);
         onSignupSuccess(data);
       } catch (err) {
-        setError(err.message || 'Signup failed. Please try again.');
+        setError(authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
         setLoading(false);
       }
       return;
@@ -194,7 +207,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       // Save user data and redirect
       onSignupSuccess(data);
     } catch (err) {
-      setError(err.message || 'Signup failed. Please try again.');
+      setError(authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
     } finally {
       setLoading(false);
     }
@@ -213,7 +226,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
           // Step 1: Account Info
           <form className="auth-form" onSubmit={handleNextStep}>
             <h2>{t('signup.activateTitle')}</h2>
-            {!invitationData && <div className="step-indicator">Step 1 of 2</div>}
+            {!invitationData && <div className="step-indicator">{t('addProfile.stepOf', { n: 1, m: 2 })}</div>}
 
             {error && (
               <div className="error-message">
@@ -247,7 +260,11 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
               )}
               {invitationData && (
                 <div className="invitation-success">
-                  Welcome, {invitationData.firstName}! Your {invitationData.packageLabel} is ready.
+                  {invitationData.firstName && invitationData.packageLabel
+                    ? t('signup.invitationWelcomePackage', { name: invitationData.firstName, package: invitationData.packageLabel })
+                    : invitationData.firstName
+                      ? t('signup.invitationWelcome', { name: invitationData.firstName })
+                      : t('signup.invitationReady')}
                 </div>
               )}
             </div>
@@ -339,7 +356,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
           // Step 2: Profile Info
           <form className="auth-form" onSubmit={handleSubmit}>
             <h2>{t('signup.completeProfile')}</h2>
-            <div className="step-indicator">Step 2 of 2</div>
+            <div className="step-indicator">{t('addProfile.stepOf', { n: 2, m: 2 })}</div>
 
             {error && (
               <div className="error-message">

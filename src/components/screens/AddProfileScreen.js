@@ -257,10 +257,10 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
               className="form-input"
               style={missingNow.length && !profileName.trim() ? missingStyle : undefined}
               placeholder={
-                role === 'VENUE' ? 'e.g. Berghain' :
-                role === 'PROMOTER' ? 'e.g. Awakenings' :
-                role === 'AGENT' ? 'e.g. John Smith' :
-                'e.g. DJ Shadow'
+                t(role === 'VENUE' ? 'addProfile.namePlaceholderVenue' :
+                  role === 'PROMOTER' ? 'addProfile.namePlaceholderPromoter' :
+                  role === 'AGENT' ? 'addProfile.namePlaceholderAgent' :
+                  'addProfile.namePlaceholderArtist')
               }
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
@@ -401,7 +401,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
                     pattern="[0-9]*"
                     className="form-input"
                     style={missingNow.length && !venueCapacity.trim() ? missingStyle : undefined}
-                    placeholder="e.g. 500"
+                    placeholder={t('addProfile.capacityPlaceholder')}
                     value={venueCapacity}
                     onChange={(e) => setVenueCapacity(e.target.value.replace(/[^0-9]/g, ''))}
                   />

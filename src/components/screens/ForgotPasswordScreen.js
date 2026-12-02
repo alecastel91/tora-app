@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import AuthScreenShell from '../common/AuthScreenShell';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { authErrorText } from '../../utils/authErrors';
 
 const ForgotPasswordScreen = ({ onBackToLogin }) => {
   const { t } = useLanguage();
@@ -19,7 +20,7 @@ const ForgotPasswordScreen = ({ onBackToLogin }) => {
       await apiService.forgotPassword(email);
       setSubmitted(true);
     } catch (err) {
-      setError(err.message || t('auth.somethingWentWrong'));
+      setError(authErrorText(err, t));
     } finally {
       setLoading(false);
     }

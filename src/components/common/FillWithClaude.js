@@ -79,7 +79,7 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
     if (draft.pronouns) out.push({ key: 'pronouns', label: t('fill.pronouns'), value: draft.pronouns });
     for (const k of LINK_KEYS) {
       if (!draft[k] || (k === 'instagram' && current.instagram)) continue;
-      out.push({ key: k, label: LINK_LABEL[k], value: draft[k] });
+      out.push({ key: k, label: k === 'website' ? t('editProfile.website') : LINK_LABEL[k], value: draft[k] });
     }
     (draft.highlights || []).forEach((h, i) => out.push({ key: `h${i}`, label: t('fill.highlight'), value: [h.venue, h.city || h.artist, h.year].filter(Boolean).join(' · '), highlight: h }));
     (draft.sets || []).forEach((m, i) => out.push({ key: `s${i}`, label: t('artistPage.sets'), value: m.title || m.url, set: m }));

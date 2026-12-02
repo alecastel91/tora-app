@@ -30,6 +30,7 @@ import { goProfileThen } from '../../utils/navigation';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import TourBoard from '../desktop/TourBoard';
 import { capacityLabel } from '../../utils/venueRooms';
+import { statusLabel as dealStatusLabel } from '../desktop/dealRow';
 
 const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange, onOpenPremium, accountUser, isActive = true }) => {
   const { user, getCalendarMatches, sentRequests, sendConnectionRequest, connectedUsers, preferredCurrency } = useAppContext();
@@ -457,6 +458,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
   const generateMonthOptions = () => {
     const options = [{ value: 'all', label: t('tour.allMonths') }];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const locale = t('dateFormat.locale');
     const currentDate = new Date();
     const currentMonth = currentDate.getMonth();
     const currentYear = currentDate.getFullYear();
@@ -467,7 +469,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       const monthName = months[monthIndex];
       options.push({
         value: `${monthName.toLowerCase()}-${year}`,
-        label: `${monthName} ${year}`
+        // The value stays the English key; the label is in the app language.
+        label: new Date(year, monthIndex, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' })
       });
     }
 
@@ -503,11 +506,17 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
         // rule): one search page only ever covered the newest 100 profiles.
         // An agent's matches come per roster artist, tagged with forArtist.
         const response = await apiService.getCalendarMatches(user.id);
+        // Only nights still ahead (the member's own today); a match left
+        // with none is dropped.
+        const today = localIsoDay();
         const matches = (response.matches || []).map((m) => ({
+          ...m,
+          ahead: (m.dates || []).filter((d) => { const day = normalizeDate(d); return day && day >= today; }),
+        })).filter((m) => m.ahead.length).map((m) => ({
           profile: m.profile,
-          dates: formatMatchDates(m.dates),
-          matchCount: m.dates.length,
-          rawDates: m.dates,
+          dates: formatMatchDates(m.ahead),
+          matchCount: m.ahead.length,
+          rawDates: m.ahead,
           // Both sides' open dates, so the desktop can draw the overlap itself.
           sourceDates: m.sourceDates || [],
           sourceGenres: m.sourceGenres || [],
@@ -2470,7 +2479,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                            '#FFC107',
                     alignSelf: 'flex-start'
                   }}>
-                    {myProposalData.status}
+                    {dealStatusLabel(String(myProposalData.status || 'PENDING').replace(/^PROPOSAL_/, ''), t)}
                   </span>
                 </div>
 
@@ -2565,7 +2574,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                           fontSize: '12px',
                           fontWeight: '600'
                         }}>
-                          {deal.status}
+                          {dealStatusLabel(deal.status, t)}
                         </span>
                       </div>
 

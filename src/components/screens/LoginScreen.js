@@ -3,6 +3,7 @@ import apiService from '../../services/api';
 import IntroSplash from '../common/IntroSplash';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { authErrorText } from '../../utils/authErrors';
 
 const LoginScreen = ({ onLoginSuccess, onSwitchToSignup, onSwitchToForgotPassword }) => {
   const { t } = useLanguage();
@@ -43,7 +44,7 @@ const LoginScreen = ({ onLoginSuccess, onSwitchToSignup, onSwitchToForgotPasswor
       const data = await apiService.login(formData.email, formData.password);
       onLoginSuccess(data);
     } catch (err) {
-      setError(err.message || t('auth.loginFailed'));
+      setError(authErrorText(err, t, { fallbackKey: 'auth.loginFailed', wrongPasswordKey: 'auth.invalidCredentials' }));
     } finally {
       setLoading(false);
     }

@@ -3,7 +3,7 @@ import { useAppContext } from '../contexts/AppContext';
 import apiService from '../services/api';
 import { downscaleImageToBlob } from '../utils/image';
 import AvatarCropModal from '../components/common/AvatarCropModal';
-import PhotoFocusModal from '../components/common/PhotoFocusModal';
+import PhotoFocusModal, { DEFAULT_FOCUS } from '../components/common/PhotoFocusModal';
 
 /* The main profile photo, one flow wherever it is changed (the profile
    header, Edit profile): picking a file opens the adjust step (pan/zoom/round
@@ -13,6 +13,8 @@ import PhotoFocusModal from '../components/common/PhotoFocusModal';
 export default function useProfilePhoto() {
   const { user, updateUser } = useAppContext();
   const [file, setFile] = useState(null);
+  // false | true (reframe the saved photo) | 'new' (a photo just uploaded:
+  // framed from the default, never from the previous photo's framing).
   const [focusOpen, setFocusOpen] = useState(false);
 
   const onPick = (event) => {
@@ -30,7 +32,7 @@ export default function useProfilePhoto() {
     // The multipart endpoint wraps the row: { profile }.
     updateUser(response.profile || response);
     setFile(null);
-    setFocusOpen(true);
+    setFocusOpen('new');
   };
 
   const saveFocus = async (avatarFocus) => {
@@ -43,9 +45,9 @@ export default function useProfilePhoto() {
     <>
       <AvatarCropModal file={file} onCancel={() => setFile(null)} onApply={onCropped} />
       <PhotoFocusModal
-        open={focusOpen}
+        open={!!focusOpen}
         src={user?.avatarLarge || user?.avatar}
-        focus={user?.avatarFocus}
+        focus={focusOpen === 'new' ? DEFAULT_FOCUS : user?.avatarFocus}
         onCancel={() => setFocusOpen(false)}
         onSave={saveFocus}
       />

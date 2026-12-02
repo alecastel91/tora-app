@@ -58,11 +58,16 @@ import PushNudge from './components/common/PushNudge';
 import { InstallSettingsSection } from './components/common/InstallSheet';
 import ToastHost from './components/common/ToastHost';
 import { isStandalone } from './services/install';
+import { releasePush, rebindPush } from './services/push';
+import { authErrorText } from './utils/authErrors';
 import { appConfirm, appAlert } from './utils/dialogs';
 import { goManageTab } from './utils/navigation';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Signed in from the stored token, but the boot /auth/me failed on a
+  // transient error (offline, 429, 5xx): no account or profile loaded yet.
+  const [sessionPending, setSessionPending] = useState(false);
   // /reset-password?token=... on boot enters the reset flow. URL is stable
   // after mount, so the token is a one-shot const rather than state.
   const resetToken = typeof window !== 'undefined' && window.location.pathname === '/reset-password'
@@ -396,11 +401,17 @@ function App() {
   useEffect(() => {
     const onExpired = () => {
       apiService.removeToken();
+      // The token is already refused, so the server binding cannot be
+      // removed; dropping the browser subscription kills the endpoint (the
+      // server prunes it on the next send) so this browser stops getting
+      // the old account's pushes.
+      releasePush({ server: false });
       setAccountUser(null);
       updateUser(null);
       closeAllOverlays();
       setPushChat(null);
       setActiveTab(HOME_TAB);
+      setSessionPending(false);
       setIsAuthenticated(false);
     };
     window.addEventListener('tora:session-expired', onExpired);
@@ -433,8 +444,9 @@ function App() {
             localStorage.removeItem('token');
           } else {
             console.warn(`Auth check transient error (status ${status ?? 'network'}); keeping session`, error);
-            // Optimistically authenticate based on token presence; downstream
-            // /me retries will recover once the rate window resets.
+            // Optimistically authenticate based on token presence; the
+            // account load is retried below (backoff + online/focus).
+            setSessionPending(true);
             setIsAuthenticated(true);
           }
         }
@@ -443,6 +455,63 @@ function App() {
     };
     checkAuth();
   }, []);
+
+  // A boot that kept the session on a transient error has nothing loaded
+  // (AppContext's poll needs a profile to run), so retry here: a bounded
+  // backoff, and at once whenever the browser comes back online or the
+  // window regains focus. A refused token ends it via the session-expired
+  // sign-out like any other call.
+  useEffect(() => {
+    if (!isAuthenticated || !sessionPending) return undefined;
+    const BACKOFF_MS = [5000, 15000, 30000, 60000];
+    let alive = true;
+    let timer = null;
+    let step = 0;
+    let inFlight = false;
+    const attempt = async () => {
+      if (!alive || inFlight || !apiService.token) return;
+      inFlight = true;
+      try {
+        const data = await apiService.getCurrentUser();
+        if (!alive) return;
+        if (data.user) {
+          setAccountUser(data.user);
+          const currency = data.user.preferredCurrency || 'USD';
+          setPreferredCurrency(currency);
+          setContextCurrency(currency);
+        }
+        updateUser(data.profiles || data.profile);
+        setSessionPending(false);
+      } catch (error) {
+        const status = error?.response?.status;
+        if (status === 401 || status === 403) {
+          window.dispatchEvent(new CustomEvent('tora:session-expired', { detail: error?.response?.data }));
+        } else {
+          console.warn(`[auth] account retry failed (status ${status ?? 'network'})`);
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+    const schedule = () => {
+      const ms = BACKOFF_MS[Math.min(step, BACKOFF_MS.length - 1)];
+      step += 1;
+      timer = setTimeout(async () => { await attempt(); if (alive) schedule(); }, ms);
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') attempt(); };
+    schedule();
+    window.addEventListener('online', attempt);
+    window.addEventListener('focus', attempt);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      window.removeEventListener('online', attempt);
+      window.removeEventListener('focus', attempt);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, sessionPending]);
 
   // Refresh accountUser from backend (called after likes, connections, etc.)
   // AppContext passes the /auth/me it just fetched; otherwise fetch it here.
@@ -570,7 +639,11 @@ function App() {
     const profileData = data.profiles || data.profile;
     console.log('[App] Updating user with profile data:', profileData);
     updateUser(profileData);
+    setSessionPending(false);
     setIsAuthenticated(true);
+    // The login response carries no marketingConsent (and other account-only
+    // fields); /auth/me does, so Settings is right straight after a login.
+    refreshAccountUser();
 
     // Detect and update user timezone if not set
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -607,6 +680,7 @@ function App() {
       setContextCurrency(currency);
     }
     updateUser(data.profiles || data.profile);
+    setSessionPending(false);
     setIsAuthenticated(true);
   };
 
@@ -624,21 +698,35 @@ function App() {
     if (!deleteAccountPassword || deleteAccountBusy) return;
     setDeleteAccountBusy(true);
     setDeleteAccountError('');
+    // Unbind this browser's push while the token still works (a deactivated
+    // account's token is refused); the browser subscription is kept until
+    // the deletion lands, so a failure can re-attach it.
+    await releasePush({ keepBrowser: true });
     try {
       await apiService.deleteAccount(deleteAccountPassword);
       closeDeleteAccount();
       // The dialog host lives in the signed-in tree: confirm first, then leave.
       await appAlert(t('settings.accountDeleted'));
-      handleLogout();
+      handleLogout({ pushReleased: true });
     } catch (err) {
-      setDeleteAccountError(err.code === 'LIVE_BOOKINGS' ? t('settings.deleteAccountLiveBookings') : (err.message || t('settings.deleteAccountFailed')));
+      rebindPush();
+      setDeleteAccountError(err.code === 'LIVE_BOOKINGS'
+        ? t('settings.deleteAccountLiveBookings')
+        : authErrorText(err, t, { fallbackKey: 'settings.deleteAccountFailed', wrongPasswordKey: 'auth.currentPasswordIncorrect' }));
     } finally {
       setDeleteAccountBusy(false);
     }
   };
 
-  const handleLogout = () => {
-    apiService.logout();
+  const handleLogout = ({ pushReleased = false } = {}) => {
+    // Release this browser's push binding with the session's own token, then
+    // sign out on the server. The UI leaves at once; the token is dropped
+    // after the release unless a new login replaced it meanwhile.
+    const token = apiService.token;
+    releasePush({ server: !pushReleased }).finally(() => {
+      if (apiService.token === token) apiService.logout();
+    });
+    setSessionPending(false);
     setIsAuthenticated(false);
     setAccountUser(null);
     updateUser(null);
@@ -677,7 +765,7 @@ function App() {
         setPasswordChangeSuccess(false);
       }, 2000);
     } catch (error) {
-      setPasswordChangeError(error.message || t('settingsExtra.changePasswordFailed'));
+      setPasswordChangeError(authErrorText(error, t, { fallbackKey: 'settingsExtra.changePasswordFailed', wrongPasswordKey: 'auth.currentPasswordIncorrect' }));
     } finally {
       setPasswordChangeLoading(false);
     }

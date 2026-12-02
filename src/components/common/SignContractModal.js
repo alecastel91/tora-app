@@ -3,6 +3,23 @@ import { createPortal } from 'react-dom';
 import SignatureCanvas from 'react-signature-canvas';
 import { useLanguage } from '../../contexts/LanguageContext';
 
+// deriveSignerCapacity / deriveRecipientName answer in English (the capacity
+// is also stored with the signature, so it stays English there); the modal
+// shows them in the member's language.
+const capacityText = (cap, t) => {
+  if (cap === 'As Artist') return t('bookings.signingAsArtist');
+  if (cap === 'As Venue/Promoter') return t('bookings.signingAsVenue');
+  const m = /^As Agent \((.*)\) on behalf of (.*)$/.exec(cap || '');
+  if (m) return t('bookings.signingAsAgent', { agent: m[1], artist: m[2] === 'the artist' ? t('bookings.theArtist') : m[2] });
+  return t('bookings.signingAs', { capacity: cap });
+};
+const partyText = (name, t) => {
+  if (!name) return t('bookings.theOtherParty');
+  if (name === 'the artist') return t('bookings.theArtist');
+  if (name === 'the venue') return t('bookings.theVenue');
+  return name;
+};
+
 const SignContractModal = ({
   isOpen, onClose, onSign, contractUrl, dealId, senderName, onOpenContract,
   mode = 'sign', // 'sign' (recipient) | 'sign-and-send' (sender)
@@ -21,8 +38,12 @@ const SignContractModal = ({
 
   // Parent-driven confirmation: when the PdfViewer fires onLoaded, the parent
   // increments viewConfirmedSignal — only then do we count it as "viewed".
+  // The counter counts every PDF the parent loaded, this contract or not, so
+  // only an increase AFTER the modal opened is a view of this contract.
+  const signalAtOpen = useRef(viewConfirmedSignal);
   useEffect(() => {
-    if (viewConfirmedSignal > 0) {
+    if (viewConfirmedSignal > signalAtOpen.current) {
+      signalAtOpen.current = viewConfirmedSignal;
       setHasViewedContract(true);
       if (onContractViewed) onContractViewed();
     }
@@ -40,6 +61,7 @@ const SignContractModal = ({
 
   useEffect(() => {
     if (isOpen) {
+      signalAtOpen.current = viewConfirmedSignal;
       setViewingStartTime(Date.now());
       setFullName('');
       setConsentGiven(false);
@@ -48,6 +70,8 @@ const SignContractModal = ({
       setHasViewedContract(isSendAndSign || initiallyViewed);
       setOpenClicked(false);
     }
+    // viewConfirmedSignal is read only as the baseline at open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isSendAndSign, initiallyViewed]);
 
   useEffect(() => {
@@ -144,8 +168,8 @@ const SignContractModal = ({
               <div>
                 <p style={{ margin: 0, fontSize: '14px', fontWeight: '600' }}>
                   {isSendAndSign
-                    ? `Contract for ${recipientName || 'the other party'}`
-                    : `Contract from ${senderName}`}
+                    ? t('bookings.contractFor', { name: partyText(recipientName, t) })
+                    : t('bookings.contractFrom', { name: partyText(senderName, t) })}
                 </p>
                 <p className="m-0 mt-1 text-xs text-white/45">
                   {isSendAndSign
@@ -154,7 +178,7 @@ const SignContractModal = ({
                 </p>
                 {signerCapacity && (
                   <p className="m-0 mt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/60">
-                    Signing {signerCapacity}
+                    {capacityText(signerCapacity, t)}
                   </p>
                 )}
               </div>
@@ -176,13 +200,13 @@ const SignContractModal = ({
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
               </svg>
-              Open Contract (PDF){!isSendAndSign && hasViewedContract ? ' ✓' : ''}
+              {t('bookings.openContractPdf')}{!isSendAndSign && hasViewedContract ? ' ✓' : ''}
             </button>
             {!isSendAndSign && !hasViewedContract && (
               <p className="m-0 mt-1.5 text-[11px] text-white/40">
                 {openClicked
                   ? t('contract.waitingForLoad')
-                  : 'You must open and review the contract before signing.'}
+                  : t('bookings.mustOpenContract')}
               </p>
             )}
           </div>
@@ -190,7 +214,7 @@ const SignContractModal = ({
           <form onSubmit={handleSubmit}>
             <div style={{ marginBottom: '16px' }}>
               <label htmlFor="fullName" className="block mb-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55">
-                Full Legal Name *
+                {t('bookings.fullLegalName')}
               </label>
               <input
                 id="fullName"
@@ -259,7 +283,7 @@ const SignContractModal = ({
                       cursor: 'pointer',
                     }}
                   >
-                    Clear
+                    {t('bookings.clearSignature')}
                   </button>
                 </div>
               </div>
@@ -315,7 +339,7 @@ const SignContractModal = ({
 
             <div style={{ display: 'flex', gap: '10px' }}>
               <button type="button" onClick={onClose} className="btn btn-secondary" style={{ flex: 1 }} disabled={isSubmitting}>
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -324,8 +348,8 @@ const SignContractModal = ({
                 disabled={isSubmitting}
               >
                 {isSubmitting
-                  ? (isSendAndSign ? 'Sending...' : 'Signing...')
-                  : (isSendAndSign ? '✓ Sign & Send' : '✓ Sign Contract')}
+                  ? (isSendAndSign ? t('chat.sending') : t('bookings.signingProgress'))
+                  : `✓ ${isSendAndSign ? t('contract.signAndSend') : t('contract.signContract')}`}
               </button>
             </div>
           </form>

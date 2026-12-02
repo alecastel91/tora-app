@@ -21,7 +21,7 @@ import ImageLightbox from '../common/ImageLightbox';
 import SafetyMenu from '../common/SafetyMenu';
 import EventLogisticsDetails from '../common/EventLogisticsDetails';
 import { deriveSignerCapacity, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
-import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS, labelForCategory } from '../../utils/documentCategories';
+import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
@@ -77,6 +77,9 @@ const latestTerms = (deal) => {
   };
 };
 
+// A document category's name in the member's language (DOC_CATEGORIES labels are English).
+const catLabel = (key, t) => t(`chat.${key}`);
+
 const isCounterOfferMessage = (m) => !!m?.text && m.text.startsWith('Counter-Offer:');
 
 const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealHandled, initialDraft = null }) => {
@@ -113,7 +116,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const [showOfferDetails, setShowOfferDetails] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   // Single guard for any in-flight deal/representation action; gates buttons + handler early-returns.
-  const [actionBusy, setActionBusy] = useState(false);
+  // The state draws the spinners; the ref is the guard, so two clicks in one
+  // frame cannot both pass.
+  const [actionBusy, setActionBusyState] = useState(false);
+  const busyRef = useRef(false);
+  const setActionBusy = (v) => { busyRef.current = v; setActionBusyState(v); };
   const [showCounterOfferDetails, setShowCounterOfferDetails] = useState(false);
   const [counterOfferData, setCounterOfferData] = useState(null);
   const [counterOfferDeal, setCounterOfferDeal] = useState(null); // full deal for the details modal
@@ -199,6 +206,20 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // an agreed booking — rendered exactly like a deactivated account.
   const [partnerInactive, setPartnerInactive] = useState(false);
   const partnerGone = user?.isDeleted || user?.deleted || partnerInactive;
+  // A counter is answered only while the deal is open, on its newest counter,
+  // and when the last word came from the other side (an agent answers for
+  // its artist, so the artist's own counter is not theirs to answer).
+  const canAnswerCounter = (() => {
+    const d = counterOfferDeal;
+    const msg = counterOfferMessage;
+    if (!d || !msg || !['PENDING', 'NEGOTIATING'].includes(d.status)) return false;
+    const newest = userMessages.findLast((m) => m.dealId === msg.dealId && isCounterOfferMessage(m));
+    if (newest && newest.id !== msg.id) return false;
+    const history = d.offerHistory || [];
+    const last = history[history.length - 1];
+    return !!last && last.offeredBy !== currentUser.id
+      && (last.offeredBy !== d.venueId) !== isArtistSideForDeal(d, currentUser);
+  })();
   // Whether the server takes a message from me to this member: the two are
   // connected, or a booking in progress ties them. The thread says which
   // (canMessage); being connected is the guess until it answers, and the
@@ -210,6 +231,26 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const [loadingOlder, setLoadingOlder] = useState(false);
   const inputRef = useRef(null);
   const otherFileInputRef = useRef(null);
+  // A profile switch on this mounted chat (it is keyed on the partner only):
+  // the old pair's thread, older pages, cards and translations must not mix
+  // into the new one, so reset while rendering.
+  const pair = `${currentUser?.id}:${user?.id}`;
+  const [pairShown, setPairShown] = useState(pair);
+  if (pairShown !== pair) {
+    setPairShown(pair);
+    setUserMessages([]);
+    setHasOlder(false);
+    setDealStatuses({});
+    setConnectionRequests({});
+    setTranslations({});
+    setFrozen(false);
+    setPartnerInactive(false);
+    setSelectedOffer(null);
+    setShowOfferDetails(false);
+    setShowCounterOfferDetails(false);
+    setShowRepresentationDetails(false);
+    setSelectedRepresentationRequest(null);
+  }
 
   // Fetch full artist profile when agent selects an artist
   const handleSelectArtist = async (artist) => {
@@ -520,11 +561,24 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, user?.id]);
 
+  // Only a new last message moves the view: on the first load, for my own
+  // send, or for a reader already near the bottom (one reading up in the
+  // history stays where they are).
+  const nearBottomRef = useRef(true);
+  const lastSeenRef = useRef({ count: 0, lastId: null });
+  const handleMessagesScroll = (e) => {
+    const el = e.currentTarget;
+    nearBottomRef.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 120;
+  };
   useEffect(() => {
+    const last = userMessages[userMessages.length - 1];
+    const prev = lastSeenRef.current;
+    lastSeenRef.current = { count: userMessages.length, lastId: last?.id || null };
     if (skipAutoScrollRef.current) {
       skipAutoScrollRef.current = false;
       return;
     }
+    if (!last || last.id === prev.lastId || (prev.count && !nearBottomRef.current && !last.isMe)) return;
     scrollToBottom();
     inputRef.current?.focus();
   }, [userMessages]);
@@ -562,15 +616,29 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     reloadProfileData();
     return true;
   };
+  // A refusal no retry gets past: no longer connected, blocked by me (403
+  // BLOCKED: frozen) or gone (404: deleted, deactivated, or they blocked me).
+  // The standing notice in place of the message box says which, so no pop-up.
+  // Returns whether it was one.
+  const classifyRefusal = (error) => {
+    if (refusedAsNotConnected(error)) return true;
+    if (error?.response?.data?.code === 'BLOCKED') { setFrozen(true); return true; }
+    if (error?.response?.status === 404) { setPartnerInactive(true); return true; }
+    return false;
+  };
 
   // Optimistic send: the message shows at once (faded until the server has
   // it), sends go out one after another so they keep their order, and a
   // failed one stays in the thread with a retry instead of vanishing.
   const sendQueueRef = useRef(Promise.resolve());
+  // The sender is fixed when the message is written, so a profile switch
+  // while it waits in the queue can't send it from the other profile.
   const deliverMessage = (localId, text) => {
+    const fromId = currentUser.id;
     sendQueueRef.current = sendQueueRef.current.then(async () => {
       try {
-        const saved = await sendMessage(user.id, text);
+        const saved = (await apiService.sendMessage(fromId, user.id, text))?.message;
+        if (!saved) throw new Error('not sent'); // no message back is no proof it went
         setUserMessages(prev => prev.map(m => (m.id === localId
           ? { ...m, id: saved?.id || localId, timestamp: saved?.createdAt || m.timestamp, pending: false, failed: false }
           : m)));
@@ -578,7 +646,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       } catch (error) {
         console.error('Error sending message:', error);
         // A retry can never get through: drop the bubble instead of offering one.
-        if (refusedAsNotConnected(error)) {
+        if (classifyRefusal(error)) {
           setUserMessages(prev => prev.filter(m => m.id !== localId));
           return;
         }
@@ -636,7 +704,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await fetchMessages();
     } catch (error) {
       console.error('Error sending document:', error);
-      if (refusedAsNotConnected(error)) { setShowDocumentPicker(false); return; }
+      if (classifyRefusal(error)) { setShowDocumentPicker(false); return; }
       appAlert(t('chat.failedToSendDocument'));
     }
   };
@@ -670,7 +738,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await fetchMessages();
     } catch (error) {
       console.error('Error uploading chat attachment:', error);
-      if (refusedAsNotConnected(error)) { setShowDocumentPicker(false); return; }
+      if (classifyRefusal(error)) { setShowDocumentPicker(false); return; }
       appAlert(error.message || t('chat.failedToUploadFile'));
     }
   };
@@ -719,7 +787,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleAcceptOffer = async () => {
-    if (actionBusy || !selectedOffer) return;
+    if (busyRef.current || !selectedOffer) return;
     setActionBusy(true);
     try {
       await apiService.acceptDeal(selectedOffer.id, currentUser.id);
@@ -736,7 +804,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleDeclineOffer = async () => {
-    if (actionBusy || !selectedOffer) return;
+    if (busyRef.current || !selectedOffer) return;
 
     if (!offerDeclineComment.trim()) {
       appAlert(t('chat.provideDeclineReason'));
@@ -879,7 +947,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleAcceptCounterOffer = async () => {
-    if (actionBusy) return;
+    if (busyRef.current) return;
     if (!counterOfferData?.dealId) {
       appAlert(t('chat.dealInfoNotFound'));
       return;
@@ -899,7 +967,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleDeclineCounterOffer = async () => {
-    if (actionBusy) return;
+    if (busyRef.current) return;
     if (!declineComment.trim()) {
       appAlert(t('chat.provideDeclineReason'));
       return;
@@ -941,8 +1009,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     // included: countering a counter used to drop them unless retyped.
     const latest = latestTerms(deal);
     setReviewData({
-      fee: counterOfferData.fee.replace(/,/g, ''),
-      currency: counterOfferData.currency,
+      // The deal holds the live terms (a counter can change its currency).
+      fee: deal?.currentFee
+        ? String(roundAmount(Number(deal.currentFee), deal.currency || counterOfferData.currency))
+        : counterOfferData.fee.replace(/,/g, ''),
+      currency: deal?.currency || counterOfferData.currency,
       extras: counterOfferData.extras,
       depositDeadline: latest.depositDeadline,
       finalPaymentDeadline: latest.finalPaymentDeadline,
@@ -962,7 +1033,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleAcceptRepresentation = async () => {
-    if (actionBusy || !selectedRepresentationRequest) return;
+    if (busyRef.current || !selectedRepresentationRequest) return;
     setActionBusy(true);
     try {
       await apiService.acceptRepresentationRequest(selectedRepresentationRequest.id);
@@ -992,7 +1063,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleDeclineRepresentation = async () => {
-    if (actionBusy || !selectedRepresentationRequest) return;
+    if (busyRef.current || !selectedRepresentationRequest) return;
     setActionBusy(true);
     try {
       await apiService.declineRepresentationRequest(selectedRepresentationRequest.id);
@@ -1016,7 +1087,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleSubmitReview = async () => {
-    if (actionBusy) return;
+    if (busyRef.current) return;
 
     const dealId = selectedOffer?.id || counterOfferData?.dealId;
     if (!dealId) {
@@ -1286,7 +1357,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         </div>
       )}
 
-      <div className="chat-messages" ref={messagesContainerRef}>
+      <div className="chat-messages" ref={messagesContainerRef} onScroll={handleMessagesScroll}>
         {hasOlder && (
           <button
             type="button"
@@ -1585,12 +1656,13 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             if (comment && comment.trim()) {
                               try {
                                 // Send modification request as a chat message
-                                await sendMessage(user.id, `Contract Modification Request: ${comment}`);
+                                const saved = await sendMessage(user.id, `Contract Modification Request: ${comment}`);
+                                if (!saved) throw new Error(t('chat.failedToSendModificationRequest'));
                                 appAlert(t('chat.modificationRequestSentTo', { name: user.name }));
                                 // Refresh messages to show the new request
                                 await fetchMessages();
                               } catch (err) {
-                                if (!refusedAsNotConnected(err)) appAlert(err.message || t('chat.failedToSendModificationRequest'));
+                                if (!classifyRefusal(err)) appAlert(err.message || t('chat.failedToSendModificationRequest'));
                               }
                             }
                           }}
@@ -1635,7 +1707,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       <button
                         className="btn btn-skip"
                         onClick={async () => {
-                          const list = pendingDocCategories.map(labelForCategory).join(', ');
+                          const list = pendingDocCategories.map((k) => catLabel(k, t)).join(', ');
                           if (!(await appConfirm(t('chat.skipDocsConfirm', { list })))) return;
                           try {
                             for (const cat of pendingDocCategories) {
@@ -1676,7 +1748,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                         </div>
                         <div className="offer-card-text">
                           <p className="offer-card-name">{msg.isMe ? t('chat.you') : user.name}</p>
-                          <p className="offer-card-action">{t('chat.sharedDoc', { label: labelForCategory(msg.documentAttachment.category) })}{msg.documentAttachment.title ? ` · ${msg.documentAttachment.title}` : ''}</p>
+                          <p className="offer-card-action">{t('chat.sharedDoc', { label: catLabel(msg.documentAttachment.category, t) })}{msg.documentAttachment.title ? ` · ${msg.documentAttachment.title}` : ''}</p>
                         </div>
                       </div>
                       <button
@@ -2159,7 +2231,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       {(() => {
         // Check if there's a pending connection request sent by current user
         const hasPendingRequest = Object.values(connectionRequests).some(req =>
-          req && req.status === 'PENDING' && req.type === 'CONNECTION_REQUEST' && req.from === currentUser.id
+          req && req.status === 'PENDING' && req.type === 'CONNECTION_REQUEST' && (req.fromProfileId ?? req.from?.id ?? req.from) === currentUser.id
         );
 
         // Frozen over an agreed booking: the record stays, the channel closes.
@@ -2227,6 +2299,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                     type="text"
                     placeholder={t('messages.writeYourMessage')}
                     value={inputMessage}
+                    maxLength={2000}
                     onChange={(e) => setInputMessage(e.target.value)}
                     onKeyPress={handleKeyPress}
                     className="chat-input"
@@ -2558,7 +2631,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       className="btn btn-secondary"
                       disabled={actionBusy}
                       onClick={async () => {
-                        if (actionBusy) return;
+                        if (busyRef.current) return;
                         if (!(await appConfirm(t('chat.skipContractConfirmBooking')))) return;
                         setActionBusy(true);
                         try {
@@ -2945,7 +3018,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               </div>
             </div>
             <div className="modal-footer">
-              {counterOfferMessage && !counterOfferMessage.isMe ? (
+              {canAnswerCounter ? (
                 showDeclineComment ? (
                   <div className="decline-comment-container">
                     <div className="decline-comment-textarea-wrapper">
@@ -3217,11 +3290,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                           padding: '14px',
                           background: 'rgba(255,255,255,0.02)',
                         }}>
-                          <strong className="block mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">{cat.label}</strong>
+                          <strong className="block mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">{catLabel(cat.key, t)}</strong>
                           {docs.length === 0 ? (
                             <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', margin: 0 }}>
                               {t('chat.noDocsInLibrary', {
-                                label: cat.label.toLowerCase(),
+                                label: catLabel(cat.key, t).toLowerCase(),
                                 library: currentUser.role === 'AGENT'
                                   ? t('chat.libraryOf', { name: selectedArtistForDocs?.name || t('chat.their') })
                                   : t('chat.yourLibrary'),

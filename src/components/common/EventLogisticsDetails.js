@@ -56,7 +56,7 @@ const EventLogisticsDetails = ({ deal, rowClass = 'offer-detail-row' }) => {
         <div className={rowClass}>
           <span className="detail-label">{t('offer.tickets')}</span>
           <span className="detail-value">
-            <div>{Number(deal.entranceFee).toLocaleString()} {deal.currency}</div>
+            <div>{Number(deal.entranceFee).toLocaleString()} {deal.entranceFeeCurrency || deal.currency}</div>
             {deal.entranceFeeNote && <div className="detail-subtext">{deal.entranceFeeNote}</div>}
           </span>
         </div>

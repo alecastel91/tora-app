@@ -1,5 +1,5 @@
 import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
-import { readAmount } from '../../utils/currencies';
+import { readAmount, parseAmount } from '../../utils/currencies';
 import { setLength } from '../../utils/setLength';
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
@@ -318,6 +318,17 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       return;
     }
 
+    // The server stores the ticket price as a whole number: read it like any
+    // amount ("1 500", full-width digits) and refuse decimals or an unreadable
+    // value instead of cutting "12.50" to 12 or "1,500" to 1.
+    const ticketCurrency = formData.entranceFeeCurrency || formData.currency;
+    const hasEntrance = String(formData.entranceFee ?? '').trim() !== '';
+    const entranceValue = hasEntrance ? parseAmount(formData.entranceFee, ticketCurrency) : undefined;
+    if (hasEntrance && !Number.isInteger(entranceValue)) {
+      failOn('entranceFee', t('bookings.ticketPriceInvalid'));
+      return;
+    }
+
     // Event capacity + rooms + stage are required whenever the initiator is a
     // promoter or a venue. Each error names the specific missing field.
     if (logisticsRequired) {
@@ -414,8 +425,8 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
           .map((name) => name.trim())
           .filter(Boolean)
           .map((name) => ({ name })),
-        entranceFee: formData.entranceFee !== '' ? parseInt(formData.entranceFee, 10) : undefined,
-        entranceFeeCurrency: formData.entranceFee !== '' ? (formData.entranceFeeCurrency || formData.currency) : undefined,
+        entranceFee: hasEntrance ? entranceValue : undefined,
+        entranceFeeCurrency: hasEntrance ? ticketCurrency : undefined,
         entranceFeeNote: formData.entranceFeeNote.trim() || undefined
       };
 
@@ -959,12 +970,13 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
               <div className="form-group" style={{ flex: 2 }}>
                 <label>{t('offer.tickets')}</label>
                 <input
-                  type="number"
-                  step="1"
-                  min="0"
+                  // Text, not number: a number input hands back '' for "1,500",
+                  // so the price vanished silently instead of being refused.
+                  type="text"
+                  inputMode="numeric"
+                  name="entranceFee"
                   value={formData.entranceFee}
                   onChange={(e) => handleChange('entranceFee', e.target.value)}
-                  onWheel={(e) => e.target.blur()}
                   placeholder={t('offer.entranceFeePlaceholder')}
                   className="form-input"
                 />

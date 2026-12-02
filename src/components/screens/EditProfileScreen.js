@@ -116,6 +116,16 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
     zone: initialLocation.zone
   });
   const [selectedGenres, setSelectedGenres] = useState(new Set(user?.genres || []));
+  // The form as it opened, in the shape Save builds: Save sends only the
+  // fields that differ from it (compared by value), so a field the form merely
+  // carries (availableDates, travelSchedule, documents...) changed elsewhere
+  // while it was open is never put back.
+  const [opening] = useState(() => ({
+    ...editedUser,
+    location: editedUser.city && editedUser.country ? `${editedUser.city}, ${editedUser.country}` : editedUser.location || '',
+    genres: user?.genres || [],
+    photos: Array.isArray(user?.photos) ? user.photos : [],
+  }));
   const [showAllGenres, setShowAllGenres] = useState(false);
   const [showGenresDropdown, setShowGenresDropdown] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -342,6 +352,12 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
         setSaving(false);
         return;
       }
+
+      // Only what changed since the form opened goes out.
+      for (const k of Object.keys(updatedProfile)) {
+        if (JSON.stringify(updatedProfile[k]) === JSON.stringify(opening[k])) delete updatedProfile[k];
+      }
+      if (!Object.keys(updatedProfile).length) { onClose(); return; }
 
       // Save to backend (short SoundCloud/Spotify share links are expanded server-side)
       const response = await apiService.updateProfile(profileId, updatedProfile);

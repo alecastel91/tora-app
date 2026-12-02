@@ -3,6 +3,7 @@ import { DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { bookingStepsDone } from '../../utils/bookingStatus';
 import { summarizeDealPayment } from '../../utils/paymentSummary';
 import { localIsoDay } from '../../utils/dates';
+import { formatFee } from '../../utils/dealStatus';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 /**
@@ -49,7 +50,7 @@ const WorkflowTimeline = ({ deal, onViewPaymentDetails }) => {
   const paymentBar = showPaymentBar ? (
     <div className="pay-box">
       <div className="pay-box-head">
-        <span>{t('bookings.paidOfTotal', { paid: confirmedDeposit, total: totalFee, currency, pct: confirmedPct })}</span>
+        <span>{t('bookings.paidOfTotal', { paid: formatFee(confirmedDeposit), total: formatFee(totalFee), currency, pct: confirmedPct })}</span>
         {onViewPaymentDetails && (
           <button type="button" onClick={onViewPaymentDetails} className="pay-box-link">{t('bookings.viewDetailsLink')}</button>
         )}
@@ -61,8 +62,8 @@ const WorkflowTimeline = ({ deal, onViewPaymentDetails }) => {
       </div>
       {(pendingConfirmation > 0 || remaining > 0) && (
         <div className="pay-box-foot">
-          {pendingConfirmation > 0 && <span><strong className="text-[#43E97B]">{pendingConfirmation} {currency}</strong> {t('bookings.awaitingConfirmationShort')}</span>}
-          {remaining > 0 && <span>{t('bookings.remainingLabel')} <strong className="text-white">{remaining} {currency}</strong></span>}
+          {pendingConfirmation > 0 && <span><strong className="text-[#43E97B]">{formatFee(pendingConfirmation)} {currency}</strong> {t('bookings.awaitingConfirmationShort')}</span>}
+          {remaining > 0 && <span>{t('bookings.remainingLabel')} <strong className="text-white">{formatFee(remaining)} {currency}</strong></span>}
         </div>
       )}
     </div>

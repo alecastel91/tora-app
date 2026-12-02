@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import AuthScreenShell from '../common/AuthScreenShell';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { authErrorText } from '../../utils/authErrors';
 
 const ResetPasswordScreen = ({ token, onBackToLogin }) => {
   const { t } = useLanguage();
@@ -28,7 +29,7 @@ const ResetPasswordScreen = ({ token, onBackToLogin }) => {
       await apiService.resetPassword(token, newPassword);
       setSuccess(true);
     } catch (err) {
-      setError(err.message || t('auth.resetFailed'));
+      setError(authErrorText(err, t, { fallbackKey: 'auth.resetFailed' }));
     } finally {
       setLoading(false);
     }

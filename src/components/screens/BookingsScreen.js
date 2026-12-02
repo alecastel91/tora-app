@@ -67,9 +67,11 @@ const getDealDisplayStatus = (deal) => {
   if (deal.status === 'CANCELLED') return 'CANCELLED';
   if (deal.status === 'COMPLETED') return 'COMPLETED';
   const payment = deal.payment || {};
-  const fullyPaidAndConfirmed = !!payment.fullPaymentProof?.confirmedAt
-    || ((Number(deal.currentFee) || 0) > 0 && (Array.isArray(payment.depositHistory) ? payment.depositHistory : [])
-        .reduce((s, e) => s + (e.confirmedAt ? (Number(e.amount) || 0) : 0), 0) >= (Number(deal.currentFee) || 0));
+  // Rounded to the currency before comparing: 100.10 + 200.20 must reach 300.30.
+  const fee = Number(deal.currentFee) || 0;
+  const confirmedDeposits = roundAmount((Array.isArray(payment.depositHistory) ? payment.depositHistory : [])
+    .reduce((s, e) => s + (e.confirmedAt ? (Number(e.amount) || 0) : 0), 0), payment.currency || deal.currency);
+  const fullyPaidAndConfirmed = !!payment.fullPaymentProof?.confirmedAt || (fee > 0 && confirmedDeposits >= fee);
   // Paid in full but not yet closed by hand: the money is settled, the
   // booking is not. It reads as PAID rather than borrowing COMPLETED.
   if (fullyPaidAndConfirmed) return 'PAID';
@@ -1056,7 +1058,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                               } catch (_) { /* default false */ }
                               setRecipientSignData({
                                 deal,
-                                contractUrl: deal.contract.documentUrl,
+                                // A stored file or a documentId-only contract: both are signable.
+                                contractUrl: contractFileUrl(deal, currentUser.id),
                                 senderName: otherPartyName,
                                 initiallyViewed,
                               });
@@ -1648,7 +1651,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                               {t('bookings.viewDetailsLink')}
                             </button>
                           )}
-                          {isBookerSide && (
+                          {/* Not once fully paid: re-marking replaces the full-payment
+                              proof and erases the artist's confirmation. */}
+                          {isBookerSide && deal.payment?.status !== 'FULLY_PAID' && (
                             <button
                               className="btn btn-outline btn-sm"
                               onClick={() => openPaymentModal(deal)}
@@ -2429,7 +2434,10 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               console.error('Failed to track view:', err);
             }
           }}
-          onOpenContract={() => setPdfViewerUrl(getFullUrl(recipientSignData.contractUrl))}
+          onOpenContract={() => {
+            if (recipientSignData.contractUrl) setPdfViewerUrl(recipientSignData.contractUrl);
+            else appAlert(t('bookings.noContractFile'));
+          }}
           onClose={() => setRecipientSignData(null)}
           onSign={async (signatureData) => {
             try {
