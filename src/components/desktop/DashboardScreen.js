@@ -4,7 +4,6 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { subscribeToDeals } from '../../services/realtime';
 import { getDealDisplayStatus } from '../screens/BookingsScreen';
-import { isOffDeal } from '../../utils/dealStatus';
 import { formatEventDate, formatTimestamp } from '../../utils/dates';
 import { roleLabel } from '../../utils/roles';
 import { Avatar } from './primitives';
@@ -13,7 +12,7 @@ import { useExternalEventsRange } from '../../hooks/useExternalEvents';
 import { BOOKING_ACTIONS, localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
 import {
   statusLabel, statusChipClass, counterpartFor, isConsentOnlyFor, bookedArtistName,
-  feeText, startOfToday, dayKey, dealDayKey,
+  feeText, startOfToday, dayKey, dealDayKey, tabFor,
 } from './dealRow';
 
 /* Desktop v3 home: the cockpit. A desk user (an agent, a venue booker) lands
@@ -100,8 +99,9 @@ const DashboardScreen = ({ onOpenChat, onSwitchTab, isActive = true }) => {
   const deals = useMemo(() => data.deals.filter((d) => !isConsentOnlyFor(d, user) && !d.redactedForVenue), [data.deals, user]);
   const openOffers = useMemo(() => deals.filter((d) => d.status === 'PENDING' || d.status === 'NEGOTIATING').length, [deals]);
   const upcoming = useMemo(() => deals
-    .filter((d) => !isOffDeal(d) && d.status === 'ACCEPTED' && new Date(d.date) >= today)
-    .sort((a, b) => new Date(a.date) - new Date(b.date)), [deals, today]);
+    // Same rule as the Bookings tabs: a show stays upcoming all of its day, in every zone.
+    .filter((d) => d.status === 'ACCEPTED' && tabFor(d) === 'upcoming')
+    .sort((a, b) => new Date(a.date) - new Date(b.date)), [deals]);
   const unread = useMemo(() => data.conversations.reduce((n, c) => n + (c.unreadCount || 0), 0), [data.conversations]);
   const yourMove = useMemo(() => data.actions.filter((a) => BOOKING_ACTIONS.has(a.type)).length, [data.actions]);
 

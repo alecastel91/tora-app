@@ -5,7 +5,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { renderSystemText } from '../../utils/systemMessage';
 import { formatEventDate, clampDateRange, localIsoDay } from '../../utils/dates';
-import { parseAmount, roundAmount } from '../../utils/currencies';
+import { readAmount, roundAmount } from '../../utils/currencies';
 import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
 import contractService from '../../services/contractService';
@@ -352,15 +352,21 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // The pair whose thread is on screen: a failed refresh keeps it, a failed
   // first load of another pair must not show the previous one.
   const shownFor = useRef(null);
+  // Only the latest load may touch the screen: an earlier one (the profile
+  // switched meanwhile, or a slower refresh) lands late and is dropped.
+  const fetchSeq = useRef(0);
   const fetchMessages = async (isPoll = false) => {
     if (!currentUser || !currentUser.id || !user || !user.id) {
       setLoading(false);
       return;
     }
+    const pair = `${currentUser.id}:${user.id}`;
+    const seq = ++fetchSeq.current;
 
     try {
       if (!isPoll) setLoading(true);
       const response = await apiService.getMessageThread(currentUser.id, user.id);
+      if (seq !== fetchSeq.current) return;
 
       // Transform backend messages to match the format expected by the UI
       const transformedMessages = (response.messages || []).map(transformThreadMessage);
@@ -407,7 +413,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         }
         return next;
       });
-      shownFor.current = `${currentUser.id}:${user.id}`;
+      shownFor.current = pair;
       if (Object.keys(embeddedStatuses).length > 0) {
         setDealStatuses(embeddedStatuses);
       }
@@ -427,8 +433,17 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         setConnectionRequests(requests);
       }
     } catch (error) {
+      if (seq !== fetchSeq.current) return;
       console.error('Error fetching messages:', error);
-      if (!isPoll && shownFor.current !== `${currentUser.id}:${user.id}`) setUserMessages([]);
+      // Refused (blocked, no longer allowed): the thread goes and so does the
+      // message box. A network or server failure keeps what is on screen.
+      if ([403, 404, 410].includes(error.response?.status)) {
+        setUserMessages([]);
+        setCanMessage(false);
+        shownFor.current = null;
+      } else if (!isPoll && shownFor.current !== pair) {
+        setUserMessages([]);
+      }
     } finally {
       if (!isPoll) setLoading(false);
     }
@@ -995,16 +1010,15 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       return;
     }
 
-    const typedFee = parseAmount(reviewData.fee);
-    if (!(typedFee > 0)) {
+    // Rounded first: 0.3 yen is no fee.
+    const feeValue = readAmount(reviewData.fee, reviewData.currency);
+    if (!(feeValue > 0)) {
       appAlert(t('chat.enterValidFee'));
       return;
     }
 
     setActionBusy(true);
     try {
-      const feeValue = roundAmount(typedFee, reviewData.currency);
-
       const extras = {};
       if (reviewData.extras && Object.keys(reviewData.extras).length > 0) {
         Object.entries(reviewData.extras).forEach(([key, value]) => {

@@ -78,22 +78,38 @@ export const CURRENCIES = [
 export const getCurrencySymbol = (code = 'USD') =>
   CURRENCIES.find((c) => c.code === code)?.symbol || code;
 
-// Currencies handled as whole numbers. Mirror of ZERO_DECIMAL in
-// tora-backend/src/utils/currencies.js: keep the two lists the same.
+// Currencies handled as whole numbers, and dinars counted in thousandths.
+// Mirror of tora-backend/src/utils/currencies.js: keep the lists the same.
 const ZERO_DECIMAL = ['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'HUF', 'TWD', 'UGX', 'XAF', 'XOF', 'PYG', 'RWF', 'KMF', 'GNF', 'DJF', 'BIF', 'VUV', 'XPF', 'MGA'];
+const THREE_DECIMAL = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
 
-/** An amount rounded to what its currency can carry: whole yen and won, cents elsewhere. */
+/** How many decimals the currency carries: 0 for yen, 3 for dinars, else 2. */
+export const minorDigits = (currency) => (ZERO_DECIMAL.includes(currency) ? 0 : THREE_DECIMAL.includes(currency) ? 3 : 2);
+
+/** An amount rounded to what its currency can carry: whole yen and won, fils for dinars, cents elsewhere. */
 export const roundAmount = (amount, currency) => {
-  const unit = ZERO_DECIMAL.includes(currency) ? 1 : 100;
+  const unit = 10 ** minorDigits(currency);
   return Math.round(amount * unit) / unit;
 };
 
 /**
  * A typed amount as a number: "1500", "1500.50", the comma-decimal keyboard's
- * "1500,50", full-width digits from a Japanese keyboard and "1 500".
- * Anything else (a thousands separator, stray text) is NaN.
+ * "1500,50", full-width (５００００) or Arabic-Indic (١٥٠٠) digits, and
+ * "1 500" (spaces only between groups of three). Anything else is NaN: stray
+ * text, "1 50", and "1,500" or "1.500", which could be 1500 or 1.5 (a third
+ * decimal is read only for a dinar currency).
  */
-export const parseAmount = (value) => {
-  const s = String(value ?? '').normalize('NFKC').replace(/\s/g, '').replace(',', '.');
-  return /^\d+(\.\d{1,2})?$/.test(s) ? parseFloat(s) : NaN;
+export const parseAmount = (value, currency) => {
+  const s = String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 0xF))
+    .replace('\u066B', '.')
+    .trim()
+    .replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1')
+    .replace(/,(\d{1,3})$/, '.$1');
+  const plain = minorDigits(currency) === 3 ? /^\d+(\.\d{1,3})?$/ : /^\d+(\.\d{1,2})?$/;
+  return plain.test(s) ? parseFloat(s) : NaN;
 };
+
+/** A typed amount as it will be stored: read, then rounded to its currency (NaN when unreadable). */
+export const readAmount = (value, currency) => roundAmount(parseAmount(value, currency), currency);

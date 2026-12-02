@@ -130,9 +130,10 @@ const CitySearch = ({ city, country, zone, onSelect, preferCountry = null, compa
         <button
           type="button"
           onClick={() => {
-            // A half-typed manual place emptied the parent: put back what was there.
+            // Back cancels the manual place: what was there before comes back
+            // (the search box above still shows it).
             const was = beforeManual.current;
-            if (!(city && country)) onSelect(was.city || '', was.country || '', was.zone || '');
+            onSelect(was.city || '', was.country || '', was.zone || '');
             setManual(false); setManualCity(''); setManualCountry('');
           }}
           className="self-start bg-transparent border-none p-0 text-xs text-white/40 hover:text-infrared cursor-pointer font-tech transition-colors"

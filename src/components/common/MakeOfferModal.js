@@ -1,5 +1,5 @@
 import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
-import { parseAmount, roundAmount } from '../../utils/currencies';
+import { readAmount } from '../../utils/currencies';
 import { setLength } from '../../utils/setLength';
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
@@ -310,8 +310,10 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       return;
     }
 
-    // "1500", "1500,50", full-width digits: one reading for every keyboard.
-    if (!(parseAmount(formData.fee) > 0)) {
+    // "1500", "1500,50", full-width digits: one reading for every keyboard,
+    // rounded first (0.3 yen is no fee). Whole yen and won, cents elsewhere.
+    const feeValue = readAmount(formData.fee, formData.currency);
+    if (!(feeValue > 0)) {
       failOn('fee', t('chat.enterValidFee'));
       return;
     }
@@ -377,9 +379,6 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       if (formData.includeMeals) extras.meals = formData.mealsNote || 'Included';
 
       // Call backend API to create deal
-      // Whole yen and won, cents elsewhere (also clears floating point noise).
-      const feeValue = roundAmount(parseAmount(formData.fee), formData.currency);
-
       const dealData = {
         initiatorProfileId: currentUser.id,
         recipientProfileId: recipientProfile.id,

@@ -19,7 +19,7 @@ import { deriveSignerCapacity, deriveRecipientName, isArtistSideForDeal, signatu
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { summarizeDealPayment, dealDeadlines } from '../../utils/paymentSummary';
-import { parseAmount, roundAmount } from '../../utils/currencies';
+import { readAmount, roundAmount } from '../../utils/currencies';
 import { capacityLabel } from '../../utils/venueRooms';
 import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContractFile, isPdfFile } from '../../utils/urls';
 import useLiveDeals from '../../hooks/useLiveDeals';
@@ -28,11 +28,11 @@ import { setLength } from '../../utils/setLength';
 import { bookingStatusLine, bookingStepsDone, isArtistViaAgent } from '../../utils/bookingStatus';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { formatTimestamp, formatEventDate } from '../../utils/dates';
+import { formatTimestamp, formatEventDate, localIsoDay } from '../../utils/dates';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
-import { tabFor } from '../desktop/dealRow';
+import { tabFor, dealDayKey } from '../desktop/dealRow';
 
 function validatePaymentProof(file, t) {
   if (!file) return t('bookings.proofRequired');
@@ -564,8 +564,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     const clusters = {};
 
     filteredDeals.forEach(deal => {
+      // The stored day's month: a show on the 1st never files under the month before.
       const date = new Date(deal.date);
-      const monthYear = date.toLocaleString(t('dateFormat.locale'), { month: 'long', year: 'numeric' });
+      const monthYear = formatEventDate(date, t('dateFormat.locale'), { month: 'long', year: 'numeric', day: undefined });
 
       if (!clusters[monthYear]) {
         clusters[monthYear] = {
@@ -1319,7 +1320,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     // Sending, signing and withdrawing live in the Next step box until both have signed.
     const contractOpen = deal.contract?.status !== 'FULLY_SIGNED' && !deal.contract?.skipped;
     // "Completed" is a claim about something that already happened.
-    const eventPassed = !!deal.date && new Date(deal.date) <= new Date();
+    // The show's own day counts as passed (same rule as the phone app).
+    const eventPassed = !!deal.date && dealDayKey(deal) <= localIsoDay();
     const skipPendingDocs = async () => {
       if (actionBusy) return;
       const labels = pendingDocCategories.map((c) => docCatLabel(c)).join(', ');
@@ -1724,6 +1726,11 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       </div>
     );
   };
+
+  // The payment modal's money: what was marked, in which currency, the last instalment.
+  const paySummary = showPaymentModal && selectedDealForWorkflow ? summarizeDealPayment(selectedDealForWorkflow) : null;
+  const lastDeposit = paySummary?.history[paySummary.history.length - 1];
+  const depositSent = paySummary?.markedDeposit > 0;
 
   return (
     <div className={`bookings-screen${focusMode ? ' bookings-screen--focus' : ''}`}>
@@ -2222,15 +2229,10 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                 {/* Once a deposit is marked, the balance is what is offered; the
                     deposit block is replaced by what was sent and when, with a
                     way back for a further instalment. */}
-                {(() => {
-                  const paySummary = summarizeDealPayment(selectedDealForWorkflow);
-                  const last = paySummary.history[paySummary.history.length - 1];
-                  const depositSent = paySummary.markedDeposit > 0;
-                  return (<>
                   {depositSent && !showDepositAgain ? (
                     <p className="payment-deposit-sent">
-                      {last
-                        ? t('bookings.depositAlreadySent', { amount: `${formatFee(last.amount)} ${paySummary.currency}`, date: formatTimestamp(last.date, t('dateFormat.locale')) })
+                      {lastDeposit
+                        ? t('bookings.depositAlreadySent', { amount: `${formatFee(lastDeposit.amount)} ${paySummary.currency}`, date: formatTimestamp(lastDeposit.date, t('dateFormat.locale')) })
                         : t('bookings.depositAlreadySent', { amount: `${formatFee(paySummary.markedDeposit)} ${paySummary.currency}`, date: '' })}
                       {' '}
                       <button type="button" className="link-btn" onClick={() => { setShowDepositAgain(true); setDepositInput(depositSuggestion(selectedDealForWorkflow)); }}>{t('bookings.addAnotherDeposit')}</button>
@@ -2270,19 +2272,19 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     disabled={actionBusy}
                     onClick={async () => {
                       if (actionBusy) return;
-                      const typed = parseAmount(depositInput);
-                      if (depositInput.trim() && Number.isNaN(typed)) {
+                      // Whole yen and won, cents elsewhere.
+                      const amount = readAmount(depositInput, paySummary.currency);
+                      if (depositInput.trim() && Number.isNaN(amount)) {
                         appAlert(t('bookings.depositInvalid'));
                         return;
                       }
-                      // Whole yen and won, cents elsewhere.
-                      const amount = roundAmount(typed, paySummary.currency);
                       if (!Number.isFinite(amount) || amount <= 0) {
                         appAlert(t('bookings.depositGreaterThanZero'));
                         return;
                       }
+                      // Together with what was already sent: deposits never pass the fee.
                       const totalFee = Number(selectedDealForWorkflow.currentFee) || 0;
-                      if (totalFee && amount > totalFee) {
+                      if (totalFee && roundAmount(paySummary.markedDeposit + amount, paySummary.currency) > totalFee) {
                         appAlert(t('bookings.depositExceedsFee', { fee: totalFee }));
                         return;
                       }
@@ -2319,8 +2321,6 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   </button>
                 </div>
                 )}
-                  </>);
-                })()}
                 <button
                   className="btn btn-primary"
                   style={{ width: '100%', justifyContent: 'center' }}

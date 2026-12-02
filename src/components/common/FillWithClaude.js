@@ -20,6 +20,10 @@ const MAX_FILES = 3;
 // The server reads one request of 10 MB at most, and a file grows by a third
 // on the way there: 7 MB of files in total is what always arrives.
 const MAX_TOTAL_BYTES = 7 * 1024 * 1024;
+// The server reads the first 12,000 characters of pasted text; capped here so
+// a long paste never pushes the files' request over its limit.
+const MAX_TEXT = 12000;
+const MAX_LINKS_TEXT = 2000;
 const dataUrlBytes = (dataUrl) => Math.floor(((dataUrl.length - dataUrl.indexOf(',') - 1) * 3) / 4);
 const LINK_KEYS = ['soundcloud', 'spotify', 'bandcamp', 'residentAdvisor', 'instagram', 'website'];
 const LINK_LABEL = { soundcloud: 'SoundCloud', spotify: 'Spotify', bandcamp: 'Bandcamp', residentAdvisor: 'Resident Advisor', instagram: 'Instagram', website: 'Website' };
@@ -134,12 +138,12 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
                 <p className="form-hint" style={{ marginTop: 0 }}>{t('fill.intro')}</p>
                 <div className="form-group">
                   <label>{t('fill.links')}</label>
-                  <textarea rows={3} value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://soundcloud.com/…&#10;https://yourwebsite.com&#10;https://www.dropbox.com/… · https://drive.google.com/…" />
+                  <textarea rows={3} maxLength={MAX_LINKS_TEXT} value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://soundcloud.com/…&#10;https://yourwebsite.com&#10;https://www.dropbox.com/… · https://drive.google.com/…" />
                   <small className="form-hint">{t('fill.linksHint')}</small>
                 </div>
                 <div className="form-group">
                   <label>{t('fill.text')}</label>
-                  <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('fill.textHint')} />
+                  <textarea rows={4} maxLength={MAX_TEXT} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('fill.textHint')} />
                 </div>
                 <div className="form-group">
                   <label>{t('fill.files')}</label>

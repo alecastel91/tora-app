@@ -4,7 +4,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { showToast } from '../../utils/toast';
 import { formatFee } from '../../utils/dealStatus';
-import { parseAmount, roundAmount } from '../../utils/currencies';
+import { readAmount, roundAmount } from '../../utils/currencies';
 import useBusyAction from '../../hooks/useBusyAction';
 import usePdfPreview from '../../hooks/usePdfPreview';
 import { appAlert } from '../../utils/dialogs';
@@ -54,11 +54,12 @@ const IssueInvoiceForm = ({ isOpen, deal, currentUser, onClose, onIssued }) => {
   const paid = Number(pay.depositAmount) || 0;
   const fee = Number(deal?.currentFee) || 0;
   const currency = deal?.currency || 'EUR';
-  const defaults = { deposit: roundAmount(fee / 2, currency), final: Math.max(0, fee - paid), full: fee };
+  // Rounded as the server bills them (no 234.43999… on the placeholder).
+  const defaults = { deposit: roundAmount(fee / 2, currency), final: roundAmount(Math.max(0, fee - paid), currency), full: roundAmount(fee, currency) };
   const givenFields = () => Object.fromEntries(FIELD_KEYS.filter((k) => fields[k].trim()).map((k) => [k, fields[k].trim()]));
   // A typed amount the app cannot read goes as typed: the server refuses it
   // ("Enter an amount above zero") instead of silently billing the default.
-  const typedAmount = () => (Number.isNaN(parseAmount(amount)) ? amount : parseAmount(amount));
+  const typedAmount = () => { const n = readAmount(amount, currency); return Number.isNaN(n) ? amount : n; };
   const body = () => ({ profileId: currentUser.id, dealId: deal.id, kind, templateId, ...(amount.trim() ? { amount: typedAmount() } : {}), ...(number.trim() ? { number: number.trim() } : {}), fields: givenFields() });
   // Changing the template starts the amount and number over; changing the
   // kind also the due date (deposit and balance have their own deadlines).

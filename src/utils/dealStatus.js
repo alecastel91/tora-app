@@ -10,7 +10,8 @@ export const dealIsForArtist = (deal, artistId) => !!artistId && (deal?.artistId
 export const formatFee = (fee) => {
   const n = Number(fee);
   if (fee == null || fee === '' || Number.isNaN(n)) return null;
-  return Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Amounts are stored rounded to their currency, so a third decimal only ever is a dinar's fils.
+  return Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 };
 /** The profile only reaches this deal as the tagged event venue (a promoter's event held here). */
 export const isConsentOnlyFor = (deal, profile) =>
