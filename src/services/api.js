@@ -854,6 +854,12 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // Who an offer for this artist can go to: { agents, agentOnly }.
+  async getOfferRoute(artistProfileId) {
+    const response = await fetch(`${API_URL}/profiles/${artistProfileId}/offer-route`, { headers: this.getHeaders() });
+    return this.handleResponse(response);
+  }
+
   async updateProfile(profileId, profileData) {
     const response = await fetch(`${API_URL}/profiles/${profileId}`, {
       method: 'PUT',

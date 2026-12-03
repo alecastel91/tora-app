@@ -23,7 +23,7 @@ const zoneOf = (country) => Object.keys(countriesByZone).find((z) => countriesBy
 // The final payment can never be due before the deposit.
 const DEADLINE_KEYS = { start: 'depositDeadline', end: 'finalPaymentDeadline' };
 
-const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null, onSuccess, dockAsDrawer = false, preferCountry = null, tour = null, suggestedDate = null }) => {
+const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null, onSuccess, onAgentOnly = null, dockAsDrawer = false, preferCountry = null, tour = null, suggestedDate = null }) => {
   const { t } = useLanguage();
 
   const { user: currentUser, preferredCurrency } = useAppContext();
@@ -489,7 +489,9 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       if (isNotConnected(err)) {
         setError(t('offer.notConnected'));
       } else if (code === 'OFFERS_VIA_AGENT_ONLY') {
-        setError(t('offer.viaAgentOnly', { name: recipientProfile?.name }));
+        // Changed since the choice was shown: say so, then back to the agents.
+        const text = t('offer.viaAgentOnly', { name: recipientProfile?.name });
+        if (onAgentOnly) { appAlert(text); onAgentOnly(); } else setError(text);
       } else if (code !== 'OFFER_LIMIT' && !isVerificationGate(err)) {
         setError(err.message || t('offer.createFailed'));
       }

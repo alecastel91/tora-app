@@ -12,32 +12,39 @@ import { isVerificationGate, connectionLimitOf, requestFailureText } from '../..
 import { toRepEntries } from '../../utils/representation';
 import apiService from '../../services/api';
 
-// An artist's agents (and whether they take offers only through them), by
-// artist id, for a minute: the chooser opens at once when the screen warmed it
-// (prefetchOfferRoute) or the booker opens it twice.
-const AGENTS_TTL_MS = 60 * 1000;
-const agentsCache = new Map();
+// Who an offer for an artist can go to — their live agents and whether they
+// take offers only through them (GET /profiles/:id/offer-route, the rule the
+// server enforces) — by artist id, for a minute: the chooser opens at once
+// when the screen warmed it (prefetchOfferRoute) or the booker opens it twice.
+const ROUTE_TTL_MS = 60 * 1000;
+const routeCache = new Map();
 
-function loadAgents(artistId) {
-  const hit = agentsCache.get(artistId);
-  if (hit && Date.now() - hit.at < AGENTS_TTL_MS) return hit.promise;
-  const promise = apiService.getProfile(artistId)
-    .then((full) => ({ agents: full?.representedByProfiles || [], agentOnly: !!full?.offersViaAgentOnly }))
-    .catch((error) => { agentsCache.delete(artistId); throw error; });
-  agentsCache.set(artistId, { at: Date.now(), promise });
-  return promise;
+function freshRoute(artistId) {
+  const hit = routeCache.get(artistId);
+  return hit && Date.now() - hit.at < ROUTE_TTL_MS ? hit : null;
+}
+
+function loadRoute(artistId) {
+  const hit = freshRoute(artistId);
+  if (hit) return hit.promise;
+  const entry = { at: Date.now() };
+  entry.promise = apiService.getOfferRoute(artistId)
+    .then((r) => { entry.value = { agents: r?.agents || [], agentOnly: !!r?.agentOnly }; return entry.value; })
+    .catch((error) => { routeCache.delete(artistId); throw error; });
+  routeCache.set(artistId, entry);
+  return entry.promise;
 }
 
 // Whether opening the flow for this profile needs the server at all.
 function needsAgentLookup(profile) {
-  if (profile?.role !== 'ARTIST' || profile.representedByProfiles) return false;
+  if (profile?.role !== 'ARTIST') return false;
   // Some lists carry no representation at all, so an empty list isn't proof.
   return !(Array.isArray(profile.representedBy) && !toRepEntries(profile.representedBy).length);
 }
 
-/** Warm the agent list before the booker taps Make an Offer. */
+/** Warm the offer route before the booker taps Make an Offer. */
 export function prefetchOfferRoute(profile) {
-  if (needsAgentLookup(profile)) loadAgents(profile.id).catch(() => {});
+  if (needsAgentLookup(profile)) loadRoute(profile.id).catch(() => {});
 }
 
 /* Make an Offer, for every entry point. An artist with an agent first asks who
@@ -48,15 +55,20 @@ export function prefetchOfferRoute(profile) {
 const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium, dockAsDrawer = false, preferCountry = null, tour = null, suggestedDate = null }) => {
   const { t } = useLanguage();
   const { connectedUsers, sentRequests, receivedRequests, sendConnectionRequest } = useAppContext();
-  const [agents, setAgents] = useState(null);
-  // The artist takes offers only through their agent: no direct option.
-  const [agentOnly, setAgentOnly] = useState(false);
+  // The artist's agents to choose from, and whether they take offers only
+  // through them (then there is no direct option). Null: no choice to make.
+  const [choice, setChoice] = useState(null);
+  const agents = choice?.agents || null;
+  const agentOnly = !!choice?.agentOnly;
   const [loading, setLoading] = useState(false);
   const [offerTo, setOfferTo] = useState(null);
   const [connectTo, setConnectTo] = useState(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(null);
+  // Bumped when the server says the artist now takes offers only through
+  // their agent (the route changed since it was read): look it up again.
+  const [routeKey, setRouteKey] = useState(0);
 
   const recipientId = recipientProfile?.id;
 
@@ -78,8 +90,7 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
 
   useEffect(() => {
     if (!isOpen || !recipientProfile) {
-      setAgents(null);
-      setAgentOnly(false);
+      setChoice(null);
       setLoading(false);
       setOfferTo(null);
       setConnectTo(null);
@@ -87,24 +98,33 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
       setLimit(null);
       return undefined;
     }
-    const route = ({ agents: list, agentOnly: only }) => {
+    // The server sends live agents only, and agentOnly only with some.
+    const route = (found) => {
       setLoading(false);
-      const live = list.filter((a) => !a.dormant);
-      setAgentOnly(only && live.length > 0);
-      if (live.length) setAgents(live); else offerOrConnect(recipientProfile, undefined, { closeIfPending: true });
+      if (found.agents.length) setChoice(found); else offerOrConnect(recipientProfile, undefined, { closeIfPending: true });
     };
-    if (!needsAgentLookup(recipientProfile)) {
-      route({ agents: recipientProfile.representedByProfiles || [], agentOnly: !!recipientProfile.offersViaAgentOnly });
-      return undefined;
-    }
+    if (!needsAgentLookup(recipientProfile)) { route({ agents: [], agentOnly: false }); return undefined; }
+    // Already read (a warm cache): no loading frame at all.
+    const known = freshRoute(recipientProfile.id)?.value;
+    if (known) { route(known); return undefined; }
     let cancelled = false;
     setLoading(true);
-    loadAgents(recipientProfile.id)
+    loadRoute(recipientProfile.id)
       .then((found) => { if (!cancelled) route(found); })
       .catch(() => { if (!cancelled) route({ agents: [], agentOnly: false }); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, recipientId]);
+  }, [isOpen, recipientId, routeKey]);
+
+  // The direct offer was refused: the artist takes offers only through their
+  // agent now. Back to the choice, read fresh.
+  const routeChanged = () => {
+    routeCache.delete(recipientId);
+    setOfferTo(null);
+    setChoice(null);
+    setLoading(true);
+    setRouteKey((k) => k + 1);
+  };
 
   if (!isOpen || !recipientProfile) return null;
 
@@ -115,6 +135,7 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
         onClose={onClose}
         recipientProfile={offerTo.profile}
         presetArtist={offerTo.artist}
+        onAgentOnly={routeChanged}
         onSuccess={onSuccess}
         dockAsDrawer={dockAsDrawer}
         preferCountry={preferCountry}

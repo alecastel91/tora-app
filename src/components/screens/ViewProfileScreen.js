@@ -21,7 +21,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate } from '../../utils/dates';
 import {roleLabel, getAvatarClass } from '../../utils/roles';
 import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
-import OfferFlow from '../common/OfferFlow';
+import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import PosterHero from '../common/PosterHero';
 import JumpTabs from '../common/JumpTabs';
 import ProfileActions from '../common/ProfileActions';
@@ -106,6 +106,11 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
     return () => { cancelled = true; };
   }, [passedProfile?.id, currentUser?.id, reloadKey]);
   const profile = fullProfile ? { ...passedProfile, ...fullProfile } : passedProfile;
+  // A booker looking at an artist may tap Make an Offer: warm who it can go to.
+  useEffect(() => {
+    if (['VENUE', 'PROMOTER'].includes(currentUser?.role)) prefetchOfferRoute(passedProfile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passedProfile?.id, currentUser?.role]);
   const embeds = profileEmbeds(profile);
   const player = usePlayer();
 

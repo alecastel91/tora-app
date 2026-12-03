@@ -47,7 +47,8 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   // private. Drives the extra question when removing one.
   const [vouchedByMe, setVouchedByMe] = useState(new Set());
   // The hydrated agency profiles behind the representedBy entries, by id.
-  const [agentProfilesById, setAgentProfilesById] = useState(new Map());
+  // Null until they arrive (until then every agent counts as live).
+  const [agentProfilesById, setAgentProfilesById] = useState(null);
   // Offers only through my agent(s): bookers then never see a direct option.
   const [viaAgentOnly, setViaAgentOnly] = useState(false);
   const [savingViaAgent, setSavingViaAgent] = useState(false);
@@ -66,7 +67,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     if (embedded && typeof embedded === 'object') return embedded;
     const id = String(embedded || entry?.profileId || entry?.id || '');
     if (!id) return null;
-    return agentProfilesById.get(id)
+    return agentProfilesById?.get(id)
       || { id, name: entry?.name, location: entry?.location };
   };
 
@@ -370,10 +371,16 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     if (!representingAgents.length) setViaAgentOnly(false);
   }, [representingAgents.length]);
 
-  // Only an agent active on TORA can take the offers (a free agent's extra
-  // artists are dormant).
-  const hasLiveAgent = representingAgents.some((entry) => !resolveAgent(entry)?.dormant);
+  // Only an agent active on TORA can take the offers: not a free agent's
+  // dormant artist, not an agent whose profile is gone (missing from the
+  // hydrated list once it has arrived).
+  const hasLiveAgent = !agentProfilesById || representingAgents.some((entry) => {
+    const hydrated = agentProfilesById.get(String(resolveAgent(entry)?.id || ''));
+    return !!hydrated && !hydrated.dormant;
+  });
 
+  // The switch keeps its setting while no agent is live (it applies again
+  // when one is), and can always be turned off.
   const toggleViaAgentOnly = async () => {
     if (savingViaAgent) return;
     const next = !viaAgentOnly;
@@ -381,9 +388,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     setSavingViaAgent(true);
     try {
       await apiService.updateProfile(currentArtistId, { offersViaAgentOnly: next });
-    } catch {
+    } catch (error) {
       setViaAgentOnly(!next);
-      appAlert(t('findAgent.viaAgentOnlyFailed'));
+      appAlert(t(error?.response?.data?.code === 'NO_LIVE_AGENT' ? 'findAgent.viaAgentOnlyNeedsAgent' : 'findAgent.viaAgentOnlyFailed'));
     } finally {
       setSavingViaAgent(false);
     }
@@ -647,9 +654,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   </p>
                 </div>
                 <Toggle
-                  on={viaAgentOnly && hasLiveAgent}
+                  on={viaAgentOnly}
                   onClick={toggleViaAgentOnly}
-                  disabled={savingViaAgent || !hasLiveAgent}
+                  disabled={savingViaAgent || (!viaAgentOnly && !hasLiveAgent)}
                   label={t('findAgent.viaAgentOnlyTitle')}
                 />
               </div>
