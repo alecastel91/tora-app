@@ -267,7 +267,7 @@ export const NightsEditor = ({ items, onChange }) => {
   );
 };
 
-const Toggle = ({ on, onClick, disabled, label }) => (
+export const Toggle = ({ on, onClick, disabled, label }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick} className={`public-toggle ${on ? 'is-on' : ''}`}>
     <span />
   </button>

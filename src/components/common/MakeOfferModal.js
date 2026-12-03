@@ -488,6 +488,8 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       // dialogs (api.js events) — no second error inside the modal.
       if (isNotConnected(err)) {
         setError(t('offer.notConnected'));
+      } else if (code === 'OFFERS_VIA_AGENT_ONLY') {
+        setError(t('offer.viaAgentOnly', { name: recipientProfile?.name }));
       } else if (code !== 'OFFER_LIMIT' && !isVerificationGate(err)) {
         setError(err.message || t('offer.createFailed'));
       }

@@ -10,6 +10,7 @@ import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
 import ViewProfileScreen from '../screens/ViewProfileScreen';
 import LoadingGlobe from './LoadingGlobe';
+import { Toggle } from './ProfileMediaEditors';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat, onOpenPremium }) => {
@@ -47,6 +48,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   const [vouchedByMe, setVouchedByMe] = useState(new Set());
   // The hydrated agency profiles behind the representedBy entries, by id.
   const [agentProfilesById, setAgentProfilesById] = useState(new Map());
+  // Offers only through my agent(s): bookers then never see a direct option.
+  const [viaAgentOnly, setViaAgentOnly] = useState(false);
+  const [savingViaAgent, setSavingViaAgent] = useState(false);
 
   /**
    * The agency a "current agent" row is about.
@@ -74,7 +78,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     apiService.getProfile(currentArtistId)
       .then((p) => {
         if (cancelled) return;
-        const reps = (p?.profile || p)?.representedByProfiles;
+        const own = p?.profile || p;
+        setViaAgentOnly(!!own?.offersViaAgentOnly);
+        const reps = own?.representedByProfiles;
         if (Array.isArray(reps)) {
           setVouchedByMe(new Set(reps.filter((r) => r.verifiedByYou).map((r) => String(r.id))));
           setAgentProfilesById(new Map(reps.map((r) => [String(r.id), r])));
@@ -359,6 +365,30 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     setMessageText('');
   };
 
+  // The server switches it off with the last agent; mirror that here.
+  useEffect(() => {
+    if (!representingAgents.length) setViaAgentOnly(false);
+  }, [representingAgents.length]);
+
+  // Only an agent active on TORA can take the offers (a free agent's extra
+  // artists are dormant).
+  const hasLiveAgent = representingAgents.some((entry) => !resolveAgent(entry)?.dormant);
+
+  const toggleViaAgentOnly = async () => {
+    if (savingViaAgent) return;
+    const next = !viaAgentOnly;
+    setViaAgentOnly(next);
+    setSavingViaAgent(true);
+    try {
+      await apiService.updateProfile(currentArtistId, { offersViaAgentOnly: next });
+    } catch {
+      setViaAgentOnly(!next);
+      appAlert(t('findAgent.viaAgentOnlyFailed'));
+    } finally {
+      setSavingViaAgent(false);
+    }
+  };
+
   const handleCancelRepresentation = async (agent) => {
     const agentId = agent.id;
 
@@ -609,6 +639,20 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   </div>
                 );
               })}
+              <div className="mt-3 flex items-start gap-3 border-t border-white/10 pt-3">
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="m-0 text-[13px] font-semibold text-white">{t('findAgent.viaAgentOnlyTitle')}</p>
+                  <p className="m-0 mt-0.5 text-[12px] text-white/50">
+                    {t(hasLiveAgent ? 'findAgent.viaAgentOnlyHint' : 'findAgent.viaAgentOnlyNeedsAgent')}
+                  </p>
+                </div>
+                <Toggle
+                  on={viaAgentOnly && hasLiveAgent}
+                  onClick={toggleViaAgentOnly}
+                  disabled={savingViaAgent || !hasLiveAgent}
+                  label={t('findAgent.viaAgentOnlyTitle')}
+                />
+              </div>
             </div>
           )}
 

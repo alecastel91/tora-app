@@ -10,7 +10,7 @@ import apiService from '../../services/api';
 import { celebrateMoment, MOMENT } from '../../utils/celebrations';
 import contractService from '../../services/contractService';
 import { subscribeToChat } from '../../services/realtime';
-import MakeOfferModal from '../common/MakeOfferModal';
+import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import SignContractModal from '../common/SignContractModal';
 import ContractViewer from '../common/ContractViewer';
 import AddContractModal from '../common/AddContractModal';
@@ -228,6 +228,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const isConnectedRef = useRef(isConnected);
   isConnectedRef.current = isConnected;
   const [canMessage, setCanMessage] = useState(isConnected);
+  // A booker chatting with an artist may tap Make an Offer: fetch the
+  // artist's agents now so the "who is it for?" choice opens at once.
+  useEffect(() => {
+    if (isConnected && canMakeOffer()) prefetchOfferRoute(user);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, user?.id, currentUser?.role]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const inputRef = useRef(null);
   const otherFileInputRef = useRef(null);
@@ -2339,7 +2345,9 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         );
       })()}
 
-      <MakeOfferModal
+      {/* Same flow as everywhere else: an artist with an agent first asks
+          who the offer is for. */}
+      <OfferFlow
         isOpen={showMakeOffer}
         onClose={() => setShowMakeOffer(false)}
         recipientProfile={user}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Modal from './Modal';
 import MakeOfferModal from './MakeOfferModal';
 import LimitReachedModal from './LimitReachedModal';
+import LoadingGlobe from './LoadingGlobe';
 import { HandshakeIcon, InfoIcon, UserIcon } from '../../utils/icons';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
@@ -10,6 +11,34 @@ import { appAlert } from '../../utils/dialogs';
 import { isVerificationGate, connectionLimitOf, requestFailureText } from '../../utils/errors';
 import { toRepEntries } from '../../utils/representation';
 import apiService from '../../services/api';
+
+// An artist's agents (and whether they take offers only through them), by
+// artist id, for a minute: the chooser opens at once when the screen warmed it
+// (prefetchOfferRoute) or the booker opens it twice.
+const AGENTS_TTL_MS = 60 * 1000;
+const agentsCache = new Map();
+
+function loadAgents(artistId) {
+  const hit = agentsCache.get(artistId);
+  if (hit && Date.now() - hit.at < AGENTS_TTL_MS) return hit.promise;
+  const promise = apiService.getProfile(artistId)
+    .then((full) => ({ agents: full?.representedByProfiles || [], agentOnly: !!full?.offersViaAgentOnly }))
+    .catch((error) => { agentsCache.delete(artistId); throw error; });
+  agentsCache.set(artistId, { at: Date.now(), promise });
+  return promise;
+}
+
+// Whether opening the flow for this profile needs the server at all.
+function needsAgentLookup(profile) {
+  if (profile?.role !== 'ARTIST' || profile.representedByProfiles) return false;
+  // Some lists carry no representation at all, so an empty list isn't proof.
+  return !(Array.isArray(profile.representedBy) && !toRepEntries(profile.representedBy).length);
+}
+
+/** Warm the agent list before the booker taps Make an Offer. */
+export function prefetchOfferRoute(profile) {
+  if (needsAgentLookup(profile)) loadAgents(profile.id).catch(() => {});
+}
 
 /* Make an Offer, for every entry point. An artist with an agent first asks who
    the offer is for: some artists book certain regions themselves and have
@@ -20,6 +49,9 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
   const { t } = useLanguage();
   const { connectedUsers, sentRequests, receivedRequests, sendConnectionRequest } = useAppContext();
   const [agents, setAgents] = useState(null);
+  // The artist takes offers only through their agent: no direct option.
+  const [agentOnly, setAgentOnly] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [offerTo, setOfferTo] = useState(null);
   const [connectTo, setConnectTo] = useState(null);
   const [message, setMessage] = useState('');
@@ -47,27 +79,29 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
   useEffect(() => {
     if (!isOpen || !recipientProfile) {
       setAgents(null);
+      setAgentOnly(false);
+      setLoading(false);
       setOfferTo(null);
       setConnectTo(null);
       setMessage('');
       setLimit(null);
       return undefined;
     }
-    const route = (list) => {
+    const route = ({ agents: list, agentOnly: only }) => {
+      setLoading(false);
       const live = list.filter((a) => !a.dormant);
+      setAgentOnly(only && live.length > 0);
       if (live.length) setAgents(live); else offerOrConnect(recipientProfile, undefined, { closeIfPending: true });
     };
-    if (recipientProfile.role !== 'ARTIST') { route([]); return undefined; }
-    if (recipientProfile.representedByProfiles) { route(recipientProfile.representedByProfiles); return undefined; }
-    // Some lists carry no representation at all, so an empty list isn't proof.
-    if (Array.isArray(recipientProfile.representedBy) && !toRepEntries(recipientProfile.representedBy).length) {
-      route([]);
+    if (!needsAgentLookup(recipientProfile)) {
+      route({ agents: recipientProfile.representedByProfiles || [], agentOnly: !!recipientProfile.offersViaAgentOnly });
       return undefined;
     }
     let cancelled = false;
-    apiService.getProfile(recipientProfile.id)
-      .then((full) => { if (!cancelled) route(full?.representedByProfiles || []); })
-      .catch(() => { if (!cancelled) route([]); });
+    setLoading(true);
+    loadAgents(recipientProfile.id)
+      .then((found) => { if (!cancelled) route(found); })
+      .catch(() => { if (!cancelled) route({ agents: [], agentOnly: false }); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, recipientId]);
@@ -140,6 +174,15 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
     );
   }
 
+  // Something on screen at once: the tap is answered before the server is.
+  if (loading) {
+    return (
+      <Modal isOpen onClose={onClose}>
+        <LoadingGlobe label={t('common.loading')} className="py-10" />
+      </Modal>
+    );
+  }
+
   if (!agents) return null;
 
   const artistConnected = connectedUsers.has(recipientProfile.id);
@@ -151,7 +194,7 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
         <h2>{t('offerRoute.title')}</h2>
         <div className="info-banner">
           <InfoIcon />
-          <span>{t(agents.length === 1 ? 'offerRoute.representedOne' : 'offerRoute.representedMany', { artist: recipientProfile.name })}</span>
+          <span>{t(agentOnly ? 'offerRoute.agentOnly' : agents.length === 1 ? 'offerRoute.representedOne' : 'offerRoute.representedMany', { artist: recipientProfile.name })}</span>
         </div>
 
         {agents.map((agent) => {
@@ -180,19 +223,21 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
           );
         })}
 
-        <button
-          type="button"
-          className="connection-option artist-option"
-          disabled={artistPending}
-          onClick={() => offerOrConnect(recipientProfile)}
-        >
-          <div className="option-icon"><UserIcon /></div>
-          <div className="option-content">
-            <div className="option-title">{t(artistConnected ? 'offerRoute.sendDirect' : artistPending ? 'offerRoute.requestPending' : 'offerRoute.connectArtistFirst')}</div>
-            <div className="option-name">{recipientProfile.name}</div>
-            <div className="option-description">{t('offerRoute.directHint')}</div>
-          </div>
-        </button>
+        {!agentOnly && (
+          <button
+            type="button"
+            className="connection-option artist-option"
+            disabled={artistPending}
+            onClick={() => offerOrConnect(recipientProfile)}
+          >
+            <div className="option-icon"><UserIcon /></div>
+            <div className="option-content">
+              <div className="option-title">{t(artistConnected ? 'offerRoute.sendDirect' : artistPending ? 'offerRoute.requestPending' : 'offerRoute.connectArtistFirst')}</div>
+              <div className="option-name">{recipientProfile.name}</div>
+              <div className="option-description">{t('offerRoute.directHint')}</div>
+            </div>
+          </button>
+        )}
 
         <button type="button" className="btn btn-secondary btn-full" onClick={onClose}>
           {t('editProfile.cancel')}

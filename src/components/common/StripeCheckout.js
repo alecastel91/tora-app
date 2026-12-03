@@ -33,8 +33,10 @@ import { firstChargeText, toQuote } from './CheckoutTerms';
 // pt-BR, which Stripe takes as is.
 const stripeLocaleFor = (locale) => (locale === 'pt-BR' ? locale : String(locale || '').split('-')[0] || 'auto');
 
-// Launch-promo banner shown when Stripe applied a coupon (founding members now,
-// the H1-2027 25%-off in that window). Surfaces the discount + first charge.
+// Launch-promo banner shown when Stripe applied a coupon (the launch 25%,
+// also after the free month). Surfaces the discount + what is due today; in a
+// free period the timing line already says when the discounted charge comes,
+// and the coupon's own name is English-only, so it is never shown.
 const PromoBanner = ({ coupon, amountDue, currency, t }) => {
   if (!coupon) return null;
   return (
@@ -42,11 +44,11 @@ const PromoBanner = ({ coupon, amountDue, currency, t }) => {
       <span className="checkout-promo-badge">
         {t('premium.promoOff', { percent: coupon.percentOff })}
       </span>
-      <span className="checkout-promo-due">
-        {amountDue != null
-          ? t('premium.promoDueToday', { due: formatMoney(amountDue, currency) })
-          : coupon.name}
-      </span>
+      {amountDue != null && (
+        <span className="checkout-promo-due">
+          {t('premium.promoDueToday', { due: formatMoney(amountDue, currency) })}
+        </span>
+      )}
     </div>
   );
 };
