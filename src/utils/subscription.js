@@ -37,15 +37,18 @@ export function effectiveTier(profile) {
 /** A tier's display name in the app language (never the raw FREE/MONTHLY). */
 export const planLabel = (t, tier) => t(`premium.${({ MONTHLY: 'monthly', YEARLY: 'yearly', TRIAL: 'trial' })[tier] || 'free'}`);
 
+/** A plan the account pays for: on the web (Stripe) or on the iPhone (App Store). */
+const paysForPlan = (accountUser) => !!(accountUser?.hasStripeSubscription || accountUser?.hasAppStoreSubscription);
+
 /**
- * A paid tier with no Stripe subscription behind it: the founders' gifted
+ * A paid tier with no paid plan behind it: the founders' gifted
  * months and other gifts. Nothing renews, so the Premium page offers to keep
  * Premium afterwards (card saved now, first charge when the gift ends)
  * instead of treating the gift as a running plan. Comp accounts are excluded:
  * billing surfaces already show them as FREE.
  */
 function isGiftPlan(profile, accountUser) {
-  if (!profile || isCompAccount(profile) || accountUser?.hasStripeSubscription) return false;
+  if (!profile || isCompAccount(profile) || paysForPlan(accountUser)) return false;
   return ['MONTHLY', 'YEARLY'].includes(effectiveTier(profile));
 }
 
@@ -144,13 +147,13 @@ export const connectionAllowance = (profile) => {
 };
 
 /**
- * One Stripe plan per account. 'agent' = the Agent plan (marker 1 on the agent
+ * One paid plan per account (Stripe or the App Store). 'agent' = the Agent plan (marker 1 on the agent
  * profile); 'membership' = a paid, non-comp member plan; null = nothing paid
- * (gifted tiers have no Stripe subscription and report null too).
+ * (gifted tiers have no paid plan behind them and report null too).
  */
 export function accountPlan(profiles = [], accountUser) {
   const agentProfile = profiles.find((p) => p.role === 'AGENT') || null;
-  if (!accountUser?.hasStripeSubscription) return { kind: null };
+  if (!paysForPlan(accountUser)) return { kind: null };
   if (agentProfile && agentProfile.agentSeats > 0) return { kind: 'agent' };
   const paid = profiles.some((p) => !isCompAccount(p) && ['MONTHLY', 'YEARLY'].includes(p.subscriptionTier));
   return { kind: paid ? 'membership' : null };

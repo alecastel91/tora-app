@@ -24,6 +24,7 @@ import { consumeStripeReturnOnce } from './utils/stripeReturn';
 import { formatDay } from './utils/dates';
 import useBillingStatus from './hooks/useBillingStatus';
 import useBillingActions from './hooks/useBillingActions';
+import AppStoreNote from './components/common/AppStoreNote';
 import { billingErrorText } from './utils/errors';
 import { BOOKING_ACTIONS } from './utils/actionItems';
 import { premiumFeatureRows } from './utils/premiumFeatures';
@@ -882,6 +883,8 @@ function App() {
   // a Stripe customer.
   const billingLive = !!billingInfo?.live;
   const hasBillingAccount = !!billingInfo?.hasBillingAccount;
+  // A plan bought on the iPhone: changed and cancelled in the App Store only.
+  const appleBilled = !!billingInfo?.appStore?.live;
 
   // Pull the fresh tier onto every profile after a payment so premium
   // unlocks immediately across the app.
@@ -1253,8 +1256,9 @@ function App() {
                     {t('premium.billingStatusFailed')}{' '}
                     <button type="button" className="settings-quiet-link" onClick={refreshBillingInfo}>{t('common.retry')}</button>
                   </p>
-                ) : billingLoad === 'ok' && (hasBillingAccount || billingLive) && (
+                ) : billingLoad === 'ok' && (hasBillingAccount || billingLive || appleBilled) && (
                   <>
+                    {appleBilled && <AppStoreNote />}
                     {hasBillingAccount && (
                       <button className="btn btn-outline manage-billing-btn" onClick={billing.openPortal}>
                         {t('premium.manageBilling')}
@@ -1300,7 +1304,7 @@ function App() {
                     {/* Covered by the account's Agent plan: the Premium page
                         only offers a switch to a membership there, so no
                         "Upgrade to Yearly" here. */}
-                    {tier === 'MONTHLY' && planKind !== 'agent' && (
+                    {tier === 'MONTHLY' && planKind !== 'agent' && !appleBilled && (
                       <button
                         className="btn btn-upgrade-small"
                         onClick={() => {
@@ -1327,7 +1331,7 @@ function App() {
                 const day = (d) => formatDay(d, t('dateFormat.locale'));
                 const { renewsAt, firstChargeDate } = billingInfo;
                 if (!billingLive) {
-                  return ['MONTHLY', 'YEARLY'].includes(billingInfo.tier) && billingInfo.subscriptionEndDate
+                  return !appleBilled && ['MONTHLY', 'YEARLY'].includes(billingInfo.tier) && billingInfo.subscriptionEndDate
                     ? <p className="billing-status-line">{t('premium.subNoRenewal', { date: day(billingInfo.subscriptionEndDate) })}</p>
                     : null;
                 }
@@ -1683,9 +1687,9 @@ function App() {
           const status = billingInfo;
           const runningTier = runningPlanTier(user, accountUser, status);
           const running = onAgentPlan ? 'FREE' : runningTier;
-          const covered = !!status?.covered;
+          const covered = !!status?.covered || appleBilled;
           const gift = covered ? null : giftToKeep(user, accountUser, status);
-          const planNote = covered ? (
+          const planNote = appleBilled ? <AppStoreNote /> : covered ? (
             <p className="premium-note" style={{ marginTop: 0 }}>{t('premium.coveredNote')}</p>
           ) : gift && (
             <p className="premium-note premium-gift-note" style={{ marginTop: 0 }}>
@@ -1955,6 +1959,8 @@ function App() {
                       <p className="m-0 text-sm text-infrared">{t('premium.billingStatusFailed')}</p>
                       <button type="button" className="btn btn-outline mt-4" onClick={loadCheckoutStatus}>{t('common.retry')}</button>
                     </div>
+                  ) : pre?.appStore?.live ? (
+                    <div className="py-6 text-center"><AppStoreNote /></div>
                   ) : pre?.covered ? (
                     <p className="py-6 text-center text-sm text-white/70">{t('premium.errAlreadyCovered')}</p>
                   ) : (

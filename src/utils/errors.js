@@ -53,6 +53,7 @@ const BILLING_ERROR_KEYS = {
   PAYMENTS_NOT_CONFIGURED: 'premium.notConfigured',
   EXTRA_NOT_AVAILABLE: 'premium.errExtraNotAvailable',
   PLAN_ALREADY_COVERED: 'premium.errAlreadyCovered',
+  PLAN_BILLED_BY_APPLE: 'premium.billedByApple',
   PAYMENT_NOT_COMPLETED: 'premium.errPaymentNotCompleted',
   NO_ACTIVE_SUBSCRIPTION: 'premium.errNoSubscription',
   NO_SUBSCRIPTION: 'premium.errNoSubscription',
