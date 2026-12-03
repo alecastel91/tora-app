@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { premiumFeatureRows } from '../../utils/premiumFeatures';
-import { yearlyPerMonth } from '../../utils/money';
+import { yearlyPerMonth, yearlySaving } from '../../utils/money';
 import { extrasNote } from '../../utils/extras';
 import PlanCta from '../common/PlanCta';
 
@@ -71,7 +71,7 @@ const PremiumPlans = ({
     { id: 'monthly', title: t('premium.monthly'), current: hasMonthly, highlight: false,
       price: <>{money(memberPrice.monthly)}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></> },
     { id: 'yearly', title: t('premium.yearly'), current: hasYearly, highlight: true,
-      badge: hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge'),
+      badge: hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge', { amount: money(yearlySaving(memberPrice)) }),
       price: <><s className="mr-2 text-[16px] font-normal text-white/35">{money(memberPrice.monthly)}</s>{money(yearlyPerMonth(memberPrice.yearly))}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></>,
       sub: t('premium.billedYearly', { total: money(memberPrice.yearly) }) },
   ];

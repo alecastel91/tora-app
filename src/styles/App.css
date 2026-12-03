@@ -6413,34 +6413,6 @@ select optgroup {
 /* Setup mode: card saved now, first charge later */
 .checkout-first-charge { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.85); }
 
-/* Launch-promo banner inside checkout (coupon applied) */
-.checkout-promo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 0 0 14px;
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: rgba(255, 51, 102, 0.08);
-  border: 1px solid rgba(255, 51, 102, 0.25);
-}
-.checkout-promo-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--primary-pink);
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(255, 51, 102, 0.16);
-}
-.checkout-promo-due {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.75);
-}
-
 /* Payment section + Stripe element frame */
 .payment-section h3 {
   font-size: 12px;

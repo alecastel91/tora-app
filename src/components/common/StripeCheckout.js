@@ -33,26 +33,6 @@ import { firstChargeText, toQuote } from './CheckoutTerms';
 // pt-BR, which Stripe takes as is.
 const stripeLocaleFor = (locale) => (locale === 'pt-BR' ? locale : String(locale || '').split('-')[0] || 'auto');
 
-// Launch-promo banner shown when Stripe applied a coupon (the launch 25%,
-// also after the free month). Surfaces the discount + what is due today; in a
-// free period the timing line already says when the discounted charge comes,
-// and the coupon's own name is English-only, so it is never shown.
-const PromoBanner = ({ coupon, amountDue, currency, t }) => {
-  if (!coupon) return null;
-  return (
-    <div className="checkout-promo">
-      <span className="checkout-promo-badge">
-        {t('premium.promoOff', { percent: coupon.percentOff })}
-      </span>
-      {amountDue != null && (
-        <span className="checkout-promo-due">
-          {t('premium.promoDueToday', { due: formatMoney(amountDue, currency) })}
-        </span>
-      )}
-    </div>
-  );
-};
-
 // Billing-address step — shown only when the backend answers ADDRESS_REQUIRED
 // (Stripe Tax is on and the customer has no saved address). Stripe's own
 // AddressElement handles countries/ISO codes/autocomplete; we pass the result
@@ -84,7 +64,7 @@ const AddressStep = ({ onContinue, t }) => {
 // Inner form — needs the <Elements> context around it. In 'setup' mode the
 // client secret is a SetupIntent: the Payment Element saves the card and
 // nothing is charged until firstChargeDate.
-const PaymentForm = ({ mode, clientSecret, subscriptionId, paymentIntentId, profileId, coupon, amountDue, currency, firstCharge, cta, onSuccess }) => {
+const PaymentForm = ({ mode, clientSecret, subscriptionId, paymentIntentId, profileId, firstCharge, cta, onSuccess }) => {
   const { t } = useLanguage();
   const stripe = useStripe();
   const elements = useElements();
@@ -155,7 +135,6 @@ const PaymentForm = ({ mode, clientSecret, subscriptionId, paymentIntentId, prof
 
   return (
     <form onSubmit={submit}>
-      <PromoBanner coupon={coupon} amountDue={isSetup ? null : amountDue} currency={currency} t={t} />
       {firstCharge && <p className="checkout-first-charge">{firstCharge}</p>}
       <PaymentElement
         options={{ layout: 'tabs' }}
@@ -242,8 +221,8 @@ const StripeCheckout = ({ profileId, interval, extraItem, currency, confirmFirst
   // one-off extras (+likes / +connections / +offers). With Stripe Tax on, the
   // backend rejects a first-time subscribe with ADDRESS_REQUIRED — we show the
   // address step and re-run with the collected address.
-  // Report the real charge (prorated on plan changes, discounted under a
-  // coupon, nothing today in setup mode) so the order summary and its legal
+  // Report the real charge (prorated on plan changes, nothing today in
+  // setup mode) so the order summary and its legal
   // lines can say what is charged when.
   const reportQuote = (res) => onQuote?.(toQuote(res));
 
@@ -389,9 +368,6 @@ const StripeCheckout = ({ profileId, interval, extraItem, currency, confirmFirst
           subscriptionId={state.subscriptionId}
           paymentIntentId={state.paymentIntentId}
           profileId={profileId}
-          coupon={state.coupon}
-          amountDue={state.amountDue}
-          currency={state.currency}
           firstCharge={firstChargeText(t, state)}
           cta={extraItem && state.amountDue != null ? t('premium.payNow', { price: formatMoney(state.amountDue, state.currency) }) : undefined}
           onSuccess={onSuccess}

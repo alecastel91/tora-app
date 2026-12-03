@@ -11,7 +11,7 @@ const longDate = (iso, t) => formatDay(iso, t('dateFormat.locale'), 'long');
  * order summary and these terms read.
  */
 export const toQuote = (res) => ({
-  amountDue: res.amountDue ?? null, currency: res.currency || null, change: !!res.change, coupon: !!res.coupon,
+  amountDue: res.amountDue ?? null, currency: res.currency || null, change: !!res.change,
   mode: res.mode || null, firstChargeDate: res.firstChargeDate || null, firstChargeAmount: res.firstChargeAmount ?? null,
 });
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { AGENT_PRICES, formatMoney, normalizeCurrency, yearlyPerMonth } from '../../utils/money';
+import { AGENT_PRICES, formatMoney, normalizeCurrency, yearlyPerMonth, yearlySaving } from '../../utils/money';
 import { rosterUsage, isPaidAgent } from '../../utils/agentTiers';
 import { billingTier } from '../../utils/subscription';
 import PlanCta from './PlanCta';
@@ -49,15 +49,8 @@ const AgentPlanCard = ({ profile, currency, planKind = null, runningTier, locked
       {switching && <p className="premium-note" style={{ marginTop: 0 }}>{t('agentPlan.coveredByMembership')}</p>}
 
       <div className="premium-pricing">
-        <div className={`price-card${hasMonthly ? ' is-current' : ''}`}>
-          {hasMonthly && <div className="badge badge-current">{t('premium.currentPlan')}</div>}
-          <h4>{t('premium.monthly')}</h4>
-          <div className="price">{money(price.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
-          <div className="price-billed">{t('agentPlan.unlimited')}</div>
-          <PlanCta plan="monthly" hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} label={switchLabel} onSelect={onSelectPlan} />
-        </div>
         <div className={`price-card featured${hasYearly ? ' is-current' : ''}`}>
-          <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge')}</div>
+          <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge', { amount: money(yearlySaving(price)) })}</div>
           <h4>{t('premium.yearly')}</h4>
           <div className="price">
             <s className="price-was">{money(price.monthly)}</s>
@@ -65,6 +58,13 @@ const AgentPlanCard = ({ profile, currency, planKind = null, runningTier, locked
           </div>
           <div className="price-billed">{t('premium.billedYearly', { total: money(price.yearly) })}</div>
           <PlanCta plan="yearly" hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} label={switchLabel} onSelect={onSelectPlan} />
+        </div>
+        <div className={`price-card${hasMonthly ? ' is-current' : ''}`}>
+          {hasMonthly && <div className="badge badge-current">{t('premium.currentPlan')}</div>}
+          <h4>{t('premium.monthly')}</h4>
+          <div className="price">{money(price.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
+          <div className="price-billed">{t('agentPlan.unlimited')}</div>
+          <PlanCta plan="monthly" hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} label={switchLabel} onSelect={onSelectPlan} />
         </div>
       </div>
 

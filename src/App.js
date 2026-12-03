@@ -28,7 +28,7 @@ import AppStoreNote from './components/common/AppStoreNote';
 import { billingErrorText } from './utils/errors';
 import { BOOKING_ACTIONS } from './utils/actionItems';
 import { premiumFeatureRows } from './utils/premiumFeatures';
-import { formatMoney, MEMBER_PRICES, AGENT_PRICES, normalizeCurrency, yearlyPerMonth } from './utils/money';
+import { formatMoney, MEMBER_PRICES, AGENT_PRICES, normalizeCurrency, yearlyPerMonth, yearlySaving } from './utils/money';
 import { useLanguage } from './contexts/LanguageContext';
 import { useAppContext } from './contexts/AppContext';
 import apiService from './services/api';
@@ -1805,16 +1805,10 @@ function App() {
                 {onMembership && <p className="premium-note" style={{ marginTop: 0 }}>{t('premium.coversAllProfiles')}</p>}
                 {planNote}
                 <div className="premium-pricing">
-                  {/* Monthly always leads — the first price on the page is
-                      the small one. A Yearly subscriber sees it inert. */}
-                  <div className={`price-card${hasMonthly ? ' is-current' : ''}`}>
-                    {hasMonthly && <div className="badge badge-current">{t('premium.currentPlan')}</div>}
-                    <h4>{t('premium.monthly')}</h4>
-                    <div className="price">{money(memberPrice.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
-                    {cta('monthly')}
-                  </div>
+                  {/* Yearly leads (founder decision 2026-12-04): its lower
+                      price is the permanent offer. */}
                   <div className={`price-card featured${hasYearly ? ' is-current' : ''}`}>
-                    <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge')}</div>
+                    <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge', { amount: money(yearlySaving(memberPrice)) })}</div>
                     <h4>{t('premium.yearly')}</h4>
                     {/* Lead with the per-month equivalent — a yearly total reads
                         as expensive; the struck monthly price shows the saving. */}
@@ -1824,6 +1818,12 @@ function App() {
                     </div>
                     <div className="price-billed">{t('premium.billedYearly', { total: money(memberPrice.yearly) })}</div>
                     {cta('yearly')}
+                  </div>
+                  <div className={`price-card${hasMonthly ? ' is-current' : ''}`}>
+                    {hasMonthly && <div className="badge badge-current">{t('premium.currentPlan')}</div>}
+                    <h4>{t('premium.monthly')}</h4>
+                    <div className="price">{money(memberPrice.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
+                    {cta('monthly')}
                   </div>
                 </div>
 
@@ -1904,18 +1904,17 @@ function App() {
                   </div>
                   {isYearly && perMonthEq && (
                     <div className="summary-saving">
-                      <span className="summary-saving-badge">{t('premium.yearlySaveBadge')}</span>
+                      <span className="summary-saving-badge">{t('premium.yearlySaveBadge', { amount: money(yearlySaving(planPrice)) })}</span>
                       <span className="summary-saving-eq">≈ {perMonthEq}/{t('agentSeat.perMonth')}</span>
                     </div>
                   )}
                   {(() => {
                     // The backend quote is the real charge: prorated on plan
-                    // changes, discounted under a launch coupon, nothing in
-                    // setup mode. Show it as "Due today" whenever it differs
+                    // changes, nothing in setup mode. Show it as "Due today" whenever it differs
                     // from the headline price.
                     const headline = isYearly ? planPrice.yearly : planPrice.monthly;
                     const showDue = quote?.amountDue != null
-                      && (quote.change || quote.coupon || quote.mode === 'setup' || quote.amountDue !== headline);
+                      && (quote.change || quote.mode === 'setup' || quote.amountDue !== headline);
                     return (
                       <>
                         <div className="summary-total">
