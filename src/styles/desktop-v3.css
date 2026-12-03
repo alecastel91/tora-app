@@ -1107,7 +1107,10 @@
   html.desktop-v3 .d3-agents .search-agents-content {
     display: grid;
     grid-template-columns: 360px minmax(0, 1fr);
-    gap: 24px;
+    /* the tall agents box spans the rows on the right: the last one takes
+       its extra height, so the search, the header and the list stay together */
+    grid-template-rows: auto auto auto 1fr;
+    gap: 0 24px;
     align-items: start;
     padding: 0;
     overflow: visible;

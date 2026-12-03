@@ -378,6 +378,13 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     return !!hydrated && !hydrated.dormant;
   });
 
+  // Your own agents sit in the box at the top, so the list, its count and
+  // its headers only cover the others.
+  const ownAgentIds = new Set(
+    representingAgents.map(a => String(a.agentId?.id || a.agentId || a.profileId)).filter(Boolean)
+  );
+  const listedAgents = agents.filter(agent => !ownAgentIds.has(String(agent.id)));
+
   // The switch keeps its setting while no agent is live (it applies again
   // when one is), and can always be turned off.
   const toggleViaAgentOnly = async () => {
@@ -698,12 +705,12 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
           )}
 
           {/* Results — every agent on TORA until a search narrows it */}
-          {!loading && hasSearched && !searchQuery && agents.length > 0 && (
+          {!loading && hasSearched && !searchQuery && listedAgents.length > 0 && (
             <p className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">{t('findAgent.allAgents')}</p>
           )}
           {!loading && hasSearched && (
             <div className="artists-list">
-              {agents.length === 0 ? (
+              {listedAgents.length === 0 ? (
                 <div className="empty-state">
                   <p>{t('findAgent.noAgentsFound')}</p>
                   {searchQuery && (
@@ -718,18 +725,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   </div>
 
                   <div className="results-header">
-                    <p>{agents.length === 1 ? t('findAgent.agentFound', { count: agents.length }) : t('findAgent.agentsFound', { count: agents.length })}</p>
+                    <p>{listedAgents.length === 1 ? t('findAgent.agentFound', { count: 1 }) : t('findAgent.agentsFound', { count: listedAgents.length })}</p>
                   </div>
-                  {/* Filter out representing agents from search results (shown at top) */}
-                  {(() => {
-                    const representingAgentIds = new Set(
-                      representingAgents.map(a => String(a.agentId?.id || a.agentId || a.profileId)).filter(Boolean)
-                    );
-                    const filteredAgents = agents.filter(agent => {
-                      return !representingAgentIds.has(String(agent.id));
-                    });
-                    return filteredAgents;
-                  })().map((agent) => {
+                  {listedAgents.map((agent) => {
                     const agentId = agent.id;
                     const hasRequested = sentRequestIds.has(agentId);
                     const hasAccepted = acceptedRequestIds.has(agentId);
