@@ -10,11 +10,91 @@ import { isPaidAgent } from './agentTiers';
  * for them, but they never pay. Billing surfaces (Premium page, seat picker)
  * read the tier through here so a comp account is shown the public prices.
  */
-/** Open the Premium screen from anywhere (App.js listens for this event). */
-export const openPremium = () => window.dispatchEvent(new CustomEvent('tora:open-premium'));
+/**
+ * Open the Premium screen from anywhere (App.js listens for this event).
+ * With a plan ('monthly' | 'yearly') the checkout for it opens straight away.
+ * Also used directly as an onClick handler, so a click event is not a plan.
+ */
+export const openPremium = (plan) => window.dispatchEvent(new CustomEvent('tora:open-premium', { detail: typeof plan === 'string' ? { plan } : {} }));
 
 export const isCompAccount = (user) => !!user?.isAdminOperated;
 export const billingTier = (user) => (isCompAccount(user) ? 'FREE' : (user?.subscriptionTier || 'FREE'));
+
+/**
+ * The tier the server enforces right now: an ended trial or plan counts as
+ * FREE, the official account as YEARLY. Mirrors backend
+ * utils/subscription.js#getCurrentTier.
+ */
+export function effectiveTier(profile) {
+  if (!profile) return 'FREE';
+  if (profile.isOfficial) return 'YEARLY';
+  const tier = profile.subscriptionTier || 'FREE';
+  if (tier === 'TRIAL') return profile.trialEndDate && new Date(profile.trialEndDate) < new Date() ? 'FREE' : 'TRIAL';
+  if (['MONTHLY', 'YEARLY'].includes(tier) && profile.subscriptionEndDate && new Date(profile.subscriptionEndDate) < new Date()) return 'FREE';
+  return tier;
+}
+
+/** A tier's display name in the app language (never the raw FREE/MONTHLY). */
+export const planLabel = (t, tier) => t(`premium.${({ MONTHLY: 'monthly', YEARLY: 'yearly', TRIAL: 'trial' })[tier] || 'free'}`);
+
+/**
+ * A paid tier with no Stripe subscription behind it: the founders' gifted
+ * months and other gifts. Nothing renews, so the Premium page offers to keep
+ * Premium afterwards (card saved now, first charge when the gift ends)
+ * instead of treating the gift as a running plan. Comp accounts are excluded:
+ * billing surfaces already show them as FREE.
+ */
+function isGiftPlan(profile, accountUser) {
+  if (!profile || isCompAccount(profile) || accountUser?.hasStripeSubscription) return false;
+  return ['MONTHLY', 'YEARLY'].includes(effectiveTier(profile));
+}
+
+/**
+ * The plan the Premium page marks as running. Once /billing/status has
+ * answered: the live Stripe subscription's real interval, else 'FREE' —
+ * gifts, lapsed tiers and comp accounts have nothing running. (A gift keeps
+ * the profile on YEARLY while the card saved during it may be Monthly, so the
+ * profile tier is not the plan.) Before it answers, or from an older server
+ * (status.legacy), the profile tier read the same way.
+ */
+export function runningPlanTier(profile, accountUser, status) {
+  if (status && !status.legacy) {
+    if (!status.live) return 'FREE';
+    if (status.interval === 'year') return 'YEARLY';
+    if (status.interval === 'month') return 'MONTHLY';
+  }
+  if (isCompAccount(profile) || isGiftPlan(profile, accountUser)) return 'FREE';
+  return effectiveTier(profile);
+}
+
+/**
+ * A gift the member can keep by adding a card now ({ endsAt }, endsAt null
+ * when the server knows no date), else null. /billing/status giftEndsAt
+ * when it has answered; isGiftPlan before that.
+ */
+export function giftToKeep(profile, accountUser, status) {
+  if (status && 'giftEndsAt' in status) return status.giftEndsAt ? { endsAt: status.giftEndsAt } : null;
+  return isGiftPlan(profile, accountUser) ? { endsAt: profile.subscriptionEndDate || null } : null;
+}
+
+/**
+ * /billing/status in one shape, whatever server answered. An older one sends
+ * no `live` / `hasBillingAccount` / `chargeKind`: a subscription id stands in
+ * for the first two, and a trialing subscription with a first charge reads as
+ * 'trial'. `legacy` marks that server: its /subscribe executes a plan change
+ * on the first call (no quote step), so the checkout must not call it early.
+ */
+export function normalizeBillingStatus(raw) {
+  if (!raw) return raw;
+  const legacy = typeof raw.live !== 'boolean';
+  return {
+    ...raw,
+    legacy,
+    live: legacy ? !!raw.hasStripe : raw.live,
+    hasBillingAccount: raw.hasBillingAccount ?? !!raw.hasStripe,
+    chargeKind: raw.chargeKind ?? (raw.status === 'trialing' && raw.firstChargeDate ? 'trial' : null),
+  };
+}
 
 export function isPremiumViewer(user) {
   if (!user) return false;

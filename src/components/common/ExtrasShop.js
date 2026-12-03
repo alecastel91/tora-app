@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 import OverlayPortal from './OverlayPortal';
 import ExtraPurchaseFlow from './ExtraPurchaseFlow';
-import { extrasForRole, extraPriceLabel } from '../../utils/extras';
+import { extrasFor, extraPriceLabel } from '../../utils/extras';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 // One-off extras: consumable top-ups for when a tier limit is hit.
-const ExtrasShop = ({ user }) => {
+// items: the extras to sell when the page already worked them out; else
+// from available (/billing/status extras, when the page has it).
+const ExtrasShop = ({ user, available, items: given }) => {
   const { t } = useLanguage();
   const { billingCurrency } = useAppContext();
   const [buying, setBuying] = useState(null); // item being purchased
 
-  if (!user || user.subscriptionTier === 'YEARLY') return null; // yearly is unlimited
-  const items = extrasForRole(user.role);
+  // Only extras that lift a limit this profile has: nothing on Yearly, offers
+  // only for free venues and promoters.
+  const items = given || extrasFor(user, undefined, available);
+  if (!user || !items.length) return null;
 
   return (
     <div className="extras-shop">

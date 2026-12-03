@@ -2,6 +2,7 @@
  * API Service
  * Handles all communication with the backend
  */
+import { normalizeBillingStatus } from '../utils/subscription';
 
 // Use relative URL to work with proxy
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -686,29 +687,37 @@ class ApiService {
   }
 
   // ---- Billing (Stripe) ----
-  async startSubscription({ profileId, interval, billingAddress }) {
+  // withdrawalWaiver: the EU 14-day waiver was ticked (required for EUR).
+  // A plan change answers { needsConfirm, amountDue } and charges nothing
+  // until called again with confirmChange + that amount as expectedAmount.
+  async startSubscription({ profileId, interval, billingAddress, withdrawalWaiver, confirmChange, expectedAmount }) {
     const response = await fetch(`${API_URL}/billing/subscribe`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ profileId, interval, billingAddress }),
+      body: JSON.stringify({
+        profileId, interval, billingAddress,
+        ...(withdrawalWaiver ? { withdrawalWaiver: true } : {}),
+        ...(confirmChange ? { confirmChange: true, expectedAmount } : {}),
+      }),
     });
     return this.handleResponse(response);
   }
 
-  async refreshSubscription({ profileId, subscriptionId, paymentIntentId }) {
+  // Answers { kind, completed, pending? }; 400 PAYMENT_NOT_COMPLETED when it did not go through.
+  async refreshSubscription({ profileId, subscriptionId, paymentIntentId, setupIntentId }) {
     const response = await fetch(`${API_URL}/billing/refresh`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ profileId, subscriptionId, paymentIntentId }),
+      body: JSON.stringify({ profileId, subscriptionId, paymentIntentId, setupIntentId }),
     });
     return this.handleResponse(response);
   }
 
-  async purchaseExtra({ profileId, item }) {
+  async purchaseExtra({ profileId, item, withdrawalWaiver }) {
     const response = await fetch(`${API_URL}/billing/extras`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ profileId, item }),
+      body: JSON.stringify({ profileId, item, ...(withdrawalWaiver ? { withdrawalWaiver: true } : {}) }),
     });
     return this.handleResponse(response);
   }
@@ -797,10 +806,23 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async getBillingStatus(profileId) {
-    const response = await fetch(`${API_URL}/billing/status?profileId=${profileId}`, {
+  // With an interval it also quotes what a checkout at that interval would
+  // charge, and when (or the plan-change preview on a live subscription).
+  async getBillingStatus(profileId, interval) {
+    const qs = new URLSearchParams({ profileId, ...(interval ? { interval } : {}) });
+    const response = await fetch(`${API_URL}/billing/status?${qs}`, {
       method: 'GET',
       headers: this.getHeaders(),
+    });
+    return normalizeBillingStatus(await this.handleResponse(response));
+  }
+
+  // Undo a pending cancel: the subscription renews again.
+  async resumeSubscription(profileId) {
+    const response = await fetch(`${API_URL}/billing/resume`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ profileId }),
     });
     return this.handleResponse(response);
   }

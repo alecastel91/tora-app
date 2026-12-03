@@ -6,8 +6,8 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
 
 // Shown when a free agent tries to add a second artist. Presents the Agent
-// plan and routes to checkout on the Premium screen via the global
-// `tora:open-premium` event App.js listens for.
+// plan and opens the checkout for the interval picked here, on the Premium
+// screen, via the global `tora:open-premium` event App.js listens for.
 const AgentUpgradeModal = ({ isOpen, onClose }) => {
   const { t } = useLanguage();
   const { billingCurrency, user } = useAppContext();
@@ -23,9 +23,9 @@ const AgentUpgradeModal = ({ isOpen, onClose }) => {
           <AgentPlanCard
             profile={user}
             currency={billingCurrency}
-            onSelectPlan={() => {
+            onSelectPlan={(plan) => {
               onClose();
-              openPremium();
+              openPremium(plan);
             }}
           />
         </div>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/api';
 import en from '../translations/en';
+import { setMoneyLocale } from '../utils/money';
 
 const LanguageContext = createContext();
 
@@ -75,6 +76,11 @@ export const LanguageProvider = ({ children }) => {
 
     return translation;
   };
+
+  // Prices follow the app language (19,90 € in French), in the locale its
+  // dates use. Set during render so the children rendering right after
+  // already format with it.
+  setMoneyLocale(t('dateFormat.locale'));
 
   const isAvailable = (code) => availableLanguages.some((l) => l.code === code);
   // The signed-in account remembers the language: TORA's emails go out in it.

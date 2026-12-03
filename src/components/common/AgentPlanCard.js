@@ -3,6 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { AGENT_PRICES, formatMoney, normalizeCurrency, yearlyPerMonth } from '../../utils/money';
 import { rosterUsage, isPaidAgent } from '../../utils/agentTiers';
 import { billingTier } from '../../utils/subscription';
+import PlanCta from './PlanCta';
 
 /**
  * The Agent plan: one flat price per agent, unlimited artists (2026-10-26).
@@ -10,18 +11,23 @@ import { billingTier } from '../../utils/subscription';
  *
  * `planKind` is the account's Stripe plan (utils/subscription accountPlan):
  * 'agent' → this plan is running; 'membership' → a member plan covers the
- * account, so the cards become a switch to the Agent plan.
+ * account, so the cards become a switch to the Agent plan. `runningTier`:
+ * the plan really running (utils/subscription runningPlanTier) — a gift is
+ * not one, so both cards stay choosable to keep the plan afterwards.
+ * `locked`: the account cannot buy here (/billing/status covered).
  */
-const AgentPlanCard = ({ profile, currency, planKind = null, onSelectPlan }) => {
+const AgentPlanCard = ({ profile, currency, planKind = null, runningTier, locked = false, onSelectPlan }) => {
   const { t } = useLanguage();
   const cur = normalizeCurrency(currency);
   const price = AGENT_PRICES[cur];
   const money = (n) => formatMoney(n, cur);
   const usage = rosterUsage(profile);
   const onAgentPlan = isPaidAgent(profile) && billingTier(profile) !== 'FREE' && planKind !== 'membership';
-  const hasMonthly = onAgentPlan && profile?.subscriptionTier === 'MONTHLY';
-  const hasYearly = onAgentPlan && profile?.subscriptionTier === 'YEARLY';
+  const running = runningTier || profile?.subscriptionTier;
+  const hasMonthly = onAgentPlan && running === 'MONTHLY';
+  const hasYearly = onAgentPlan && running === 'YEARLY';
   const switching = planKind === 'membership';
+  const switchLabel = switching ? t('agentPlan.switchToAgent') : undefined;
 
   return (
     <div className="agent-plan">
@@ -48,9 +54,7 @@ const AgentPlanCard = ({ profile, currency, planKind = null, onSelectPlan }) => 
           <h4>{t('premium.monthly')}</h4>
           <div className="price">{money(price.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
           <div className="price-billed">{t('agentPlan.unlimited')}</div>
-          {hasMonthly ? <button className="btn btn-outline" disabled>{t('premium.currentPlan')}</button>
-            : hasYearly ? <button className="btn btn-outline" disabled>{t('premium.onYearlyAlready')}</button>
-              : <button className="btn btn-outline" onClick={() => onSelectPlan('monthly')}>{switching ? t('agentPlan.switchToAgent') : t('premium.chooseMonthly')}</button>}
+          <PlanCta plan="monthly" hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} label={switchLabel} onSelect={onSelectPlan} />
         </div>
         <div className={`price-card featured${hasYearly ? ' is-current' : ''}`}>
           <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge')}</div>
@@ -60,10 +64,7 @@ const AgentPlanCard = ({ profile, currency, planKind = null, onSelectPlan }) => 
             {money(yearlyPerMonth(price.yearly))}<span>/{t('agentSeat.perMonth')}</span>
           </div>
           <div className="price-billed">{t('premium.billedYearly', { total: money(price.yearly) })}</div>
-          {hasYearly ? <button className="btn btn-primary" disabled>{t('premium.currentPlan')}</button>
-            : <button className="btn btn-primary" onClick={() => onSelectPlan('yearly')}>
-              {switching ? t('agentPlan.switchToAgent') : hasMonthly ? t('premium.upgradeToYearly') : t('premium.chooseYearly')}
-            </button>}
+          <PlanCta plan="yearly" hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} label={switchLabel} onSelect={onSelectPlan} />
         </div>
       </div>
 

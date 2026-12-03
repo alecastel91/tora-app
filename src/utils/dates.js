@@ -73,6 +73,23 @@ export function formatTimestamp(value, locale, opts = {}) {
 }
 
 /**
+ * A moment's day in the viewer's local zone, no time: style 'numeric'
+ * (3/1/2027, the locale's short form) or 'long' (March 1, 2027). One cached
+ * formatter per locale and style. Returns '' for a null/invalid value.
+ */
+const dayFormats = new Map();
+export function formatDay(value, locale, style = 'numeric') {
+  if (!value) return '';
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const key = `${locale}|${style}`;
+  if (!dayFormats.has(key)) {
+    dayFormats.set(key, new Intl.DateTimeFormat(locale, style === 'long' ? { year: 'numeric', month: 'long', day: 'numeric' } : undefined));
+  }
+  return dayFormats.get(key).format(d);
+}
+
+/**
  * Keep an ordered pair of 'YYYY-MM-DD' strings consistent when one side
  * changes: the end can never precede the start. Moving the start past the end
  * drags the end along; picking an end before the start snaps it to the start.

@@ -1,7 +1,9 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { premiumFeatureRows } from '../../utils/premiumFeatures';
-import { yearlyPerMonth, EXTRA_PRICES } from '../../utils/money';
+import { yearlyPerMonth } from '../../utils/money';
+import { extrasNote } from '../../utils/extras';
+import PlanCta from '../common/PlanCta';
 
 /* Desktop v3 Premium: three plan columns — Free, Monthly, Yearly — each with
    its price on top and what it includes beneath, the current plan marked.
@@ -30,13 +32,17 @@ const Row = ({ label, value, highlight, onExplain }) => {
   );
 };
 
+// gift: a gift runs, not a plan (nothing marked current, both choosable).
+// locked: the account cannot buy here (/billing/status covered). note: the
+// gift / covered line App.js renders. extraItems: the likes / connection
+// extras this profile can buy (utils/extras extrasFor), priced in the note.
 const PremiumPlans = ({
-  user, money, memberPrice, currency, hasMonthly, hasYearly,
-  onAgentPlan, onMembership, onSelectPlan, onExplain,
+  user, money, memberPrice, currency, hasMonthly, hasYearly, gift = false, locked = false, note = null,
+  extraItems = [], onAgentPlan, onMembership, onSelectPlan, onExplain,
 }) => {
   const { t } = useLanguage();
   const rows = premiumFeatureRows(user, t);
-  const isFree = !hasMonthly && !hasYearly;
+  const isFree = !hasMonthly && !hasYearly && !gift && !locked; // a gift is not Free
   const perMonth = t('agentSeat.perMonth');
 
   const cta = (plan) => {
@@ -56,13 +62,7 @@ const PremiumPlans = ({
         </button>
       );
     }
-    if (plan === 'monthly') {
-      if (hasMonthly) return <button className="btn btn-outline w-full" disabled>{t('premium.currentPlan')}</button>;
-      if (hasYearly) return <button className="btn btn-outline w-full" disabled>{t('premium.onYearlyAlready')}</button>;
-      return <button className="btn btn-outline w-full" onClick={() => onSelectPlan('monthly')}>{t('premium.chooseMonthly')}</button>;
-    }
-    if (hasYearly) return <button className="btn btn-primary w-full" disabled>{t('premium.currentPlan')}</button>;
-    return <button className="btn btn-primary w-full" onClick={() => onSelectPlan('yearly')}>{hasMonthly ? t('premium.upgradeToYearly') : t('premium.chooseYearly')}</button>;
+    return <PlanCta plan={plan} hasMonthly={hasMonthly} hasYearly={hasYearly} locked={locked} className="w-full" onSelect={onSelectPlan} />;
   };
 
   const columns = [
@@ -80,6 +80,7 @@ const PremiumPlans = ({
     <div className="d3-plans">
       {onAgentPlan && <p className="d3-plans-note">{t('premium.coveredByAgency')}</p>}
       {onMembership && <p className="d3-plans-note">{t('premium.coversAllProfiles')}</p>}
+      {note}
 
       <div className="d3-plans-grid">
         {columns.map((c) => (
@@ -108,10 +109,12 @@ const PremiumPlans = ({
 
       <p className="d3-plans-note">
         {t('premium.cancelAnytime')}
-        {' · '}
-        <span className="uppercase tracking-[0.1em] text-white/35">
-          5 {t('premium.sendLikes')} {money(EXTRA_PRICES.likes_5[currency])} · 7d {money(EXTRA_PRICES.likes_week[currency])} · +1 {t('premium.connectionRequests')} {money(EXTRA_PRICES.connections_1[currency])} · +3 {money(EXTRA_PRICES.connections_3[currency])}
-        </span>
+        {extraItems.length > 0 && (
+          <>
+            {' · '}
+            <span className="uppercase tracking-[0.1em] text-white/35">{extrasNote(extraItems, currency, t)}</span>
+          </>
+        )}
       </p>
     </div>
   );

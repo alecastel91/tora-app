@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { BrowserRouter as Router } from 'react-router-dom';
 import Header from './components/common/Header';
 import TabBar from './components/common/TabBar';
@@ -18,10 +18,16 @@ import Modal from './components/common/Modal';
 import AgentPlanCard from './components/common/AgentPlanCard';
 import AgentTierCard from './components/common/AgentTierCard';
 import ExtrasShop from './components/common/ExtrasShop';
-import { billingTier, accountPlan, likeAllowance, connectionAllowance } from './utils/subscription';
+import { accountPlan, likeAllowance, connectionAllowance, planLabel, runningPlanTier, giftToKeep } from './utils/subscription';
+import { extrasFor, extrasNote } from './utils/extras';
+import { consumeStripeReturnOnce } from './utils/stripeReturn';
+import { formatDay } from './utils/dates';
+import useBillingStatus from './hooks/useBillingStatus';
+import useBillingActions from './hooks/useBillingActions';
+import { billingErrorText } from './utils/errors';
 import { BOOKING_ACTIONS } from './utils/actionItems';
 import { premiumFeatureRows } from './utils/premiumFeatures';
-import { formatMoney, MEMBER_PRICES, AGENT_PRICES, EXTRA_PRICES, normalizeCurrency, yearlyPerMonth } from './utils/money';
+import { formatMoney, MEMBER_PRICES, AGENT_PRICES, normalizeCurrency, yearlyPerMonth } from './utils/money';
 import { useLanguage } from './contexts/LanguageContext';
 import { useAppContext } from './contexts/AppContext';
 import apiService from './services/api';
@@ -48,6 +54,9 @@ import AppDialogHost from './components/common/AppDialogHost';
 import CelebrationHost from './components/common/CelebrationHost';
 import BlockedMembers from './components/common/BlockedMembers';
 import StripeCheckout from './components/common/StripeCheckout';
+import CheckoutTerms, { firstChargeText, preQuote } from './components/common/CheckoutTerms';
+import PlanCta from './components/common/PlanCta';
+import LimitReachedModal from './components/common/LimitReachedModal';
 import BetaTools from './components/common/BetaTools';
 import AssistantChat from './components/common/AssistantChat';
 import GuideScreen from './components/common/GuideScreen';
@@ -60,8 +69,16 @@ import ToastHost from './components/common/ToastHost';
 import { isStandalone } from './services/install';
 import { releasePush, rebindPush } from './services/push';
 import { authErrorText } from './utils/authErrors';
-import { appConfirm, appAlert } from './utils/dialogs';
+import { appAlert } from './utils/dialogs';
 import { goManageTab } from './utils/navigation';
+
+// What a finished checkout says, by the server's outcome kind (/billing/refresh
+// kind). Each call site keeps its own default for a new subscription.
+const CHECKOUT_OUTCOME_COPY = {
+  setup: { title: 'premium.cardSavedTitle', desc: 'premium.cardSaved' },
+  planChange: { title: 'premium.planChangedTitle', desc: 'premium.planChangedDesc' },
+  extra: { desc: 'premium.extrasSuccess' },
+};
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -277,8 +294,12 @@ function App() {
   // Real charge quoted by the backend once checkout mounts — on plan changes
   // this is the prorated difference, not the headline plan price.
   const [checkoutQuote, setCheckoutQuote] = useState(null);
+  // What the checkout ended in, for the success step: the refresh answer's
+  // kind ('subscription' | 'planChange' | 'setup').
+  const [checkoutResult, setCheckoutResult] = useState(null);
   const [subscriptionStep, setSubscriptionStep] = useState('payment'); // payment, processing, success
   const [infoFeature, setInfoFeature] = useState(null); // premium feature whose explainer is open
+  const [offerLimit, setOfferLimit] = useState(null); // free booker out of monthly offers: { limit, tier, resetDate }
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [passwordChangeData, setPasswordChangeData] = useState({
     currentPassword: '',
@@ -370,26 +391,28 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pushChat, user?.id, userProfiles]);
 
-  // Free-tier offer limit tripped anywhere: styled upgrade prompt. Declared
-  // after t/setShowPremium so the [t] dependency isn't read before init.
+  // Free-tier offer limit tripped anywhere: the shared limit dialog, with the
+  // +1/+3 offer extras next to Upgrade. Declared after t/setShowPremium so the
+  // [t] dependency isn't read before init.
   useEffect(() => {
-    const onLimit = async (e) => {
+    const onLimit = (e) => {
       const limit = e.detail?.limit ?? 3;
       const nextMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
       const when = nextMonth.toLocaleDateString(t('dateFormat.locale'), { month: 'long', day: 'numeric' });
-      const upgrade = await appConfirm(
-        t('offer.limitMessage', { n: limit, date: when }),
-        { title: t('offer.limitTitle'), confirmLabel: t('search.upgradeNow') }
-      );
-      if (upgrade) goPremium();
+      // Only FREE venues/promoters have an offer cap (backend utils/offerLimit.js).
+      setOfferLimit({ limit, tier: 'FREE', resetDate: when });
     };
     window.addEventListener('tora:offer-limit', onLimit);
     return () => window.removeEventListener('tora:offer-limit', onLimit);
   }, [t]);
 
-  // Open the Premium screen from anywhere (e.g. the agent at-cap modal).
+  // Open the Premium screen from anywhere (e.g. the agent at-cap modal); with
+  // a plan in the detail, straight into that plan's checkout.
   useEffect(() => {
-    const openPremium = () => goPremium();
+    const openPremium = (e) => {
+      goPremium();
+      if (['monthly', 'yearly'].includes(e.detail?.plan)) handleSelectPlan(e.detail.plan);
+    };
     window.addEventListener('tora:open-premium', openPremium);
     return () => window.removeEventListener('tora:open-premium', openPremium);
   }, []);
@@ -835,19 +858,15 @@ function App() {
     messages: <MessagesScreen onOpenChat={openChatInMessages} onCloseChat={() => setActiveChatUser(null)} chatOpen={!!activeChatUser} isActive={activeTab === 'messages'} />,
   };
 
-  // Stripe-hosted billing portal: update card, view invoices, cancel.
-  const handleOpenBillingPortal = async () => {
-    try {
-      const res = await apiService.openBillingPortal({ profileId: user?.id, returnUrl: window.location.href });
-      if (res?.url) window.location.assign(res.url);
-    } catch (e) {
-      appAlert(e.message || t('premium.paymentFailed'));
-    }
-  };
-
-  // Billing status line in Settings — renewal date, or the access-until date
-  // after a cancellation.
-  const [billingInfo, setBillingInfo] = useState(null);
+  // /billing/status for the active profile (Settings + Premium page):
+  // renewal or first-charge line, cancel vs resume, portal access, the plan
+  // really running, a gift to keep, which extras apply. Not refetched while a
+  // checkout is open (it reads its own pre-quote); refreshed once it closes.
+  const { status: billingInfo, load: billingLoad, reload: refreshBillingInfo } = useBillingStatus(user?.id, {
+    enabled: (showSettings || showPremium) && !showSubscription,
+  });
+  // Stripe portal (card, invoices), cancel and resume.
+  const billing = useBillingActions(user?.id, refreshBillingInfo);
   // Account billing currency (EUR | JPY | USD) comes with /auth/me: fixed
   // once a Stripe customer exists, previewed from the verified country before
   // that. Drives every price on the Premium page and in checkout, and is
@@ -859,26 +878,52 @@ function App() {
   // The price the active profile subscribes to: the flat Agent plan on an
   // agent profile, the membership everywhere else.
   const planPrice = user?.role === 'AGENT' ? AGENT_PRICES[cur] : memberPrice;
-  const refreshBillingInfo = useCallback(() => {
-    if (!user?.id || !['MONTHLY', 'YEARLY'].includes(user?.subscriptionTier)) { setBillingInfo(null); return; }
-    apiService.getBillingStatus(user.id).then(setBillingInfo).catch(() => setBillingInfo(null));
-  }, [user?.id, user?.subscriptionTier]);
-  useEffect(() => { if (showSettings) refreshBillingInfo(); }, [showSettings, refreshBillingInfo]);
+  // A live subscription is what can be cancelled or resumed; the portal needs
+  // a Stripe customer.
+  const billingLive = !!billingInfo?.live;
+  const hasBillingAccount = !!billingInfo?.hasBillingAccount;
 
-  const handleCancelSubscription = async () => {
-    if (!(await appConfirm(t('premium.cancelSubConfirm')))) return;
+  // Pull the fresh tier onto every profile after a payment so premium
+  // unlocks immediately across the app.
+  const reloadAccount = async () => {
     try {
-      const res = await apiService.cancelSubscription(user?.id);
-      // Complimentary plans don't renew, so there is nothing to cancel — the
-      // server says so and we explain rather than claiming a cancellation.
-      appAlert(res?.noRenewal
-        ? t('premium.subNoRenewal', { date: res.accessUntil ? new Date(res.accessUntil).toLocaleDateString(t('dateFormat.locale')) : '—' })
-        : t('premium.cancelSubDone'));
-      refreshBillingInfo();
-    } catch (e) {
-      appAlert(e.message || t('premium.paymentFailed'));
-    }
+      const data = await apiService.getCurrentUser();
+      // One plan covers the whole account — every profile's tier moved.
+      updateUser(data.profiles?.length ? data.profiles : data.profile);
+      const active = (data.profiles || []).find((p) => p.id === user?.id) || data.profile;
+      if (active) setAccountSubscriptionTier(active.subscriptionTier);
+      if (data.user) setAccountUser(data.user);
+    } catch { /* webhook will reconcile */ }
   };
+
+  // Back from a bank's 3-D Secure page (read at load, utils/stripeReturn).
+  // What the member is told comes from /billing/refresh for the intent in the
+  // URL — never from the URL or the remembered context alone.
+  useEffect(() => {
+    if (!user?.id) return;
+    const ret = consumeStripeReturnOnce();
+    if (!ret) return;
+    const profileId = ret.pending?.profileId || user.id;
+    (async () => {
+      if (ret.status !== 'succeeded') {
+        appAlert(t(ret.status === 'processing' ? 'premium.paymentPending' : 'premium.errPaymentNotCompleted'));
+        return;
+      }
+      let res;
+      try {
+        res = await apiService.refreshSubscription(ret.isSetup
+          ? { profileId, setupIntentId: ret.intentId, subscriptionId: ret.pending?.subscriptionId }
+          : { profileId, paymentIntentId: ret.intentId });
+      } catch (e) {
+        appAlert(billingErrorText(e, t));
+        return;
+      }
+      await reloadAccount();
+      if (res?.completed !== true) { appAlert(t('premium.paymentPending')); return; }
+      appAlert(t(CHECKOUT_OUTCOME_COPY[res.kind]?.desc || 'premium.welcomeDesc'));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Deep link from lifecycle emails: /?upgrade=premium opens the Premium page.
   useEffect(() => {
@@ -934,11 +979,32 @@ function App() {
   const handleSelectPlan = (plan) => {
     setSelectedPlan(plan);
     setCheckoutQuote(null);
+    setCheckoutResult(null);
     // Keep the Premium screen mounted underneath so closing the checkout
     // returns there (not to the profile page).
     setShowSubscription(true);
     setSubscriptionStep('payment');
   };
+
+  // A checkout belongs to one profile: switching profile closes it (below),
+  // and its pre-quote is not fetched for the profile it is closing for.
+  const checkoutProfileRef = useRef(user?.id);
+  // The pre-quote: /billing/status?interval= for the plan being bought, read
+  // before the checkout creates anything. It says whether this is a plan
+  // change and what is charged when, so the legal lines (and the EU waiver
+  // tick under them) are right from the start. A failure offers Retry.
+  const { status: pre, load: preLoad, reload: loadCheckoutStatus } = useBillingStatus(user?.id, {
+    enabled: showSubscription && !!selectedPlan && checkoutProfileRef.current === user?.id,
+    interval: selectedPlan === 'yearly' ? 'year' : 'month',
+    reset: true,
+  });
+  useEffect(() => {
+    if (checkoutProfileRef.current !== user?.id) {
+      checkoutProfileRef.current = user?.id;
+      setShowSubscription(false);
+      setSelectedPlan(null);
+    }
+  }, [user?.id]);
 
   // Closing the checkout mid-flow returns to TORA Premium; on the success
   // step it finishes and drops the user into the app.
@@ -1174,26 +1240,54 @@ function App() {
                 </button>
               </div>
 
-              {(() => { const planKind = accountPlan(userProfiles, accountUser).kind; return user?.role === 'AGENT' ? (
+              {(() => {
+                const planKind = accountPlan(userProfiles, accountUser).kind;
+                const tier = user?.subscriptionTier || 'FREE';
+                // From /billing/status only, never guessed: Manage billing
+                // with a Stripe customer (invoices and card, also without a
+                // running plan); cancel or resume on a live subscription. A
+                // gift has nothing to cancel. Same for agents and members:
+                // one plan per account.
+                const billingActions = billingLoad === 'error' ? (
+                  <p className="billing-status-line">
+                    {t('premium.billingStatusFailed')}{' '}
+                    <button type="button" className="settings-quiet-link" onClick={refreshBillingInfo}>{t('common.retry')}</button>
+                  </p>
+                ) : billingLoad === 'ok' && (hasBillingAccount || billingLive) && (
+                  <>
+                    {hasBillingAccount && (
+                      <button className="btn btn-outline manage-billing-btn" onClick={billing.openPortal}>
+                        {t('premium.manageBilling')}
+                      </button>
+                    )}
+                    {/* cancelling is available, never prominent */}
+                    {billingLive && (billingInfo.cancelAtPeriodEnd ? (
+                      <button type="button" className="btn btn-outline manage-billing-btn" disabled={billing.busy} onClick={billing.resume}>
+                        {t('premium.resumeSubscription')}
+                      </button>
+                    ) : (
+                      <button type="button" className="settings-quiet-link" disabled={billing.busy} onClick={billing.cancel}>
+                        {t('premium.cancelSubscription')}
+                      </button>
+                    ))}
+                  </>
+                );
+                return user?.role === 'AGENT' ? (
                 <>
                   <AgentTierCard
                     profile={user}
                     plan={planKind}
                     onManage={goPremium}
                   />
-                  {['MONTHLY', 'YEARLY'].includes(user?.subscriptionTier) && (
-                    <button className="btn btn-outline manage-billing-btn" onClick={handleOpenBillingPortal}>
-                      {t('premium.manageBilling')}
-                    </button>
-                  )}
+                  {billingActions}
                 </>
               ) : (
                 <>
                   <div className="subscription-tier-badge">
-                    <span className={`tier-label ${user?.subscriptionTier?.toLowerCase() || 'free'}`}>
-                      {user?.subscriptionTier || 'FREE'}
+                    <span className={`tier-label ${tier.toLowerCase()}`}>
+                      {planLabel(t, tier)}
                     </span>
-                    {(!user?.subscriptionTier || user?.subscriptionTier === 'FREE') && (
+                    {tier === 'FREE' && (
                       <button
                         className="btn btn-upgrade-small"
                         onClick={() => {
@@ -1203,7 +1297,10 @@ function App() {
                         {t('premium.upgradeToPremium')}
                       </button>
                     )}
-                    {user?.subscriptionTier === 'MONTHLY' && planKind !== 'agency' && (
+                    {/* Covered by the account's Agent plan: the Premium page
+                        only offers a switch to a membership there, so no
+                        "Upgrade to Yearly" here. */}
+                    {tier === 'MONTHLY' && planKind !== 'agent' && (
                       <button
                         className="btn btn-upgrade-small"
                         onClick={() => {
@@ -1215,32 +1312,39 @@ function App() {
                     )}
                   </div>
                   {planKind === 'membership' && <p className="premium-note">{t('premium.coversAllProfiles')}</p>}
-                  {planKind === 'agency' && <p className="premium-note">{t('premium.coveredByAgency')}</p>}
+                  {planKind === 'agent' && <p className="premium-note">{t('premium.coveredByAgency')}</p>}
                   {/* Must sit OUTSIDE the pill row or the row overflows the
                       viewport on MONTHLY. */}
-                  {['MONTHLY', 'YEARLY'].includes(user?.subscriptionTier) && (
-                    <>
-                      <button className="btn btn-outline manage-billing-btn" onClick={handleOpenBillingPortal}>
-                        {t('premium.manageBilling')}
-                      </button>
-                      {/* cancelling is available, never prominent */}
-                      <button type="button" className="settings-quiet-link" onClick={handleCancelSubscription}>
-                        {t('premium.cancelSubscription')}
-                      </button>
-                    </>
-                  )}
+                  {billingActions}
                 </>
               ); })()}
 
-              {/* Renewal / cancellation status line. refreshBillingInfo
-                  already clears this for non-paid tiers. */}
-              {billingInfo?.renewsAt && (
-                <p className={`billing-status-line${billingInfo.cancelAtPeriodEnd ? ' is-cancelled' : ''}`}>
-                  {t(billingInfo.cancelAtPeriodEnd ? 'premium.subEndsOn'
-                    : billingInfo.hasStripe ? 'premium.subRenewsOn' : 'premium.subNoRenewal',
-                  { date: new Date(billingInfo.renewsAt).toLocaleDateString(t('dateFormat.locale')) })}
-                </p>
-              )}
+              {/* Renewal / cancellation / first-charge status line, from
+                  /billing/status: 'trial' = a live plan not charged yet (the
+                  first payment), 'renewal' = a paying plan, no live plan
+                  on a paid tier = a gift, which does not renew. */}
+              {billingInfo && (() => {
+                const day = (d) => formatDay(d, t('dateFormat.locale'));
+                const { renewsAt, firstChargeDate } = billingInfo;
+                if (!billingLive) {
+                  return ['MONTHLY', 'YEARLY'].includes(billingInfo.tier) && billingInfo.subscriptionEndDate
+                    ? <p className="billing-status-line">{t('premium.subNoRenewal', { date: day(billingInfo.subscriptionEndDate) })}</p>
+                    : null;
+                }
+                if (billingInfo.cancelAtPeriodEnd && renewsAt) {
+                  return <p className="billing-status-line is-cancelled">{t('premium.subEndsOn', { date: day(renewsAt) })}</p>;
+                }
+                if (billingInfo.chargeKind === 'trial' && firstChargeDate) {
+                  return (
+                    <p className="billing-status-line">
+                      {billingInfo.firstChargeAmount != null
+                        ? t('premium.firstChargeOn', { amount: formatMoney(billingInfo.firstChargeAmount, billingInfo.currency || cur), date: day(firstChargeDate) })
+                        : t('premium.firstChargeOnDate', { date: day(firstChargeDate) })}
+                    </p>
+                  );
+                }
+                return renewsAt ? <p className="billing-status-line">{t('premium.subRenewsOn', { date: day(renewsAt) })}</p> : null;
+              })()}
 
               {/* Trial Countdown */}
               {user?.subscriptionTier === 'TRIAL' && user?.trialEndDate && (
@@ -1571,6 +1675,29 @@ function App() {
           const { kind: planKind } = accountPlan(userProfiles, accountUser);
           const onAgentPlan = planKind === 'agent';
           const onMembership = planKind === 'membership';
+          // The plan really running comes from /billing/status (a live
+          // subscription's own interval). A gift (founders' free months) is
+          // not one: no card is current or disabled, the cards start a normal
+          // checkout and the server answers in setup mode with the gift's end
+          // as first charge. A covered account (comp, admin) buys nothing.
+          const status = billingInfo;
+          const runningTier = runningPlanTier(user, accountUser, status);
+          const running = onAgentPlan ? 'FREE' : runningTier;
+          const covered = !!status?.covered;
+          const gift = covered ? null : giftToKeep(user, accountUser, status);
+          const planNote = covered ? (
+            <p className="premium-note" style={{ marginTop: 0 }}>{t('premium.coveredNote')}</p>
+          ) : gift && (
+            <p className="premium-note premium-gift-note" style={{ marginTop: 0 }}>
+              {gift.endsAt ? t('premium.giftKeep', { date: formatDay(gift.endsAt, t('dateFormat.locale'), 'long') }) : t('premium.giftKeepNoDate')}
+            </p>
+          );
+          const hasMonthly = running === 'MONTHLY';
+          const hasYearly = running === 'YEARLY';
+          // Extras only where this profile can buy them (none on Yearly).
+          const extras = extrasFor(user, undefined, status?.extras);
+          const likeExtras = extras.filter((i) => i.kind === 'likes');
+          const connectionExtras = extras.filter((i) => i.kind === 'connections');
           return (
           <div className="screen active premium-screen">
             <div className="premium-header">
@@ -1603,8 +1730,12 @@ function App() {
                 money={money}
                 memberPrice={memberPrice}
                 currency={cur}
-                hasMonthly={billingTier(user) === 'MONTHLY'}
-                hasYearly={billingTier(user) === 'YEARLY'}
+                hasMonthly={hasMonthly}
+                hasYearly={hasYearly}
+                gift={!!gift}
+                locked={covered}
+                note={planNote}
+                extraItems={[...likeExtras, ...connectionExtras]}
                 onAgentPlan={onAgentPlan}
                 onMembership={onMembership}
                 onSelectPlan={handleSelectPlan}
@@ -1625,39 +1756,50 @@ function App() {
                 {featureRows.filter((r) => r.key !== 'connectionRequests').map((r) => <FeatureRow key={r.key} row={r} />)}
               </div>
 
-              <div className="premium-extras-note">
-                <div className="extras-text">(5 EXTRA LIKES {money(EXTRA_PRICES.likes_5[cur])}, 7-DAYS UNLIMITED LIKES {money(EXTRA_PRICES.likes_week[cur])})</div>
-              </div>
+              {likeExtras.length > 0 && (
+                <div className="premium-extras-note">
+                  <div className="extras-text">({extrasNote(likeExtras, cur, t)})</div>
+                </div>
+              )}
 
               <div className="features-table" style={{ marginTop: '0' }}>
                 <FeatureRow row={featureRows.find((r) => r.key === 'connectionRequests')} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)' }} />
               </div>
 
-              <div className="premium-extras-note">
-                <div className="extras-text">(1 EXTRA REQUEST {money(EXTRA_PRICES.connections_1[cur])}, 3 EXTRA REQUESTS {money(EXTRA_PRICES.connections_3[cur])})</div>
-              </div>
+              {connectionExtras.length > 0 && (
+                <div className="premium-extras-note">
+                  <div className="extras-text">({extrasNote(connectionExtras, cur, t)})</div>
+                </div>
+              )}
             </div>
             
             {user?.role === 'AGENT' ? (
               <div style={{ marginTop: '24px' }}>
-                <AgentPlanCard profile={user} currency={cur} planKind={planKind} onSelectPlan={handleSelectPlan} />
+                {planNote}
+                <AgentPlanCard profile={user} currency={cur} planKind={planKind} runningTier={runningTier} locked={covered} onSelectPlan={handleSelectPlan} />
               </div>
             ) : (() => {
               // Reflect the current plan: a Monthly subscriber sees Monthly as
               // their current plan and Yearly as an upgrade; a Yearly subscriber
-              // is already at the top; FREE/TRIAL sees both as choices.
-              const hasMonthly = billingTier(user) === 'MONTHLY';
-              const hasYearly = billingTier(user) === 'YEARLY';
+              // is already at the top; FREE/TRIAL and gift members see both
+              // as choices.
               // Covered by the account's Agent plan: the cards become a way back
               // to a plain membership (the agent profile then keeps one active
-              // artist; the rest go dormant, nothing is removed).
-              const memberCta = (plan, label) => (onAgentPlan
-                ? <button className={plan === 'yearly' ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => handleSelectPlan(plan)}>{t('premium.switchToMembership')}</button>
-                : label);
+              // artist; the rest go dormant, nothing is removed). Nothing runs
+              // there (running is FREE), so both stay choosable.
+              const cta = (plan) => (
+                <PlanCta
+                  plan={plan} hasMonthly={hasMonthly} hasYearly={hasYearly}
+                  locked={covered && !onAgentPlan}
+                  label={onAgentPlan ? t('premium.switchToMembership') : undefined}
+                  onSelect={handleSelectPlan}
+                />
+              );
               return (
               <>
                 {onAgentPlan && <p className="premium-note" style={{ marginTop: 0 }}>{t('premium.coveredByAgency')}</p>}
                 {onMembership && <p className="premium-note" style={{ marginTop: 0 }}>{t('premium.coversAllProfiles')}</p>}
+                {planNote}
                 <div className="premium-pricing">
                   {/* Monthly always leads — the first price on the page is
                       the small one. A Yearly subscriber sees it inert. */}
@@ -1665,13 +1807,7 @@ function App() {
                     {hasMonthly && <div className="badge badge-current">{t('premium.currentPlan')}</div>}
                     <h4>{t('premium.monthly')}</h4>
                     <div className="price">{money(memberPrice.monthly)}<span>/{t('agentSeat.perMonth')}</span></div>
-                    {memberCta('monthly', hasMonthly ? (
-                      <button className="btn btn-outline" disabled>{t('premium.currentPlan')}</button>
-                    ) : hasYearly ? (
-                      <button className="btn btn-outline" disabled>{t('premium.onYearlyAlready')}</button>
-                    ) : (
-                      <button className="btn btn-outline" onClick={() => handleSelectPlan('monthly')}>{t('premium.chooseMonthly')}</button>
-                    ))}
+                    {cta('monthly')}
                   </div>
                   <div className={`price-card featured${hasYearly ? ' is-current' : ''}`}>
                     <div className="badge">{hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge')}</div>
@@ -1683,13 +1819,7 @@ function App() {
                       {money(yearlyPerMonth(memberPrice.yearly))}<span>/{t('agentSeat.perMonth')}</span>
                     </div>
                     <div className="price-billed">{t('premium.billedYearly', { total: money(memberPrice.yearly) })}</div>
-                    {memberCta('yearly', hasYearly ? (
-                      <button className="btn btn-primary" disabled>{t('premium.currentPlan')}</button>
-                    ) : (
-                      <button className="btn btn-primary" onClick={() => handleSelectPlan('yearly')}>
-                        {hasMonthly ? t('premium.upgradeToYearly') : t('premium.chooseYearly')}
-                      </button>
-                    ))}
+                    {cta('yearly')}
                   </div>
                 </div>
 
@@ -1702,11 +1832,15 @@ function App() {
             </>
             )}
 
-            <ExtrasShop user={user} />
+            <ExtrasShop user={user} items={extras} />
           </div>
           </div>
           );
         })()}
+
+        {offerLimit && (
+          <LimitReachedModal type="offers" data={offerLimit} onClose={() => setOfferLimit(null)} onOpenPremium={goPremium} />
+        )}
 
         {/* Feature explainer — plain-language description of a table row */}
         <Modal
@@ -1730,16 +1864,21 @@ function App() {
           isOpen={showSubscription}
           onClose={handleCloseSubscription}
           className="subscription-modal"
-          title={subscriptionStep === 'success' ? t('premium.welcomeTitle') : t('premium.completeSubscription')}
+          title={t(subscriptionStep !== 'success' ? 'premium.completeSubscription'
+            : CHECKOUT_OUTCOME_COPY[checkoutResult]?.title || 'premium.welcomeTitle')}
         >
           <div className="subscription-content">
             {subscriptionStep === 'payment' && (() => {
               // Agents subscribe to the flat Agent plan; everyone else to the
               // membership (planPrice picks by the active profile's role).
               const isYearly = selectedPlan === 'yearly';
-              // Already paying → this is a modification of a running
-              // subscription: prorated, and it must wait for a click.
-              const isPlanChange = ['MONTHLY', 'YEARLY'].includes(billingTier(user));
+              // The server's pre-quote decides: a live subscription → this
+              // modifies it (prorated, and it must wait for a click); none →
+              // a new subscription, in setup mode when a gift or free month
+              // means nothing is charged today.
+              const isPlanChange = !!pre?.live;
+              const quote = checkoutQuote || preQuote(pre);
+              const giftEnds = pre?.giftEndsAt || null;
               const cycleWord = isYearly ? t('agentSeat.perYear') : t('agentSeat.perMonth');
               const priceLabel = money(isYearly ? planPrice.yearly : planPrice.monthly);
               const perMonthEq = money(yearlyPerMonth(planPrice.yearly));
@@ -1767,18 +1906,21 @@ function App() {
                   )}
                   {(() => {
                     // The backend quote is the real charge: prorated on plan
-                    // changes, discounted under a launch coupon. Show it as
-                    // "Due today" whenever it differs from the headline price.
-                    const showDue = (checkoutQuote?.change || checkoutQuote?.coupon) && checkoutQuote.amountDue != null;
+                    // changes, discounted under a launch coupon, nothing in
+                    // setup mode. Show it as "Due today" whenever it differs
+                    // from the headline price.
+                    const headline = isYearly ? planPrice.yearly : planPrice.monthly;
+                    const showDue = quote?.amountDue != null
+                      && (quote.change || quote.coupon || quote.mode === 'setup' || quote.amountDue !== headline);
                     return (
                       <>
                         <div className="summary-total">
                           <span>{showDue ? t('premium.dueToday') : t('premium.total')}</span>
                           <span className="total-value">
-                            {showDue ? formatMoney(checkoutQuote.amountDue, checkoutQuote.currency || cur) : priceLabel}
+                            {showDue ? formatMoney(quote.amountDue, quote.currency || cur) : priceLabel}
                           </span>
                         </div>
-                        {checkoutQuote?.change && (
+                        {quote?.change && (
                           <p className="summary-change-note">
                             {t('premium.thenRecurring', { price: priceLabel, cycle: cycleWord })}
                           </p>
@@ -1793,46 +1935,44 @@ function App() {
                     </svg>
                     {t('premium.autoRenew', { cycle: cycleWord })}
                   </p>
-                  {/* 改正特商法 12条の6: the screen with the order button must show
-                      the price and period (above), when payment is taken, and how
-                      to cancel — in the same words as the tokushōhō page. */}
-                  <ul className="summary-terms">
-                    {user?.role === 'AGENT' && <li className="summary-terms-agency">{t('agentPlan.checkoutLine')}</li>}
-                    <li>{t(isPlanChange ? 'premium.changeTiming' : 'premium.paymentTiming')}</li>
-                    <li>{t('premium.cancelTerms')}</li>
-                    <li className="summary-terms-legal">
-                      <a href="https://torahub.io/terms" target="_blank" rel="noopener noreferrer">
-                        {t('premium.termsLink')}
-                      </a>
-                      {' · '}
-                      <a href="https://torahub.io/tokushoho" target="_blank" rel="noopener noreferrer nofollow">
-                        {t('premium.legalDisclosure')}
-                      </a>
-                    </li>
-                  </ul>
+                  {/* 改正特商法 12条の6: price and period above; when payment is
+                      taken (the real first-charge date under a gift or trial),
+                      how to cancel and the legal links in the shared block. */}
+                  <CheckoutTerms
+                    kind={isPlanChange ? 'change' : 'subscription'}
+                    quote={quote}
+                    laterDate={giftEnds}
+                    isAgent={user?.role === 'AGENT'}
+                  />
                 </div>
 
                 <div className="payment-section">
                   <h3>{t('premium.paymentMethod')}</h3>
-                  <StripeCheckout
-                    profileId={user?.id}
-                    interval={isYearly ? 'year' : 'month'}
-                    confirmFirst={isPlanChange}
-                    onQuote={setCheckoutQuote}
-                    onSuccess={async () => {
-                      setSubscriptionStep('success');
-                      // Pull the fresh tier onto the active profile so premium
-                      // unlocks immediately across the app.
-                      try {
-                        const data = await apiService.getCurrentUser();
-                        // One plan covers the whole account — every profile's tier moved.
-                        updateUser(data.profiles?.length ? data.profiles : data.profile);
-                        const active = (data.profiles || []).find((p) => p.id === user?.id) || data.profile;
-                        if (active) setAccountSubscriptionTier(active.subscriptionTier);
-                        if (data.user) setAccountUser(data.user);
-                      } catch { /* webhook will reconcile */ }
-                    }}
-                  />
+                  {preLoad === 'loading' ? (
+                    <p className="py-6 text-center text-sm text-white/50">{t('common.loading')}</p>
+                  ) : preLoad === 'error' ? (
+                    <div className="py-4 text-center">
+                      <p className="m-0 text-sm text-infrared">{t('premium.billingStatusFailed')}</p>
+                      <button type="button" className="btn btn-outline mt-4" onClick={loadCheckoutStatus}>{t('common.retry')}</button>
+                    </div>
+                  ) : pre?.covered ? (
+                    <p className="py-6 text-center text-sm text-white/70">{t('premium.errAlreadyCovered')}</p>
+                  ) : (
+                    <StripeCheckout
+                      key={`${user?.id}|${selectedPlan}`}
+                      profileId={user?.id}
+                      interval={isYearly ? 'year' : 'month'}
+                      currency={pre?.currency || cur}
+                      confirmFirst={isPlanChange}
+                      previewChange={!pre?.legacy}
+                      onQuote={setCheckoutQuote}
+                      onSuccess={async (result) => {
+                        setCheckoutResult(result?.kind || (isPlanChange ? 'planChange' : 'subscription'));
+                        setSubscriptionStep('success');
+                        await reloadAccount();
+                      }}
+                    />
+                  )}
                   <p className="payment-note">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <rect x="4" y="10" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="1.7" />
@@ -1860,14 +2000,23 @@ function App() {
                     <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </div>
-                <h2>{t('premium.nowPremium')}</h2>
-                <p>{t('premium.welcomeDesc')}</p>
+                {/* Per outcome: a card saved for later (gift or free month:
+                    say when it is charged), a plan change, or a new plan. */}
+                <h2>{t(CHECKOUT_OUTCOME_COPY[checkoutResult]?.title || 'premium.nowPremium')}</h2>
+                <p>
+                  {(checkoutResult === 'setup' && firstChargeText(t, checkoutQuote))
+                    || t(CHECKOUT_OUTCOME_COPY[checkoutResult]?.desc || 'premium.welcomeDesc')}
+                </p>
+                {/* A change settled on the saved card ('none' + an amount): say what was charged. */}
+                {checkoutQuote?.mode === 'none' && checkoutQuote.amountDue > 0 && (
+                  <p>{t('premium.chargedSavedCard', { amount: formatMoney(checkoutQuote.amountDue, checkoutQuote.currency || cur) })}</p>
+                )}
 
                 {/* What you actually unlocked, per role. The comparison table
                     above this screen has always been role-aware; this list was
                     a fixed four, so a venue was told "Travel mode enabled" —
                     a feature that only exists for the artist side. */}
-                <div className="success-features">
+                {checkoutResult === 'subscription' && <div className="success-features">
                   {(user?.role === 'ARTIST' || user?.role === 'AGENT'
                     ? ['successGlobalSearch', 'successCalendarMatching', 'successTourKickstart',
                        'successTravelMode', 'successFeePrivacy', 'successPrioritySearch']
@@ -1876,7 +2025,7 @@ function App() {
                   ).map((k) => (
                     <div key={k} className="success-feature"><span>✓</span> {t(`premium.${k}`)}</div>
                   ))}
-                </div>
+                </div>}
 
                 <button
                   className="btn btn-primary btn-full"

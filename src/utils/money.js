@@ -14,11 +14,46 @@ export const yearlyPerMonth = (yearlyTotal) => yearlyTotal / 12;
 
 export const normalizeCurrency = (c) => (CURRENCIES.includes(String(c || '').toUpperCase()) ? String(c).toUpperCase() : DEFAULT_CURRENCY);
 
-/** Major-unit amount → ¥3,480 · €19.90 · $22.90 (JPY has no decimals). */
-export function formatMoney(amount, currency) {
+let moneyLocale = 'en-US';
+/**
+ * LanguageContext sets this to the app language's dateFormat.locale on every
+ * render, so every price follows the app language (PT is pt-BR).
+ */
+export function setMoneyLocale(locale) {
+  moneyLocale = locale || 'en-US';
+}
+
+// One formatter per locale + currency: building Intl.NumberFormat is slow and
+// the Premium page formats dozens of prices per render.
+const formatters = new Map();
+function formatterFor(locale, cur) {
+  const key = `${locale}|${cur}`;
+  if (!formatters.has(key)) {
+    const digits = cur === 'JPY' ? 0 : 2;
+    formatters.set(key, new Intl.NumberFormat(locale, {
+      style: 'currency', currency: cur,
+      // In Chinese a bare ¥ reads as yuan: yen prices say JP¥ there.
+      currencyDisplay: cur === 'JPY' && locale.startsWith('zh') ? 'symbol' : 'narrowSymbol',
+      minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }));
+  }
+  return formatters.get(key);
+}
+
+/**
+ * Major-unit amount in the app language's conventions: €19.90 (en),
+ * 19,90 € (fr/it/es), R$-style spacing (pt-BR), ¥3,480 (JPY never has
+ * decimals; halfwidth ¥ in Japanese too, as on the tokushōhō page and in
+ * emails; JP¥ in Chinese). `locale` overrides the app language (tests, emails).
+ */
+export function formatMoney(amount, currency, locale = moneyLocale) {
   const cur = normalizeCurrency(currency);
   const n = Number(amount) || 0;
-  return cur === 'JPY' ? `${SYMBOL.JPY}${Math.round(n).toLocaleString('en-US')}` : `${SYMBOL[cur]}${n.toFixed(2)}`;
+  try {
+    return formatterFor(locale, cur).format(n).replace('\uFFE5', '\u00A5');
+  } catch {
+    return cur === 'JPY' ? `${SYMBOL.JPY}${Math.round(n).toLocaleString('en-US')}` : `${SYMBOL[cur]}${n.toFixed(2)}`;
+  }
 }
 
 // Member premium, major units.

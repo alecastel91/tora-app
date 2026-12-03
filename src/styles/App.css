@@ -6409,6 +6409,9 @@ select optgroup {
   cursor: pointer;
 }
 .checkout-waiver input { margin-top: 2px; flex-shrink: 0; accent-color: #ff3366; }
+.checkout-waiver:has(input:disabled) { cursor: default; opacity: 0.6; }
+/* Setup mode: card saved now, first charge later */
+.checkout-first-charge { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.85); }
 
 /* Launch-promo banner inside checkout (coupon applied) */
 .checkout-promo {

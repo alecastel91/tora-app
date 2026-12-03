@@ -41,3 +41,33 @@ export function requestFailureText(error, t, fallbackKey = 'search.failedToSendR
   }
   return t(fallbackKey);
 }
+
+// Billing refusals (/billing/*) in the member's language. The server's text is
+// English, so only the codes are trusted. Anything else falls back to
+// `fallbackKey`: the "payment could not be completed" sentence for a payment,
+// a plain "something went wrong" for cancel / resume / the billing portal,
+// where no payment was attempted.
+const BILLING_ERROR_KEYS = {
+  NO_BILLING_ACCOUNT: 'premium.errNoBillingAccount',
+  WITHDRAWAL_WAIVER_REQUIRED: 'premium.errWaiverRequired',
+  PAYMENTS_NOT_CONFIGURED: 'premium.notConfigured',
+  EXTRA_NOT_AVAILABLE: 'premium.errExtraNotAvailable',
+  PLAN_ALREADY_COVERED: 'premium.errAlreadyCovered',
+  PAYMENT_NOT_COMPLETED: 'premium.errPaymentNotCompleted',
+  NO_ACTIVE_SUBSCRIPTION: 'premium.errNoSubscription',
+  NO_SUBSCRIPTION: 'premium.errNoSubscription',
+  RESUME_FAILED: 'premium.errResumeFailed',
+  CHECKOUT_RATE_LIMITED: 'premium.errRateLimited',
+  PLAN_CHANGE_PREVIEW_FAILED: 'premium.errPreviewFailed',
+  NOT_YOUR_SUBSCRIPTION: 'premium.errNotYours',
+  NOT_YOUR_PAYMENT: 'premium.errNotYours',
+  UNKNOWN_EXTRA: 'premium.errExtraNotAvailable',
+  PAYMENT_OVERDUE: 'premium.errOverdue',
+  SUBSCRIPTION_EXISTS: 'premium.errSubscriptionExists',
+  CHECKOUT_IN_PROGRESS: 'premium.errCheckoutInProgress',
+  PLAN_CHANGE_AMOUNT_CHANGED: 'premium.errAmountChanged',
+};
+export function billingErrorText(error, t, fallbackKey = 'premium.paymentFailed') {
+  const code = error?.response?.data?.code || error?.code;
+  return t(BILLING_ERROR_KEYS[code] || fallbackKey);
+}
