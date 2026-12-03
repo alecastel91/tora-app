@@ -106,11 +106,13 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
     return () => { cancelled = true; };
   }, [passedProfile?.id, currentUser?.id, reloadKey]);
   const profile = fullProfile ? { ...passedProfile, ...fullProfile } : passedProfile;
-  // A booker looking at an artist may tap Make an Offer: warm who it can go to.
+  // A booker looking at an artist may tap Make an Offer: warm who it can go
+  // to, from the full profile (a list stub may carry no representation) and
+  // never for someone they blocked.
   useEffect(() => {
-    if (['VENUE', 'PROMOTER'].includes(currentUser?.role)) prefetchOfferRoute(passedProfile);
+    if (fullProfile && !profile.blockedByMe && ['VENUE', 'PROMOTER'].includes(currentUser?.role)) prefetchOfferRoute(profile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passedProfile?.id, currentUser?.role]);
+  }, [fullProfile, currentUser?.role]);
   const embeds = profileEmbeds(profile);
   const player = usePlayer();
 

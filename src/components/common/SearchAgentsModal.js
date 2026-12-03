@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OverlayPortal from './OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
@@ -50,7 +50,8 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   // Null until they arrive (until then every agent counts as live).
   const [agentProfilesById, setAgentProfilesById] = useState(null);
   // Offers only through my agent(s): bookers then never see a direct option.
-  const [viaAgentOnly, setViaAgentOnly] = useState(false);
+  // Null until the artist's own setting has arrived (the switch waits for it).
+  const [viaAgentOnly, setViaAgentOnly] = useState(null);
   const [savingViaAgent, setSavingViaAgent] = useState(false);
 
   /**
@@ -71,14 +72,17 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
       || { id, name: entry?.name, location: entry?.location };
   };
 
-  // Fetch sent requests on mount; the agent list loads below so the screen
-  // opens on agents to browse, not an empty search box.
-  useEffect(() => {
-    if (!currentArtistId) return undefined;
-    let cancelled = false;
+  // The artist's own profile: their agents in full (avatar, city, dormant)
+  // and the offers switch. Read again whenever the representation changes
+  // (fetchSentRequests runs after every accept/cancel); a newer read, or a
+  // tap on the switch, makes an older one stale.
+  const ownSeqRef = useRef(0);
+  const loadOwn = () => {
+    if (!currentArtistId) return;
+    const seq = ++ownSeqRef.current;
     apiService.getProfile(currentArtistId)
       .then((p) => {
-        if (cancelled) return;
+        if (seq !== ownSeqRef.current) return;
         const own = p?.profile || p;
         setViaAgentOnly(!!own?.offersViaAgentOnly);
         const reps = own?.representedByProfiles;
@@ -88,8 +92,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
         }
       })
       .catch(() => { /* rows fall back to the stored name; removal still works */ });
-    return () => { cancelled = true; };
-  }, [currentArtistId]);
+  };
 
   useEffect(() => {
     console.log('[SearchAgentsModal] Mounting - fetching request data for artist:', currentArtistId);
@@ -99,6 +102,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   }, []); // Run on mount
 
   const fetchSentRequests = async () => {
+    loadOwn();
     try {
       const data = await apiService.getProfileData(currentArtistId);
 
@@ -366,11 +370,6 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     setMessageText('');
   };
 
-  // The server switches it off with the last agent; mirror that here.
-  useEffect(() => {
-    if (!representingAgents.length) setViaAgentOnly(false);
-  }, [representingAgents.length]);
-
   // Only an agent active on TORA can take the offers: not a free agent's
   // dormant artist, not an agent whose profile is gone (missing from the
   // hydrated list once it has arrived).
@@ -382,15 +381,18 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   // The switch keeps its setting while no agent is live (it applies again
   // when one is), and can always be turned off.
   const toggleViaAgentOnly = async () => {
-    if (savingViaAgent) return;
+    if (savingViaAgent || viaAgentOnly === null) return;
     const next = !viaAgentOnly;
+    ownSeqRef.current += 1; // a read started before this tap must not undo it
     setViaAgentOnly(next);
     setSavingViaAgent(true);
     try {
       await apiService.updateProfile(currentArtistId, { offersViaAgentOnly: next });
     } catch (error) {
       setViaAgentOnly(!next);
-      appAlert(t(error?.response?.data?.code === 'NO_LIVE_AGENT' ? 'findAgent.viaAgentOnlyNeedsAgent' : 'findAgent.viaAgentOnlyFailed'));
+      const noLiveAgent = error?.response?.data?.code === 'NO_LIVE_AGENT';
+      appAlert(t(noLiveAgent ? 'findAgent.viaAgentOnlyNeedsAgent' : 'findAgent.viaAgentOnlyFailed'));
+      if (noLiveAgent) loadOwn(); // our picture of the agents was out of date
     } finally {
       setSavingViaAgent(false);
     }
@@ -654,9 +656,9 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   </p>
                 </div>
                 <Toggle
-                  on={viaAgentOnly}
+                  on={!!viaAgentOnly}
                   onClick={toggleViaAgentOnly}
-                  disabled={savingViaAgent || (!viaAgentOnly && !hasLiveAgent)}
+                  disabled={savingViaAgent || viaAgentOnly === null || (!viaAgentOnly && !hasLiveAgent)}
                   label={t('findAgent.viaAgentOnlyTitle')}
                 />
               </div>

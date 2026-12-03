@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from './Modal';
 import MakeOfferModal from './MakeOfferModal';
@@ -16,22 +16,30 @@ import apiService from '../../services/api';
 // take offers only through them (GET /profiles/:id/offer-route, the rule the
 // server enforces) — by artist id, for a minute: the chooser opens at once
 // when the screen warmed it (prefetchOfferRoute) or the booker opens it twice.
+// The answer depends on who asks (blocks), so entries are per signed-in
+// account (its token) and a block or unblock empties the cache.
 const ROUTE_TTL_MS = 60 * 1000;
 const routeCache = new Map();
+const routeKeyFor = (artistId) => `${apiService.token || ''}:${artistId}`;
+if (typeof window !== 'undefined') window.addEventListener('tora:blocks-changed', () => routeCache.clear());
 
 function freshRoute(artistId) {
-  const hit = routeCache.get(artistId);
-  return hit && Date.now() - hit.at < ROUTE_TTL_MS ? hit : null;
+  const key = routeKeyFor(artistId);
+  const hit = routeCache.get(key);
+  if (hit && Date.now() - hit.at < ROUTE_TTL_MS) return hit;
+  if (hit) routeCache.delete(key);
+  return null;
 }
 
 function loadRoute(artistId) {
   const hit = freshRoute(artistId);
   if (hit) return hit.promise;
+  const key = routeKeyFor(artistId);
   const entry = { at: Date.now() };
   entry.promise = apiService.getOfferRoute(artistId)
     .then((r) => { entry.value = { agents: r?.agents || [], agentOnly: !!r?.agentOnly }; return entry.value; })
-    .catch((error) => { routeCache.delete(artistId); throw error; });
-  routeCache.set(artistId, entry);
+    .catch((error) => { routeCache.delete(key); throw error; });
+  routeCache.set(key, entry);
   return entry.promise;
 }
 
@@ -69,6 +77,9 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
   // Bumped when the server says the artist now takes offers only through
   // their agent (the route changed since it was read): look it up again.
   const [routeKey, setRouteKey] = useState(0);
+  // After that refusal the profile in hand may be stale (no agents yet when
+  // it was read): ask the server once whatever it says.
+  const relookRef = useRef(false);
 
   const recipientId = recipientProfile?.id;
 
@@ -103,7 +114,9 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
       setLoading(false);
       if (found.agents.length) setChoice(found); else offerOrConnect(recipientProfile, undefined, { closeIfPending: true });
     };
-    if (!needsAgentLookup(recipientProfile)) { route({ agents: [], agentOnly: false }); return undefined; }
+    const forced = relookRef.current;
+    relookRef.current = false;
+    if (!forced && !needsAgentLookup(recipientProfile)) { route({ agents: [], agentOnly: false }); return undefined; }
     // Already read (a warm cache): no loading frame at all.
     const known = freshRoute(recipientProfile.id)?.value;
     if (known) { route(known); return undefined; }
@@ -111,7 +124,12 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
     setLoading(true);
     loadRoute(recipientProfile.id)
       .then((found) => { if (!cancelled) route(found); })
-      .catch(() => { if (!cancelled) route({ agents: [], agentOnly: false }); });
+      .catch(() => {
+        if (cancelled) return;
+        // The direct offer was just refused: never fall back to it again.
+        if (forced) { setLoading(false); appAlert(t('offer.createFailed')); onClose(); return; }
+        route({ agents: [], agentOnly: false });
+      });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, recipientId, routeKey]);
@@ -119,7 +137,8 @@ const OfferFlow = ({ isOpen, onClose, recipientProfile, onSuccess, onOpenPremium
   // The direct offer was refused: the artist takes offers only through their
   // agent now. Back to the choice, read fresh.
   const routeChanged = () => {
-    routeCache.delete(recipientId);
+    routeCache.delete(routeKeyFor(recipientId));
+    relookRef.current = true;
     setOfferTo(null);
     setChoice(null);
     setLoading(true);
