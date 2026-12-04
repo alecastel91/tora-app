@@ -40,7 +40,7 @@ const laterCharge = (quote) => (quote?.mode === 'setup'
   : null);
 
 /**
- * "No charge today. First payment ¥3,980 on 1 March 2027." for a setup-mode
+ * "No charge today. First payment ¥3,480 on 1 March 2027." for a setup-mode
  * quote with a known date. Null otherwise.
  */
 export function firstChargeText(t, quote) {

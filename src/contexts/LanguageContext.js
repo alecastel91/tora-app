@@ -77,7 +77,7 @@ export const LanguageProvider = ({ children }) => {
     return translation;
   };
 
-  // Prices follow the app language (22,99 € in French), in the locale its
+  // Prices follow the app language (19,90 € in French), in the locale its
   // dates use. Set during render so the children rendering right after
   // already format with it.
   setMoneyLocale(t('dateFormat.locale'));

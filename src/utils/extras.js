@@ -13,7 +13,7 @@ export const EXTRA_ITEMS = [
   { key: 'offers_3',      labelKey: 'extraOffer3', kind: 'offers', roles: ['VENUE', 'PROMOTER'] },
 ];
 
-/** '¥1,000' / '€5.99' / '$6.99' for an extra in the account currency. */
+/** '¥880' / '€5.00' / '$5.90' for an extra in the account currency. */
 export const extraPriceLabel = (item, currency) => formatMoney(EXTRA_PRICES[item.key]?.[currency] ?? EXTRA_PRICES[item.key]?.USD, currency);
 
 /** "+5 likes €2.00 · …": the extras' labels and prices on one line. */

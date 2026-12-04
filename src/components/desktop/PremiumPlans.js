@@ -66,14 +66,15 @@ const PremiumPlans = ({
   };
 
   const columns = [
-    { id: 'free', title: t('premium.free'), current: isFree, highlight: false,
-      price: <>{money(0)}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></> },
-    { id: 'monthly', title: t('premium.monthly'), current: hasMonthly, highlight: false,
-      price: <>{money(memberPrice.monthly)}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></> },
+    // Yearly leads, as on the phone layout (founder decision 2026-12-04).
     { id: 'yearly', title: t('premium.yearly'), current: hasYearly, highlight: true,
       badge: hasYearly ? t('premium.currentPlan') : t('premium.yearlySaveBadge', { amount: money(yearlySaving(memberPrice)) }),
       price: <><s className="mr-2 text-[16px] font-normal text-white/35">{money(memberPrice.monthly)}</s>{money(yearlyPerMonth(memberPrice.yearly))}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></>,
       sub: t('premium.billedYearly', { total: money(memberPrice.yearly) }) },
+    { id: 'monthly', title: t('premium.monthly'), current: hasMonthly, highlight: false,
+      price: <>{money(memberPrice.monthly)}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></> },
+    { id: 'free', title: t('premium.free'), current: isFree, highlight: false,
+      price: <>{money(0)}<span className="text-[13px] font-normal text-white/45">/{perMonth}</span></> },
   ];
 
   return (
