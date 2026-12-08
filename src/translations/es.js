@@ -1075,9 +1075,9 @@ const es = {
       aiContracts: "Sube unos cuantos contratos anteriores una sola vez; TORA redacta el contrato de cada nuevo booking con tus propias cláusulas, editable directamente o pidiendo un cambio con palabras.",
       messaging: 'Mensajería directa con cualquier contacto: negocia acuerdos, comparte documentos y confirma detalles en un mismo hilo.',
       prioritySearch: 'Tu perfil aparece más arriba en los resultados de búsqueda, para que las personas adecuadas te encuentren primero.',
-      sendLikes: 'Un like indica interés en un perfil. Los miembros gratuitos reciben 2 al día; Premium elimina el límite.',
+      sendLikes: "Un like indica interés en un perfil. Los miembros gratuitos tienen 2 al día, Monthly 5 al día y Yearly es ilimitado.",
       sendOffers: 'Una oferta de contratación formal con honorario, fecha y condiciones. Los miembros gratuitos pueden enviar 3 al mes; Premium es ilimitado.',
-      connectionRequests: 'Solicitudes para conectar y abrir la mensajería directa. Los miembros gratuitos reciben 3 al mes; Premium es ilimitado.',
+      connectionRequests: "Solicitudes para conectar y abrir la mensajería directa. Los miembros gratuitos tienen 3 al mes, Monthly 10 al mes y Yearly es ilimitado.",
     },
   },
 
@@ -2641,6 +2641,7 @@ const es = {
     unblockFailed: 'No pudimos desbloquear a este miembro. Inténtalo de nuevo.',
   },
   common: {
+    notAvailable: "No disponible",
     loading: 'Cargando...',
     error: 'Error',
     retry: 'Reintentar',
@@ -2937,6 +2938,7 @@ const es = {
     official: "TORA · Oficial",
     industryNews: 'Noticias del sector',
     readOn: 'Leer en {{source}}',
+    aiSummary: 'Resumen con IA',
     allAreas: 'Todas',
     areas: {
       asia: 'Asia',
@@ -3262,6 +3264,22 @@ const es = {
     arrivalCardOptional: "Tarjeta de llegada, opcional: {{name}}.",
     borderHeading: "En la frontera",
     border: "Una entrada como visitante cubre turismo y reuniones de negocios, no actuaciones pagadas. En la frontera pueden preguntar el motivo del viaje y revisar el equipo, los contratos y los anuncios públicos de las fechas. Una entrada denegada queda registrada y puede afectar a viajes futuros, y en algunos países el organizador también es responsable.",
+  },
+
+  errors: {
+    notConnected: "Primero conecta con este miembro. Cuando acepte tu solicitud, inténtalo de nuevo.",
+    requestFromThem: "Ya te envió una solicitud. Acéptala en Solicitudes para conectar.",
+    depositOverFee: "La suma de los depósitos no puede superar el caché del booking.",
+    aiReadLimitDay: "Hoy has usado mucho el lector de documentos con IA. Inténtalo mañana o rellénalo a mano.",
+    aiReadLimit: "Últimamente has usado mucho el lector de documentos con IA. Inténtalo más tarde o rellénalo a mano.",
+    partyDeactivated: "El otro miembro ha desactivado su cuenta.",
+    tourClosedToOffers: "Esta gira está completa y ya no acepta ofertas.",
+    dealClosed: "Este booking ya no se puede traspasar.",
+    tooManyPending: "Ya tienes el máximo de solicitudes esperando respuesta. Espera una respuesta antes de enviar otra.",
+    agentPlanActive: "Con el plan Agent todos los artistas ya están activos.",
+    sameAccount: "Un agente no puede representar a un artista de la misma cuenta.",
+    sameAccountProfile: 'No puedes dar me gusta ni enviar solicitudes a otro perfil de tu propia cuenta.',
+    applicationPending: "Ya tienes una solicitud pendiente para este rol.",
   },
 };
 

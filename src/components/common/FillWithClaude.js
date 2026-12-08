@@ -4,7 +4,7 @@ import LoadingGlobe from './LoadingGlobe';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
-import { fillLimitOf } from '../../utils/errors';
+import { fillLimitOf, serverErrorText } from '../../utils/errors';
 import { agentWording } from '../../utils/agentWording';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { genresList } from '../../data/profiles';
@@ -112,7 +112,7 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose, managed = f
       // The plan limits in the member's language.
       const limit = fillLimitOf(err);
       const key = limit && { free: 'fill.limitFree', day: 'fill.limitDay', month: 'fill.limitMonth' }[limit.scope];
-      appAlert(key ? t(key, { n: limit.limit }) : err.message || t('common.error'));
+      appAlert(key ? t(key, { n: limit.limit }) : serverErrorText(err, t, t('common.error')));
     } finally { setBusy(false); }
   };
 

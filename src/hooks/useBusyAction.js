@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { appAlert } from '../utils/dialogs';
 import { showToast } from '../utils/toast';
+import { serverErrorText } from '../utils/errors';
 
 /**
  * One in-flight action at a time for a card or modal: `run(fn, opts)` sets
@@ -21,7 +22,7 @@ export default function useBusyAction(after) {
       if (toast) showToast(toast);
       if (after) await after();
     } catch (e) {
-      if (!onError || !onError(e)) appAlert(e.message || t('common.error'));
+      if (!onError || !onError(e)) appAlert(serverErrorText(e, t, t('common.error')));
     } finally { busyRef.current = false; setBusy(false); }
   };
   return [busy, run];

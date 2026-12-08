@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAppContext } from '../../contexts/AppContext';
 import { uploadDocument } from '../../services/contractService';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { agentActionErrorText } from '../../utils/errors';
 
 /**
  * AddContractModal — single-screen picker. Two ways to attach a contract PDF:
@@ -126,7 +127,8 @@ const AddContractModal = ({
       setSelectedExistingContract(null);
       onClose();
     } catch (err) {
-      setError(err.message || t('docs.addFailed', { label: displayLabel.toLowerCase() }));
+      // The server's refusal is English: say it in the member's language (the agent-plan rule included).
+      setError(agentActionErrorText(err, t, t('docs.addFailed', { label: displayLabel.toLowerCase() })));
     } finally {
       setIsSubmitting(false);
     }

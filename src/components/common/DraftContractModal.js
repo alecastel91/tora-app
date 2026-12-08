@@ -7,6 +7,7 @@ import useBusyAction from '../../hooks/useBusyAction';
 import usePdfPreview from '../../hooks/usePdfPreview';
 import { TemplatePicker, usableTemplates } from './TemplatesSection';
 import DocModal, { previewPaneVisible } from './DocModal';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * Draft a contract for an accepted booking from one of the member's
@@ -54,7 +55,7 @@ const DraftContractForm = ({ isOpen, deal, currentUser, onClose, onReady }) => {
         setTemplates(list);
         if (!list.length) setNeedsSetup(true); else setTemplateId(list.some((x) => x.id === r.defaultId) ? r.defaultId : list[0].id);
       })
-      .catch((e) => { if (!cancelled) setError(e.message || t('common.error')); });
+      .catch((e) => { if (!cancelled) setError(serverErrorText(e, t, t('common.error'))); });
     return () => { cancelled = true; };
   }, [isOpen, deal?.id, currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -64,7 +65,7 @@ const DraftContractForm = ({ isOpen, deal, currentUser, onClose, onReady }) => {
     reset(); setError('');
     apiService.draftContract(currentUser.id, deal.id, templateId)
       .then((r) => { if (cancelled) return; setKind(r.kind); setDraft(r.draft); })
-      .catch((e) => { if (cancelled) return; if (e.code === 'CONTRACT_TEMPLATE_MISSING') setNeedsSetup(true); else if (e.code === 'TEMPLATE_NOT_FOUND') dropGone(); else setError(e.message || t('common.error')); });
+      .catch((e) => { if (cancelled) return; if (e.code === 'CONTRACT_TEMPLATE_MISSING') setNeedsSetup(true); else if (e.code === 'TEMPLATE_NOT_FOUND') dropGone(); else setError(serverErrorText(e, t, t('common.error'))); });
     return () => { cancelled = true; };
   }, [isOpen, deal?.id, templateId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -96,7 +97,7 @@ const DraftContractForm = ({ isOpen, deal, currentUser, onClose, onReady }) => {
     try {
       return await preview.build(async () => ({ url: await apiService.renderContractDraft(currentUser.id, deal.id, { ...payloadFor(cur), preview: true }, cur.templateId) }));
     } catch (e) {
-      if (!orPremium(e)) appAlert(e.message || t('common.error'));
+      if (!orPremium(e)) appAlert(serverErrorText(e, t, t('common.error')));
       return false;
     }
   };

@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { getAvatarClass } from '../../utils/roles';
 import { requiredEmailDomain } from '../../utils/emailDomain';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * How an agency verifies. Instagram is not offered here: a handle costs a
@@ -44,7 +45,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       setSentTo(email.trim());
       setStep('code');
     } catch (e) {
-      setError(e.message || t('verify.agentEmailFailed'));
+      setError(serverErrorText(e, t, t('verify.agentEmailFailed')));
     } finally {
       setBusy(false);
     }
@@ -60,7 +61,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       setStep('done');
       if (onVerified) onVerified();
     } catch (e) {
-      setError(e.message || t('verify.agentCodeFailed'));
+      setError(serverErrorText(e, t, t('verify.agentCodeFailed')));
     } finally {
       setBusy(false);
     }
@@ -74,7 +75,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       const res = await apiService.searchVouchCandidates(user.id, query.trim());
       setResults(res.artists || []);
     } catch (e) {
-      setError(e.message || t('verify.vouchSearchFailed'));
+      setError(serverErrorText(e, t, t('verify.vouchSearchFailed')));
     } finally {
       setBusy(false);
     }
@@ -88,7 +89,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       await apiService.requestVouch(user.id, artist.id);
       setAsked(artist);
     } catch (e) {
-      setError(e.message || t('verify.vouchRequestFailed'));
+      setError(serverErrorText(e, t, t('verify.vouchRequestFailed')));
     } finally {
       setBusy(false);
     }

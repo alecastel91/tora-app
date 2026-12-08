@@ -14,7 +14,7 @@ import { roleLabel } from '../../utils/roles';
 import TourPoster from '../common/TourPoster';
 import OfferFlow from '../common/OfferFlow';
 import { CalendarIcon, PlaneIcon, LocationIcon, HandshakeIcon, DollarIcon, TargetIcon, StarIcon, EyeIcon, SlidersIcon, HeartIcon } from '../../utils/icons';
-import { isVerificationGate, connectionLimitOf, requestFailureText } from '../../utils/errors';
+import { isVerificationGate, connectionLimitOf, requestFailureText, serverErrorText } from '../../utils/errors';
 import LimitReachedModal from '../common/LimitReachedModal';
 import apiService from '../../services/api';
 import LoadingGlobe from '../common/LoadingGlobe';
@@ -1275,7 +1275,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       }
     } catch (error) {
       console.error('Error creating tour:', error);
-      if (!isVerificationGate(error)) appAlert(error.message || t('tour.createTourFailed'));
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('tour.createTourFailed')));
     } finally {
       setTourBusy(false);
     }
@@ -1298,7 +1298,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       await apiService.setTourOffersClosed(tour.id, next);
       setMyTours((prev) => prev.map((x) => (x.id === tour.id ? { ...x, closedToOffers: next } : x)));
     } catch (error) {
-      appAlert(error.message || t('tour.updateFailed'));
+      appAlert(serverErrorText(error, t, t('tour.updateFailed')));
     } finally {
       setTourActionBusy(null);
     }

@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { serverErrorText } from '../../utils/errors';
 
 // The booking page's header photo, picked on the offer form. The image is
 // downscaled here and re-normalized by the server, like a News post image.
@@ -16,7 +17,7 @@ const EventPhotoPicker = ({ value, onChange, disabled = false }) => {
     try {
       onChange(await downscaleImageToDataUrl(file, { maxDimension: 1280, quality: 0.82 }));
     } catch (err) {
-      appAlert(err?.message || t('bookings.eventPhotoFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.eventPhotoFailed')));
     }
   };
 

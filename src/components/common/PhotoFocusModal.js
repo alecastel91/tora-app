@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { serverErrorText } from '../../utils/errors';
 
 /* Where the profile photo is anchored when a frame crops it (the phone
    header, the desktop banner, search cards). The member taps or drags on the
@@ -50,7 +51,7 @@ const PhotoFocusModal = ({ open, src, focus, onCancel, onSave }) => {
     try {
       await onSave(position);
     } catch (err) {
-      setError(err?.message || t('profile.uploadFailed'));
+      setError(serverErrorText(err, t, t('profile.uploadFailed')));
     } finally {
       setBusy(false);
     }

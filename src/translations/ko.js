@@ -1075,9 +1075,9 @@ const ko = {
       aiContracts: "과거 계약서 몇 개를 한 번만 올리면 TORA가 새 부킹마다 내 조항으로 계약서 초안을 만듭니다. 바로 수정하거나 말로 변경을 요청할 수 있습니다.",
       messaging: '모든 커넥션과 다이렉트 메시지: 거래 협상, 문서 공유, 세부 사항 확인을 하나의 스레드에서.',
       prioritySearch: '검색 결과에서 당신의 프로필이 더 높이 노출되어 적합한 사람이 먼저 당신을 찾습니다.',
-      sendLikes: '좋아요는 프로필에 대한 관심을 나타냅니다. 무료 회원은 하루 2회, 프리미엄은 제한이 없습니다.',
+      sendLikes: "좋아요는 프로필에 대한 관심을 나타냅니다. 무료 회원은 하루 2회, Monthly는 하루 5회, Yearly는 무제한입니다.",
       sendOffers: '요금, 날짜, 조건이 포함된 공식 부킹 오퍼. 무료 회원은 월 3회까지, 프리미엄은 무제한입니다.',
-      connectionRequests: '연결하고 다이렉트 메시지를 여는 요청. 무료 회원은 월 3회까지, 프리미엄은 무제한입니다.',
+      connectionRequests: "연결하고 다이렉트 메시지를 여는 요청. 무료 회원은 월 3회, Monthly는 월 10회, Yearly는 무제한입니다.",
     },
   },
 
@@ -1449,7 +1449,7 @@ const ko = {
     cancelTour: '투어 취소',
     closeToOffers: '오퍼 마감',
     reopenToOffers: '오퍼 재개',
-    fullyBooked: '예약 마감',
+    fullyBooked: '부킹 마감',
     updateFailed: '투어를 업데이트하지 못했습니다',
     tourOpportunitiesDesc: '내 지역에서 베뉴를 찾는 투어를 둘러보세요',
     noActiveTours: '진행 중인 투어가 없습니다',
@@ -2641,6 +2641,7 @@ const ko = {
     unblockFailed: '차단을 해제하지 못했습니다. 다시 시도해 주세요.',
   },
   common: {
+    notAvailable: "정보 없음",
     loading: '로딩 중...',
     error: '오류',
     retry: '다시 시도',
@@ -2937,6 +2938,7 @@ const ko = {
     official: "TORA · 공식",
     industryNews: '업계 뉴스',
     readOn: '{{source}}에서 읽기',
+    aiSummary: 'AI 요약',
     allAreas: '전체',
     areas: {
       asia: '아시아',
@@ -3019,7 +3021,7 @@ const ko = {
     calGigs: "확정된 공연",
     calTrips: "이동 일정",
     matMatching: "날짜가 맞는 상대",
-    matAlsoAvailable: "예약 가능",
+    matAlsoAvailable: "그 외 가능한 상대",
     matAlsoTravelling: "이동 예정",
     matOverlapTitle: "서로 비어 있는 날",
     matYou: "나",
@@ -3262,6 +3264,22 @@ const ko = {
     arrivalCardOptional: "입국 신고서(선택): {{name}}.",
     borderHeading: "입국 심사",
     border: "방문 입국은 관광과 업무 미팅에 해당하며 유료 공연은 포함되지 않습니다. 입국 심사관은 방문 목적을 묻고 장비, 계약서, 공개된 공연 정보를 확인할 수 있습니다. 입국 거부는 기록으로 남아 이후 여행에 영향을 줄 수 있으며, 일부 국가에서는 주최 측도 책임을 집니다.",
+  },
+
+  errors: {
+    notConnected: "먼저 이 회원과 연결하세요. 상대가 요청을 수락하면 다시 시도하세요.",
+    requestFromThem: "상대가 이미 요청을 보냈습니다. 요청 목록에서 상대의 요청을 수락해 연결하세요.",
+    depositOverFee: "계약금 합계는 부킹 금액을 초과할 수 없습니다.",
+    aiReadLimitDay: "오늘 AI 문서 읽기를 많이 사용했습니다. 내일 다시 시도하거나 직접 입력하세요.",
+    aiReadLimit: "최근 AI 문서 읽기를 많이 사용했습니다. 나중에 다시 시도하거나 직접 입력하세요.",
+    partyDeactivated: "상대 회원이 계정을 비활성화했습니다.",
+    tourClosedToOffers: "이 투어는 마감되어 더 이상 오퍼를 받지 않습니다.",
+    dealClosed: "이 부킹은 더 이상 넘길 수 없습니다.",
+    tooManyPending: "답변을 기다리는 요청이 이미 최대치입니다. 답변을 받은 후 다시 보내세요.",
+    agentPlanActive: "Agent 플랜에서는 모든 아티스트가 이미 활성 상태입니다.",
+    sameAccount: "에이전트는 같은 계정의 아티스트를 대리할 수 없습니다.",
+    sameAccountProfile: '같은 계정의 다른 프로필에는 좋아요나 요청을 보낼 수 없습니다.',
+    applicationPending: "이 역할에 대한 신청이 이미 검토 대기 중입니다.",
   },
 };
 

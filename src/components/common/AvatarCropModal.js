@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Cropper from 'react-easy-crop';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { serverErrorText } from '../../utils/errors';
 
 // Standard avatar adjust step: drag to recenter, slider/pinch to zoom, round
 // mask preview. Crops straight to the server's avatar size (512px) — the
@@ -64,7 +65,7 @@ const AvatarCropModal = ({ file, onCancel, onApply }) => {
       await onApply(blob);
     } catch (err) {
       // corrupt image / canvas failure — surface it instead of a silent UI
-      setCropError(err?.message || t('profile.uploadFailed'));
+      setCropError(serverErrorText(err, t, t('profile.uploadFailed')));
     } finally {
       setBusy(false);
     }

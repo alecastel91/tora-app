@@ -1,4 +1,5 @@
-import { formatTimestamp } from './dates';
+import { formatTimestamp } from './dates.js';
+import { isNetworkError } from './authErrors.js';
 
 // The identity gate answers with 403 { code: 'VERIFICATION_REQUIRED' }, and
 // api.js turns that into a global `tora:verification-required` event which
@@ -43,6 +44,15 @@ export function agentPlanErrorText(error, t, { self = false } = {}) {
   return null;
 }
 
+// An agent's own action that failed: the agent-plan rule, no connection, else
+// the screen's `fallback` text (the server's English never reaches the member).
+export function agentActionErrorText(error, t, fallback) {
+  return serverErrorText(error, t, fallback, { self: true });
+}
+
+// An artist draft taken over by the artist or erased meanwhile (server: routes/artistDrafts).
+export const isDraftGone = (error) => ['DRAFT_NOT_FOUND', 'DRAFT_CLAIMED'].includes(error?.response?.data?.code);
+
 // An agent's save that would change the link an artist was verified with:
 // 403 { code: 'VERIFIED_LINK_OWNER_ONLY', field }, and nothing was saved.
 // The sentence naming the link and the artist; null for any other error.
@@ -53,14 +63,46 @@ export function verifiedLinkText(error, t, name) {
 }
 
 // Why a connection request was refused, in the member's language: the
-// 90-day wait after a decline names the date; anything else is the screen's
-// own "try again" (fallbackKey).
-export function requestFailureText(error, t, fallbackKey = 'search.failedToSendRequest') {
+// 90-day wait after a decline names the date; they already sent one: the
+// member is pointed to theirs, in Requests. Null for any other error.
+function requestRefusalText(error, t) {
   const data = error?.response?.data;
   if (data?.code === 'REQUEST_COOLDOWN' && data.retryAt) {
     return t('search.requestCooldown', { date: formatTimestamp(data.retryAt, t('dateFormat.locale'), { hour: undefined, minute: undefined }) });
   }
-  return t(fallbackKey);
+  if (data?.code === 'REQUEST_FROM_THEM') return t('errors.requestFromThem');
+  return null;
+}
+
+// A failed connection request: the refusal reason above, else the screen's
+// own "try again" (fallbackKey).
+export function requestFailureText(error, t, fallbackKey = 'search.failedToSendRequest') {
+  return requestRefusalText(error, t) || t(fallbackKey);
+}
+
+// Any failed call, in the member's language. api.js always sets err.message
+// to the server's English, so `err.message || t(...)` never translated: only
+// the codes are trusted. Known codes get their own sentence; anything else is
+// `fallback`, the screen's already-translated text. `self` as in agentPlanErrorText.
+const SERVER_ERROR_KEYS = {
+  NOT_CONNECTED: 'errors.notConnected',
+  DEPOSIT_OVER_FEE: 'errors.depositOverFee',
+  PARTY_DEACTIVATED: 'errors.partyDeactivated',
+  TOUR_CLOSED_TO_OFFERS: 'errors.tourClosedToOffers',
+  DEAL_CLOSED: 'errors.dealClosed',
+  TOO_MANY_PENDING: 'errors.tooManyPending',
+  AGENT_PLAN_ACTIVE: 'errors.agentPlanActive',
+  SAME_ACCOUNT_REPRESENTATION: 'errors.sameAccount',
+  SAME_ACCOUNT: 'errors.sameAccountProfile',
+};
+export function serverErrorText(error, t, fallback, { self = false } = {}) {
+  if (isNetworkError(error)) return t('auth.checkConnection');
+  const data = error?.response?.data;
+  const code = data?.code || error?.code;
+  // `scope` (day | month) comes through the server's fail(); a missing one reads as "later".
+  if (code === 'AI_READ_LIMIT') return t(data?.scope === 'day' ? 'errors.aiReadLimitDay' : 'errors.aiReadLimit');
+  if (SERVER_ERROR_KEYS[code]) return t(SERVER_ERROR_KEYS[code]);
+  return agentPlanErrorText(error, t, { self }) || requestRefusalText(error, t) || fallback;
 }
 
 // Billing refusals (/billing/*) in the member's language. The server's text is

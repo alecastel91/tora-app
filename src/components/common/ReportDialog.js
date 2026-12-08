@@ -6,6 +6,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import { REPORT_REASONS, REPORT_TARGETS } from '../../utils/safety';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * The reason picker behind every Report in the app (App Review guideline 1.2).
@@ -43,7 +44,7 @@ const ReportDialog = ({ targetType = REPORT_TARGETS.PROFILE, targetId, name, tit
       showToast('safety.reportSent');
       onClose();
     } catch (err) {
-      appAlert(err.message || t('safety.reportFailed'));
+      appAlert(serverErrorText(err, t, t('safety.reportFailed')));
     } finally {
       setBusy(false);
     }

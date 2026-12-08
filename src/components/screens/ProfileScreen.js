@@ -45,6 +45,7 @@ import { networkSectionsForRole } from '../../utils/networkSections';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OwnProfilePage from '../desktop/OwnProfilePage';
 import AgencyBadge from '../common/AgencyBadge';
+import { serverErrorText } from '../../utils/errors';
 
 // --- Obsidian Neon redesign helpers (glassmorphism + crimson neon) ---
 const GridIcon = () => (
@@ -149,7 +150,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       refreshAccountUser?.();
     } catch (err) {
       setPendingDefault(null);
-      appAlert(err.message || t('common.error'));
+      appAlert(serverErrorText(err, t, t('common.error')));
     }
   };
   const multiProfile = userProfiles.length > 1;
@@ -353,7 +354,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       setShowProfileSwitcher(false);
     } catch (error) {
       console.error('Failed to delete profile:', error);
-      appAlert(error.message || t('profile.deleteFailed'));
+      appAlert(serverErrorText(error, t, t('profile.deleteFailed')));
     }
   };
 
@@ -688,8 +689,8 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
               />
             ) : (
               <div className="rounded-xl border border-dashed border-white/15 bg-[#070709] p-6 text-center">
-                <p className="text-sm text-white/50 mb-3">No artists added yet</p>
-                <button onClick={() => { closeSubScreens(); setShowRepresentedArtists(true); }} className="px-4 py-2 rounded-lg border border-white/15 text-white text-xs font-semibold uppercase tracking-wider hover:border-infrared/50 hover:text-infrared transition-colors">Add Artists</button>
+                <p className="text-sm text-white/50 mb-3">{t('roster.noArtistsYet')}</p>
+                <button onClick={() => { closeSubScreens(); setShowRepresentedArtists(true); }} className="px-4 py-2 rounded-lg border border-white/15 text-white text-xs font-semibold uppercase tracking-wider hover:border-infrared/50 hover:text-infrared transition-colors">{t('roster.addArtist')}</button>
               </div>
             )}
           </div>

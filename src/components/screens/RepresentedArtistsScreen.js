@@ -13,6 +13,7 @@ import apiService from '../../services/api';
 import { rosterUsage, isDormantArtist } from '../../utils/agentTiers';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { isDraftGone, serverErrorText } from '../../utils/errors';
 
 const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   const { t } = useLanguage();
@@ -60,7 +61,7 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
       const next = e.response?.data?.nextSwitchAt;
       appAlert(next
         ? t('agentPlan.switchTooSoon', { date: new Date(next).toLocaleDateString(t('dateFormat.locale')) })
-        : (e.message || t('common.error')));
+        : serverErrorText(e, t, t('common.error')));
     } finally {
       setSwitchingId(null);
     }
@@ -129,8 +130,8 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
       await reloadProfileData();
     } catch (error) {
       console.error('Error removing artist:', error);
-      // The artist took the profile over meanwhile: it is theirs now, and stays.
-      if (error?.response?.data?.code === 'DRAFT_CLAIMED') {
+      // The artist took the profile over (or it was erased) meanwhile: not the agent's to delete any more.
+      if (isDraftGone(error)) {
         appAlert(t('drafts.gone'));
         refreshRoster();
       } else appAlert(t('roster.failedToRemove'));

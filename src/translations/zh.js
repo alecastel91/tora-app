@@ -1075,9 +1075,9 @@ const zh = {
       aiContracts: "上传几份过去的合同一次，TORA 会用你自己的条款为每个新演出起草合同，可直接编辑或用文字请求修改。",
       messaging: '与任何人脉直接消息：洽谈合作、共享文件、在同一会话中确认细节。',
       prioritySearch: '你的资料在搜索结果中排名更靠前，让合适的人先找到你。',
-      sendLikes: '点赞表示对某个资料感兴趣。免费会员每天2次；高级会员取消限制。',
+      sendLikes: "点赞表示对某个资料感兴趣。免费会员每天2次，Monthly 每天5次，Yearly 不限次数。",
       sendOffers: '包含费用、日期和条款的正式演出邀约。免费会员每月可发3次；高级会员无限。',
-      connectionRequests: '建立联系并开启私信的请求。免费会员每月3次；高级会员无限。',
+      connectionRequests: "建立联系并开启私信的请求。免费会员每月3次，Monthly 每月10次，Yearly 不限次数。",
     },
   },
 
@@ -2641,6 +2641,7 @@ const zh = {
     unblockFailed: '解除拉黑失败，请重试。',
   },
   common: {
+    notAvailable: "不可用",
     loading: '加载中...',
     error: '错误',
     retry: '重试',
@@ -2937,6 +2938,7 @@ const zh = {
     official: "TORA · 官方",
     industryNews: '行业新闻',
     readOn: '在 {{source}} 阅读',
+    aiSummary: 'AI 摘要',
     allAreas: '全部',
     areas: {
       asia: '亚洲',
@@ -3262,6 +3264,22 @@ const zh = {
     arrivalCardOptional: "入境卡（可选）：{{name}}。",
     borderHeading: "入境检查",
     border: "访客入境适用于旅游和商务会谈，不包括有偿演出。边检人员可能询问出行目的，并查看设备、合同和公开的演出信息。被拒入境会留下记录，可能影响今后出行；在一些国家，主办方也要承担责任。",
+  },
+
+  errors: {
+    notConnected: "请先与该会员建立联系。对方接受你的请求后，再试一次。",
+    requestFromThem: "对方已经向你发送了请求。请在“请求”中接受对方的请求以建立联系。",
+    depositOverFee: "定金总额不能超过演出费用。",
+    aiReadLimitDay: "你今天已多次使用 AI 文档读取。请明天再试，或手动填写。",
+    aiReadLimit: "你最近已多次使用 AI 文档读取。请稍后再试，或手动填写。",
+    partyDeactivated: "对方会员已停用其账户。",
+    tourClosedToOffers: "此巡演已满档，不再接受新的演出邀约。",
+    dealClosed: "此演出已无法再移交。",
+    tooManyPending: "你等待回复的请求已达上限。请等对方回复后再发送新的请求。",
+    agentPlanActive: "在 Agent 方案下，所有艺人均已处于活跃状态。",
+    sameAccount: "经纪人不能代理同一账户下的艺人。",
+    sameAccountProfile: '不能给同一账户下的其他资料点赞或发送请求。',
+    applicationPending: "你已有一个该角色的申请正在等待审核。",
   },
 };
 

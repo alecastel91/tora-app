@@ -10,6 +10,7 @@ import usePdfPreview from '../../hooks/usePdfPreview';
 import { appAlert } from '../../utils/dialogs';
 import { TemplatePicker, usableTemplates } from './TemplatesSection';
 import DocModal from './DocModal';
+import { serverErrorText } from '../../utils/errors';
 
 // The deal's own currency, whatever it is (money.js formats only the three
 // billing currencies TORA charges in).
@@ -97,7 +98,7 @@ const IssueInvoiceForm = ({ isOpen, deal, currentUser, onClose, onIssued }) => {
   useEffect(() => {
     if (!isOpen || !deal?.id || !currentUser?.id || !templateId) return;
     build({ profileId: currentUser.id, dealId: deal.id, kind, templateId })
-      .catch((e) => { if (!orSetup(e)) appAlert(e.message || t('common.error')); });
+      .catch((e) => { if (!orSetup(e)) appAlert(serverErrorText(e, t, t('common.error'))); });
   }, [isOpen, deal?.id, kind, templateId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Free the PDF blob when the modal closes (it stays mounted with isOpen=false).

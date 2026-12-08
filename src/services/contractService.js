@@ -1,3 +1,4 @@
+import apiService from './api';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5002/api';
 
 /**
@@ -25,42 +26,8 @@ export const uploadDocument = async (file, profileId, token) => {
     body: formData
   });
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to upload document');
-  }
-
-  return response.json();
-};
-
-/**
- * Upload a contract PDF for a deal
- * @param {File} file - The PDF file to upload
- * @param {string} dealId - The deal ID
- * @param {string} profileId - The profile ID uploading the contract
- * @param {string} token - Authentication token
- * @returns {Promise<Object>} Upload response with contract metadata
- */
-export const uploadContract = async (file, dealId, profileId, token) => {
-  const formData = new FormData();
-  formData.append('contract', file);
-  formData.append('dealId', dealId);
-  formData.append('profileId', profileId);
-
-  const response = await fetch(`${API_URL}/contracts/upload`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`
-    },
-    body: formData
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to upload contract');
-  }
-
-  return response.json();
+  // The app's own error handling: codes, verification gate, expired session.
+  return apiService.handleResponse(response);
 };
 
 /**
@@ -147,7 +114,6 @@ export const downloadSignedContract = (filename, profileId, token) => {
 
 export default {
   uploadDocument,
-  uploadContract,
   getContractFileUrl,
   signContract,
   trackContractView,

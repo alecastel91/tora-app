@@ -38,6 +38,20 @@ const BANNED = {
     [/\bpodes\b|\bqueres\b|\btens\b/i, 'pode/quer/tem — pt-BR uses você'],
     [/(^|[^A-Za-zÀ-ÿ])és([^A-Za-zÀ-ÿ]|$)/i, 'é — pt-BR uses você'],
   ],
+  zh: [
+    [/报价/, '演出邀约 / 邀约 (an offer, not a price quote)'],
+    [/预订/, '演出 (预订 reads as a consumer reservation)'],
+  ],
+  // Optional third element: key paths where the term is right (예약 = "reserved" link).
+  ko: [
+    [/예약/, '부킹 / 오퍼 / 섭외 (예약 reads as a consumer reservation)', /(^|\.)slugReserved$/],
+  ],
+  it: [
+    [/\bla booking\b/i, 'il booking'],
+  ],
+  fr: [
+    [/(^|[^\p{L}])(t['’](?=\p{L})|(tu|te|toi|ton|ta|tes)(?=[^\p{L}]|$))/iu, 'the vous form (vous / votre / vos)'],
+  ],
 };
 
 // Must survive untranslated in every locale that mentions them.
@@ -86,8 +100,8 @@ const vars = (s) => (s.match(/\{\{\w+\}\}/g) || []).sort().join(',');
       if (en && vars(en) !== vars(v)) {
         problems.push(`${l}: {{var}} mismatch at ${k} — en[${vars(en)}] vs ${l}[${vars(v)}]`);
       }
-      for (const [re, fix] of BANNED[l] || []) {
-        if (re.test(v)) problems.push(`${l}: banned term at ${k} → use ${fix}\n      "${v.slice(0, 90)}"`);
+      for (const [re, fix, allowedAt] of BANNED[l] || []) {
+        if (re.test(v) && !allowedAt?.test(k)) problems.push(`${l}: banned term at ${k} → use ${fix}\n      "${v.slice(0, 90)}"`);
       }
       for (const b of BRAND) {
         // if English used the brand term here, the translation must keep it

@@ -4,8 +4,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { showToast } from '../../utils/toast';
 import { appConfirm, copyText } from '../../utils/dialogs';
-import { agentPlanErrorText } from '../../utils/errors';
-import { isNetworkError } from '../../utils/authErrors';
+import { agentActionErrorText, isDraftGone } from '../../utils/errors';
 
 /* An artist profile the agent builds before the artist is on TORA (backend
    utils/artistDrafts). Without `artist` it starts by asking for the name and
@@ -46,9 +45,8 @@ const errorText = (e, t) => {
   }
   const key = ERROR_KEYS[data?.code];
   if (key) return t(key);
-  return agentPlanErrorText(e, t, { self: true }) || t(isNetworkError(e) ? 'auth.checkConnection' : 'common.error');
+  return agentActionErrorText(e, t, t('common.error'));
 };
-const isGone = (e) => ['DRAFT_NOT_FOUND', 'DRAFT_CLAIMED'].includes(e?.response?.data?.code);
 
 const ArtistDraftSheet = ({ agentProfileId, artist: givenArtist = null, onCreated, onManage, onRosterFull, onGone, onClose }) => {
   const { t } = useLanguage();
@@ -64,7 +62,7 @@ const ArtistDraftSheet = ({ agentProfileId, artist: givenArtist = null, onCreate
   const artistId = artist?.profileId || artist?.id;
 
   const fail = (e) => {
-    if (isGone(e)) onGone?.();
+    if (isDraftGone(e)) onGone?.();
     setError(errorText(e, t));
   };
 
@@ -118,7 +116,9 @@ const ArtistDraftSheet = ({ agentProfileId, artist: givenArtist = null, onCreate
     run('email', async () => {
       const r = await apiService.emailDraftInvite(artistId, agentProfileId, email.trim());
       setInvite(r.invite);
-      setNote(r.sent ? t('drafts.emailSent', { email: r.invite.email }) : t('drafts.emailNotSent'));
+      // A new address sends the profile back to TORA's review (the review card says so): no email yet.
+      if (r.invite?.stage === 'in_review') setNote('');
+      else setNote(r.sent ? t('drafts.emailSent', { email: r.invite.email }) : t('drafts.emailNotSent'));
     });
   };
 

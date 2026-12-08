@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { appAlert } from '../utils/dialogs';
 import { showToast } from '../utils/toast';
+import { serverErrorText } from '../utils/errors';
 
 /**
  * The member's document templates (invoices or contracts): list, add from a
@@ -27,7 +28,7 @@ export default function useDocumentTemplates({ profileId, api, toasts }) {
   const act = async (label, fn) => {
     if (busyRef.current) return null;
     busyRef.current = label; setBusy(label);
-    try { return await fn(); } catch (err) { appAlert(err.message || t('common.error')); return null; } finally { busyRef.current = null; setBusy(null); }
+    try { return await fn(); } catch (err) { appAlert(serverErrorText(err, t, t('common.error'))); return null; } finally { busyRef.current = null; setBusy(null); }
   };
 
   /** Add from file(s) (kind 'file' or 'basic') or a blank basic layout (kind 'blank'). */

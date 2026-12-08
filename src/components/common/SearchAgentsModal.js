@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OverlayPortal from './OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText, connectionLimitOf, agentPlanErrorText } from '../../utils/errors';
+import { isVerificationGate, requestFailureText, connectionLimitOf, serverErrorText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import LimitReachedModal from './LimitReachedModal';
 import { CloseIcon } from '../../utils/icons';
@@ -316,7 +316,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
 
     } catch (error) {
       console.error('Error in handleSendRequest:', error);
-      if (!isVerificationGate(error)) appAlert(agentPlanErrorText(error, t) || error.message || t('auth.somethingWentWrong'));
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('auth.somethingWentWrong')));
     } finally {
       setSending(false);
     }

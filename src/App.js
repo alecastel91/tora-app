@@ -1464,7 +1464,7 @@ function App() {
               )}
               <div className="settings-item">
                 <span>{t('settings.email')}</span>
-                <span className="settings-value">{accountUser?.email || user?.email || 'Not available'}</span>
+                <span className="settings-value">{accountUser?.email || user?.email || t('common.notAvailable')}</span>
               </div>
               <button className="btn btn-outline btn-change-password" onClick={() => setShowPasswordChange(true)}>{t('settings.changePassword')}</button>
             </div>

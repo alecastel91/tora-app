@@ -19,7 +19,7 @@ import FillWithClaudeSheet from '../common/FillWithClaude';
 import { TRAVEL_ENABLED } from '../../utils/travelFlag';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { FocusIcon } from '../common/PhotoFocusModal';
-import { agentPlanErrorText, verifiedLinkText } from '../../utils/errors';
+import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../utils/errors';
 import { agentWording } from '../../utils/agentWording';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
@@ -193,7 +193,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
       // exact duplicates skipped — photos double as stable React keys
       setPhotos((prev) => (prev.length >= MAX_PROFILE_PHOTOS || prev.includes(dataUrl) ? prev : [...prev, dataUrl]));
     } catch (err) {
-      appAlert(err.message || t('editProfile.saveFailed'));
+      appAlert(serverErrorText(err, t, t('editProfile.saveFailed')));
     }
   };
 
@@ -384,7 +384,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
     } catch (err) {
       console.error('Failed to save profile:', err);
       console.error('Error details:', { message: err.message, stack: err.stack });
-      setError(verifiedLinkText(err, t, user?.name || '') || agentPlanErrorText(err, t, { self: true }) || err.message || t('editProfile.saveFailed'));
+      setError(verifiedLinkText(err, t, user?.name || '') || agentActionErrorText(err, t, t('editProfile.saveFailed')));
       setSaving(false);
     }
   };

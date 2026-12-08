@@ -3,6 +3,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * "Someone from your agency is already on TORA." Shown on the Profile tab
@@ -30,7 +31,7 @@ const AgencyJoinPrompt = ({ userId }) => {
   const join = async () => {
     if (busy) return;
     setBusy(true);
-    try { await apiService.requestToJoinOrganisation(); showToast('agency.requestSent'); setS(null); } catch (e) { appAlert(e.message || t('common.error')); } finally { setBusy(false); }
+    try { await apiService.requestToJoinOrganisation(); showToast('agency.requestSent'); setS(null); } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); } finally { setBusy(false); }
   };
 
   return (

@@ -15,11 +15,11 @@ TORA App SQL is the PostgreSQL-compatible React frontend for the TORA platform, 
 ## Deployment Topology (as of April 12, 2026)
 
 **Local dev** → `localhost:3002` → `localhost:5002` → Supabase Project 1 (`kujkzoaobkpqnbtpskpo`)
-**Production** → `tora-app-five.vercel.app` → Railway (`tora-backend-production.up.railway.app`) → Supabase Project 2 (`jzhrtaivrfegxbvpkfjg`)
+**Production** → `tora-app-five.vercel.app` → Railway (`tora-backend-production.up.railway.app`) → Supabase TORA Prod SG (`zxalygiumroevtuajrqo`, Singapore, since 2026-12-04; the old Mumbai project `jzhrtaivrfegxbvpkfjg` is frozen and will be deleted)
 
 Vercel env vars (Production scope):
 - `VITE_API_URL` = `https://tora-backend-production.up.railway.app/api`
-- `VITE_SUPABASE_URL` = `https://jzhrtaivrfegxbvpkfjg.supabase.co`
+- `VITE_SUPABASE_URL` = `https://zxalygiumroevtuajrqo.supabase.co`
 - `VITE_SUPABASE_ANON_KEY` = Project 2 anon key
 
 Local `.env` is for local dev only — it points at Project 1. The two stacks are fully isolated (different JWT_SECRETs, different databases). Test users on local don't exist on production and vice versa.

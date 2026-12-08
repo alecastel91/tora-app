@@ -5,6 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import { formatEventDate } from '../../utils/dates';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * "Found in your calendar": the gigs and trips TORA recognised in the
@@ -34,7 +35,7 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
       const r = await apiService.decideCalendarEvent(profileId, it.id, body);
       showToast(action === 'confirm' ? (e.kind === 'TRAVEL' ? 'calendarSync.tripAdded' : 'calendarSync.gigAdded') : 'calendarSync.dismissed');
       onDecided(r);
-    } catch (err) { appAlert(err.message || t('common.error')); } finally { setBusyId(null); }
+    } catch (err) { appAlert(serverErrorText(err, t, t('common.error'))); } finally { setBusyId(null); }
   };
 
   // Calendar days ('YYYY-MM-DD') in the app language, never raw ISO.

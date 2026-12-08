@@ -18,6 +18,7 @@ import CalendarDaySheet from '../common/CalendarDaySheet';
 import useCalendarSettings from '../../hooks/useCalendarSettings';
 import useExternalEvents, { announceEventsChanged } from '../../hooks/useExternalEvents';
 import useLiveDeals from '../../hooks/useLiveDeals';
+import { serverErrorText } from '../../utils/errors';
 
 /**
  * Own availability + travel schedule. With `targetProfile` (an agent editing a
@@ -207,7 +208,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const recogniseNow = async () => {
     if (recognising) return;
     setRecognising(true);
-    try { await apiService.classifyCalendar(ownerId); eventsChanged(); } catch (e) { appAlert(e.message || t('common.error')); } finally { setRecognising(false); }
+    try { await apiService.classifyCalendar(ownerId); eventsChanged(); } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); } finally { setRecognising(false); }
   };
   // A decision came back with the target profile's new dates and trips: if
   // that is the calendar on screen, mirror it at once (and into the context).

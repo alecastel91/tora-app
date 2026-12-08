@@ -2,6 +2,7 @@ import apiService from '../services/api';
 import { appAlert, appConfirm } from './dialogs';
 import { showToast } from './toast';
 import { BLOCK_EFFECT_KEYS } from './safety';
+import { serverErrorText } from './errors';
 
 /**
  * Block / unblock a person, confirmation copy included.
@@ -32,7 +33,7 @@ export async function confirmBlock(profile, t) {
     showToast('safety.blockDone', { name: profile.name });
     return true;
   } catch (err) {
-    appAlert(err.message || t('safety.blockFailed'));
+    appAlert(serverErrorText(err, t, t('safety.blockFailed')));
     return false;
   }
 }
@@ -45,7 +46,7 @@ export async function confirmUnblock(profile, t) {
     announceBlocks(profile.userId, false);
     return true;
   } catch (err) {
-    appAlert(err.message || t('safety.unblockFailed'));
+    appAlert(serverErrorText(err, t, t('safety.unblockFailed')));
     return false;
   }
 }

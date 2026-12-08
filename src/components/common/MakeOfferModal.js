@@ -6,7 +6,7 @@ import { CURRENCY_OPTIONS } from './CurrencyOptions';
 import ReactDOM from 'react-dom';
 import { appAlert } from '../../utils/dialogs';
 import { PERFORMANCE_TYPES, performanceTypeLabel } from '../../utils/dealStatus';
-import { isNotConnected, isVerificationGate, agentPlanErrorText } from '../../utils/errors';
+import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import CitySearch from './CitySearch';
@@ -494,7 +494,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
         const text = t('offer.viaAgentOnly', { name: recipientProfile?.name });
         if (onAgentOnly) { appAlert(text); onAgentOnly(); } else setError(text);
       } else if (code !== 'OFFER_LIMIT' && !isVerificationGate(err)) {
-        setError(agentPlanErrorText(err, t, { self: currentUser?.role === 'AGENT' }) || err.message || t('offer.createFailed'));
+        setError(serverErrorText(err, t, t('offer.createFailed'), { self: currentUser?.role === 'AGENT' }));
       }
       setLoading(false);
     }

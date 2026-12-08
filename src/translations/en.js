@@ -975,9 +975,9 @@ const en = {
       aiContracts: "Upload a few of your past contracts once; TORA drafts each new booking's contract from your own clauses, editable in place or by asking for a change in words.",
       messaging: 'Direct messaging with any connection: negotiate deals, share documents and confirm details in one thread.',
       prioritySearch: 'Your profile ranks higher in search results, so the right people find you first.',
-      sendLikes: 'A like signals interest in a profile. Free members get 2 a day; premium removes the limit.',
+      sendLikes: "A like signals interest in a profile. Free members get 2 a day, Monthly 5 a day, and Yearly is unlimited.",
       sendOffers: 'A formal booking offer with fee, date and terms. Free members can send 3 a month; premium is unlimited.',
-      connectionRequests: 'Requests to connect and open direct messaging. Free members get 3 a month; premium is unlimited.',
+      connectionRequests: "Requests to connect and open direct messaging. Free members get 3 a month, Monthly 10 a month, and Yearly is unlimited.",
     },
     total: 'Total',
     paymentMethod: 'Payment Method',
@@ -2650,6 +2650,7 @@ const en = {
     unblockFailed: 'We could not unblock this member. Please try again.',
   },
   common: {
+    notAvailable: "Not available",
     loading: 'Loading...',
     error: 'Error',
     retry: 'Retry',
@@ -2946,6 +2947,7 @@ const en = {
     official: "TORA · Official",
     industryNews: 'Industry news',
     readOn: 'Read on {{source}}',
+    aiSummary: 'AI summary',
     allAreas: 'All',
     areas: {
       asia: 'Asia',
@@ -3271,6 +3273,22 @@ const en = {
     arrivalCardOptional: "Arrival card, optional: {{name}}.",
     borderHeading: "At the border",
     border: "A visitor entry covers tourism and business meetings, not paid performing. Border officers can ask what the trip is for and may look at equipment, contracts and public gig listings. A refused entry is recorded and can affect future travel, and in some countries the organiser is liable too.",
+  },
+
+  errors: {
+    notConnected: "Connect with this member first. Once they accept your request, try again.",
+    requestFromThem: "They already sent you a request. Accept theirs in Requests to connect.",
+    depositOverFee: "Deposits together cannot exceed the booking fee.",
+    aiReadLimitDay: "You've used the AI document reader a lot today. Try again tomorrow, or fill it in by hand.",
+    aiReadLimit: "You've used the AI document reader a lot lately. Try again later, or fill it in by hand.",
+    partyDeactivated: "The other member has deactivated their account.",
+    tourClosedToOffers: "This tour is fully booked and no longer taking offers.",
+    dealClosed: "This booking can no longer be handed over.",
+    tooManyPending: "You already have the most requests allowed waiting for an answer. Wait for a reply before sending another.",
+    agentPlanActive: "Every artist is already active on the Agent plan.",
+    sameAccount: "An agent cannot represent an artist on the same account.",
+    sameAccountProfile: "You can't like or send a request to another profile on your own account.",
+    applicationPending: "You already have an application waiting for this role.",
   },
 };
 

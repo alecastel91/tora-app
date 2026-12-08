@@ -4,6 +4,8 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { roleLabel, ROLES } from '../../utils/roles';
 import CitySearch from '../common/CitySearch';
 import { useAppContext } from '../../contexts/AppContext';
+import { serverErrorText } from '../../utils/errors';
+import apiService from '../../services/api';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -145,15 +147,16 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         body: JSON.stringify(body),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || data.message || t('addProfile.submitFailed'));
-      }
+      // Shared error handling: verification gate, dead session, beta report context.
+      await apiService.handleResponse(response);
 
       setSubmitted(true);
     } catch (err) {
-      setError(err.message || t('auth.somethingWentWrong'));
+      // 409 = an application for this role is already waiting (server: routes/invitations.js).
+      // ROLE_TAKEN (also a 409): the account already has this role.
+      setError(err.response?.status === 409 && !err.response.data?.code
+        ? t('errors.applicationPending')
+        : serverErrorText(err, t, t(err.response ? 'addProfile.submitFailed' : 'auth.somethingWentWrong')));
     } finally {
       setLoading(false);
     }

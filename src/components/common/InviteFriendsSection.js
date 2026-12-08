@@ -4,6 +4,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import InlineDrawer from './InlineDrawer';
 import { betaUi } from '../../beta/tasks-strings';
+import { serverErrorText } from '../../utils/errors';
 
 const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'];
 const IS_BETA = import.meta.env.VITE_TORA_ENV === 'beta';
@@ -47,7 +48,7 @@ const InviteFriendsSection = () => {
       setSent(true);
       load();
     } catch (e) {
-      setError(e.message || t('referrals.sendFailed'));
+      setError(serverErrorText(e, t, t('referrals.sendFailed')));
     } finally {
       setBusy(false);
     }

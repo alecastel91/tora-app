@@ -19,6 +19,7 @@ import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { NO_EXTRAS, isDescription, localToday, extrasParams, extraChips, fitAnswer, askNotes } from '../../utils/describedSearch';
+import { serverErrorText } from '../../utils/errors';
 
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
 
@@ -191,7 +192,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   const onOpenProfile = (p) => { setShowFilters(false); openProfile(p); };
 
   const like = async (p) => {
-    try { await toggleLike(p.id, p); } catch (e) { appAlert(e.message || t('common.error')); }
+    try { await toggleLike(p.id, p); } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); }
   };
 
   // The preview follows the clicked row; until then (or once it is filtered

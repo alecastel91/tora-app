@@ -33,6 +33,7 @@ import { appAlert, appConfirm } from '../../utils/dialogs';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { tabFor, dealDayKey } from '../desktop/dealRow';
+import { serverErrorText } from '../../utils/errors';
 
 function validatePaymentProof(file, t) {
   if (!file) return t('bookings.proofRequired');
@@ -289,7 +290,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       onActionCountChange?.(new Set((actionData?.items || []).map((i) => i?.target?.params?.dealId).filter(Boolean)).size);
     } catch (err) {
       console.error('Error fetching deals:', err);
-      setError(err.message || t('bookings.loadFailed'));
+      setError(serverErrorText(err, t, t('bookings.loadFailed')));
     } finally {
       setLoading(false);
     }
@@ -357,7 +358,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error accepting deal:', err);
-      appAlert(err.message || t('chat.failedToAcceptOffer'));
+      appAlert(serverErrorText(err, t, t('chat.failedToAcceptOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -374,7 +375,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error confirming event venue:', err);
-      appAlert(err.message || t('bookings.venueConsentFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.venueConsentFailed')));
     } finally {
       setActionBusy(false);
     }
@@ -389,7 +390,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error declining event venue:', err);
-      appAlert(err.message || t('bookings.venueConsentFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.venueConsentFailed')));
     } finally {
       setActionBusy(false);
     }
@@ -412,7 +413,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error declining deal:', err);
-      appAlert(err.message || t('chat.failedToDeclineOffer'));
+      appAlert(serverErrorText(err, t, t('chat.failedToDeclineOffer')));
       setDealToDecline(null);
       setDeclineReason('');
     } finally {
@@ -432,7 +433,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error completing booking:', err);
-      appAlert(err.message || t('bookings.completeFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.completeFailed')));
     } finally {
       setActionBusy(false);
     }
@@ -455,7 +456,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error cancelling booking:', err);
-      appAlert(err.message || t('bookings.cancelFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.cancelFailed')));
       setDealToCancel(null);
       setCancelReason('');
     } finally {
@@ -476,7 +477,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       fetchDeals();
     } catch (err) {
       console.error('Error settling payment:', err);
-      appAlert(err.message || t('bookings.settleFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.settleFailed')));
       setDealToSettle(null);
       setSettleNote('');
     } finally {
@@ -493,7 +494,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       fetchDeals();
     } catch (err) {
       console.error('Error deleting deal:', err);
-      appAlert(err.message || t('bookings.deleteOfferFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.deleteOfferFailed')));
       setDealToDelete(null);
     } finally {
       setActionBusy(false);
@@ -512,7 +513,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       appAlert(t('bookings.contractWithdrawnSuccess'));
     } catch (err) {
       console.error('Error withdrawing contract:', err);
-      appAlert(err.message || t('bookings.withdrawFailed'));
+      appAlert(serverErrorText(err, t, t('bookings.withdrawFailed')));
       setDealToWithdraw(null);
       setShowWithdrawConfirmation(false);
     } finally {
@@ -947,7 +948,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                             await apiService.skipContract(deal.id, currentUser.id);
                             fetchDeals();
                           } catch (err) {
-                            appAlert(err.message || t('chat.failedToSkipContract'));
+                            appAlert(serverErrorText(err, t, t('chat.failedToSkipContract')));
                           } finally {
                             setActionBusy(false);
                           }
@@ -1342,7 +1343,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
         }
         fetchDeals();
       } catch (err) {
-        appAlert(err.message || t('chat.failedToSkipDocuments'));
+        appAlert(serverErrorText(err, t, t('chat.failedToSkipDocuments')));
       } finally {
         setActionBusy(false);
       }
@@ -1356,7 +1357,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
         await apiService.unskipContract(deal.id, currentUser.id);
         fetchDeals();
       } catch (err) {
-        appAlert(err.message || t('chat.failedToUnskipContract'));
+        appAlert(serverErrorText(err, t, t('chat.failedToUnskipContract')));
       } finally {
         setActionBusy(false);
       }
@@ -1910,7 +1911,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             </div>
             <div className="delete-modal-content">
               <p>{t('bookings.deleteOfferConfirm')}</p>
-              <p className="delete-modal-warning">This action cannot be undone.</p>
+              <p className="delete-modal-warning">{t('profile.cannotBeUndone')}</p>
             </div>
             <div className="delete-modal-actions">
               <button
@@ -2317,7 +2318,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                         setPaymentProofFile(null);
                         fetchDeals();
                       } catch (err) {
-                        appAlert(err.message || t('bookings.updatePaymentFailed'));
+                        appAlert(serverErrorText(err, t, t('bookings.updatePaymentFailed')));
                       } finally {
                         setActionBusy(false);
                       }
@@ -2355,7 +2356,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       setPaymentProofFile(null);
                       fetchDeals();
                     } catch (err) {
-                      appAlert(err.message || t('bookings.updatePaymentFailed'));
+                      appAlert(serverErrorText(err, t, t('bookings.updatePaymentFailed')));
                     } finally {
                       setActionBusy(false);
                     }
@@ -2457,7 +2458,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               fetchDeals();
               appAlert(t('chat.contractSignedSuccess'));
             } catch (err) {
-              throw new Error(err.message || t('chat.failedToSignContract'));
+              throw new Error(serverErrorText(err, t, t('chat.failedToSignContract')));
             }
           }}
         />
@@ -2490,7 +2491,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               fetchDeals();
               appAlert(t('chat.contractSentAndSignedSuccess'));
             } catch (err) {
-              throw new Error(err.message || t('chat.failedToSendAndSignContract'));
+              throw new Error(serverErrorText(err, t, t('chat.failedToSendAndSignContract')));
             }
           }}
         />
@@ -2589,7 +2590,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                         setDepositHistoryDeal(updated.deal || depositHistoryDeal);
                         fetchDeals();
                       } catch (err) {
-                        appAlert(err.message || t('bookings.confirmReceiptFailed'));
+                        appAlert(serverErrorText(err, t, t('bookings.confirmReceiptFailed')));
                       } finally {
                         setActionBusy(false);
                       }
@@ -2612,7 +2613,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                         setDepositHistoryDeal(updated.deal || depositHistoryDeal);
                         fetchDeals();
                       } catch (err) {
-                        appAlert(err.message || t('bookings.confirmReceiptFailed'));
+                        appAlert(serverErrorText(err, t, t('bookings.confirmReceiptFailed')));
                       } finally {
                         setActionBusy(false);
                       }

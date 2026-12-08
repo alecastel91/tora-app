@@ -5,6 +5,7 @@ import apiService from '../../services/api';
 import { uploadDocument } from '../../services/contractService';
 import { DOC_CATEGORIES, categoryStatus } from '../../utils/documentCategories';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { agentActionErrorText, serverErrorText } from '../../utils/errors';
 
 const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated }) => {
   const { t } = useLanguage();
@@ -101,7 +102,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                                 })(),
                               });
                             } catch (err) {
-                              appAlert(err.message || t('docs.resetFailed'));
+                              appAlert(serverErrorText(err, t, t('docs.resetFailed')));
                             } finally {
                               setActionBusy(false);
                             }
@@ -200,7 +201,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                           setLocalDeal(nextDeal);
                           if (onDealUpdated) onDealUpdated(nextDeal);
                         } catch (err) {
-                          appAlert(err.message || t('docs.shareFailed'));
+                          appAlert(serverErrorText(err, t, t('docs.shareFailed')));
                         } finally {
                           setActionBusy(false);
                         }
@@ -268,7 +269,7 @@ const UploadOnlyPicker = ({ category, actionBusy, profileId, onUploaded }) => {
         storagePath: result.storagePath,
       });
     } catch (err) {
-      setError(err.message || t('docs.uploadFailed'));
+      setError(agentActionErrorText(err, t, t('docs.uploadFailed')));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';

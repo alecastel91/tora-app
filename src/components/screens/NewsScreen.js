@@ -6,7 +6,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import LoadError from '../common/LoadError';
 import { getAvatarClass } from '../../utils/roles';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, serverErrorText } from '../../utils/errors';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { HeartIcon, MessageIcon, PlaneIcon, HandshakeIcon, ImageIcon, CloseIcon } from '../../utils/icons';
 import { downscaleImageToDataUrl } from '../../utils/image';
@@ -112,7 +112,8 @@ const NewsStory = ({ post, t }) => {
         <div className="text-[15px] font-semibold leading-snug text-white">{d.headline}</div>
         {post.text && <p className="m-0 mt-1.5 text-[13px] leading-relaxed text-white/70">{post.text}</p>}
         <div className="mt-2 text-[10px] font-tech uppercase tracking-[0.12em] text-white/40">
-          {t('news.readOn', { source: d.source || domain })}
+          {/* The summary is Claude's, from the source's headline and teaser: say so. */}
+          {t('news.aiSummary')} · {t('news.readOn', { source: d.source || domain })}
         </div>
       </div>
     </a>
@@ -218,7 +219,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       }
       setEditing(null);
     } catch (e) {
-      appAlert(e.message || t('news.editFailed'));
+      appAlert(serverErrorText(e, t, t('news.editFailed')));
     }
   };
   const busyRef = useRef(false);
@@ -318,7 +319,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       setComposerOpen(false);
       setDraftImage(null);
     } catch (e) {
-      if (!isVerificationGate(e)) appAlert(e.message || t('news.postFailed'));
+      if (!isVerificationGate(e)) appAlert(serverErrorText(e, t, t('news.postFailed')));
     } finally {
       setPosting(false);
     }
@@ -335,7 +336,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       setDraftImage(dataUrl);
     } catch (err) {
       console.error('Image pick failed:', err);
-      appAlert(err?.message || t('news.postFailed'));
+      appAlert(serverErrorText(err, t, t('news.postFailed')));
     }
   };
 
@@ -380,7 +381,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
       bumpPostCount(post.id, 'commentsCount', 1);
     } catch (e) {
-      if (!isVerificationGate(e)) appAlert(e.message || t('news.commentFailed'));
+      if (!isVerificationGate(e)) appAlert(serverErrorText(e, t, t('news.commentFailed')));
     }
   };
 
@@ -397,7 +398,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       patchComments(post.id, (list) => list.filter((c) => c.id !== comment.id)); // no-op if the thread was closed meanwhile
       bumpPostCount(post.id, 'commentsCount', -1);
     } catch (e) {
-      appAlert(e.message || t('news.deleteCommentFailed'));
+      appAlert(serverErrorText(e, t, t('news.deleteCommentFailed')));
     }
   };
 
@@ -409,7 +410,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       await apiService.deletePost(post.id, user.id);
       patchPosts((prev) => prev.filter((p) => p.id !== post.id));
     } catch (e) {
-      appAlert(e.message || t('news.postFailed'));
+      appAlert(serverErrorText(e, t, t('news.postFailed')));
     }
   };
 

@@ -27,7 +27,7 @@ import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { performanceTypeLabel } from '../../utils/dealStatus';
-import { isNotConnected, agentPlanErrorText } from '../../utils/errors';
+import { isNotConnected, serverErrorText } from '../../utils/errors';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
 
@@ -746,7 +746,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     } catch (error) {
       console.error('Error uploading chat attachment:', error);
       if (classifyRefusal(error)) { setShowDocumentPicker(false); return; }
-      appAlert(error.message || t('chat.failedToUploadFile'));
+      appAlert(serverErrorText(error, t, t('chat.failedToUploadFile')));
     }
   };
 
@@ -804,7 +804,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error accepting offer:', error);
-      appAlert(error.message || t('chat.failedToAcceptOffer'));
+      appAlert(serverErrorText(error, t, t('chat.failedToAcceptOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -831,7 +831,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error declining offer:', error);
-      appAlert(error.message || t('chat.failedToDeclineOffer'));
+      appAlert(serverErrorText(error, t, t('chat.failedToDeclineOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -967,7 +967,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error accepting counter-offer:', error);
-      appAlert(error.message || t('chat.failedToAcceptCounterOffer'));
+      appAlert(serverErrorText(error, t, t('chat.failedToAcceptCounterOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -993,7 +993,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error declining counter-offer:', error);
-      appAlert(error.message || t('chat.failedToDeclineCounterOffer'));
+      appAlert(serverErrorText(error, t, t('chat.failedToDeclineCounterOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -1063,7 +1063,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await reloadProfileData();
     } catch (error) {
       console.error('Error accepting representation request:', error);
-      appAlert(agentPlanErrorText(error, t, { self: currentUser?.role === 'AGENT' }) || error.message || t('chat.failedToAcceptRepresentation'));
+      appAlert(serverErrorText(error, t, t('chat.failedToAcceptRepresentation'), { self: currentUser?.role === 'AGENT' }));
     } finally {
       setActionBusy(false);
     }
@@ -1087,7 +1087,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       }));
     } catch (error) {
       console.error('Error declining representation request:', error);
-      appAlert(error.message || t('chat.failedToDeclineRepresentation'));
+      appAlert(serverErrorText(error, t, t('chat.failedToDeclineRepresentation')));
     } finally {
       setActionBusy(false);
     }
@@ -1135,7 +1135,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error submitting counter-offer:', error);
-      appAlert(error.message || t('chat.failedToSubmitCounterOffer'));
+      appAlert(serverErrorText(error, t, t('chat.failedToSubmitCounterOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -1669,7 +1669,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                 // Refresh messages to show the new request
                                 await fetchMessages();
                               } catch (err) {
-                                if (!classifyRefusal(err)) appAlert(err.message || t('chat.failedToSendModificationRequest'));
+                                if (!classifyRefusal(err)) appAlert(serverErrorText(err, t, t('chat.failedToSendModificationRequest')));
                               }
                             }
                           }}
@@ -1723,7 +1723,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             }
                             await fetchMessages();
                           } catch (err) {
-                            appAlert(err.message || t('chat.failedToSkipDocuments'));
+                            appAlert(serverErrorText(err, t, t('chat.failedToSkipDocuments')));
                           }
                         }}
                       >
@@ -1989,7 +1989,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                 await apiService.skipContract(msg.dealId, currentUser.id);
                                 await fetchMessages();
                               } catch (err) {
-                                appAlert(err.message || t('chat.failedToSkipContract'));
+                                appAlert(serverErrorText(err, t, t('chat.failedToSkipContract')));
                               }
                             }}
                           >
@@ -2006,7 +2006,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                 }
                                 setShowAddContractModal(true);
                               } catch (err) {
-                                appAlert(err.message || t('chat.failedToOpenContractFlow'));
+                                appAlert(serverErrorText(err, t, t('chat.failedToOpenContractFlow')));
                               }
                             }}
                           >
@@ -2106,7 +2106,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                   const transformedMessages = (response.messages || []).map(transformThreadMessage);
                                   setUserMessages(transformedMessages);
                                 } catch (err) {
-                                  appAlert(err.message || t('chat.failedToCancelBooking'));
+                                  appAlert(serverErrorText(err, t, t('chat.failedToCancelBooking')));
                                 }
                               }
                             }}
@@ -2198,7 +2198,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                                 const transformedMessages = (response.messages || []).map(transformThreadMessage);
                                 setUserMessages(transformedMessages);
                               } catch (err) {
-                                appAlert(err.message || t('chat.failedToCancelBooking'));
+                                appAlert(serverErrorText(err, t, t('chat.failedToCancelBooking')));
                               }
                             }
                           }}
@@ -2648,7 +2648,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                           setShowOfferDetails(false);
                           fetchMessages();
                         } catch (err) {
-                          appAlert(err.message || t('chat.failedToSkipContract'));
+                          appAlert(serverErrorText(err, t, t('chat.failedToSkipContract')));
                         } finally {
                           setActionBusy(false);
                         }
@@ -3406,7 +3406,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               setShowSignContractModal(false);
               setSelectedContractData(null);
             } catch (err) {
-              throw new Error(err.message || t('chat.failedToSignContract'));
+              throw new Error(serverErrorText(err, t, t('chat.failedToSignContract')));
             }
           }}
           contractUrl={selectedContractData.contractUrl}
@@ -3535,7 +3535,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               await fetchMessages();
               appAlert(t('chat.contractSentAndSignedSuccess'));
             } catch (err) {
-              throw new Error(err.message || t('chat.failedToSendAndSignContract'));
+              throw new Error(serverErrorText(err, t, t('chat.failedToSendAndSignContract')));
             }
           }}
         />

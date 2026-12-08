@@ -1075,9 +1075,9 @@ const it = {
       aiContracts: "Carica qualche contratto passato una sola volta; TORA redige il contratto di ogni nuovo booking dalle tue clausole, modificabile direttamente o chiedendo una modifica a parole.",
       messaging: 'Messaggistica diretta con qualsiasi contatto: negozia accordi, condividi documenti e conferma i dettagli in un\'unica conversazione.',
       prioritySearch: 'Il tuo profilo si posiziona più in alto nei risultati di ricerca, così le persone giuste ti trovano per prime.',
-      sendLikes: 'Un like segnala interesse per un profilo. I membri gratuiti ne hanno 2 al giorno; Premium elimina il limite.',
+      sendLikes: "Un like segnala interesse per un profilo. I membri gratuiti ne hanno 2 al giorno, Monthly 5 al giorno, e Yearly è illimitato.",
       sendOffers: 'Un\'offerta di scrittura formale con compenso, data e condizioni. I membri gratuiti possono inviarne 3 al mese; Premium è illimitato.',
-      connectionRequests: 'Richieste di connessione e di apertura della messaggistica diretta. I membri gratuiti ne hanno 3 al mese; Premium è illimitato.',
+      connectionRequests: "Richieste di connessione e di apertura della messaggistica diretta. I membri gratuiti ne hanno 3 al mese, Monthly 10 al mese, e Yearly è illimitato.",
     },
   },
 
@@ -2641,6 +2641,7 @@ const it = {
     unblockFailed: 'Non siamo riusciti a sbloccare questo membro. Riprova.',
   },
   common: {
+    notAvailable: "Non disponibile",
     loading: 'Caricamento...',
     error: 'Errore',
     retry: 'Riprova',
@@ -2937,6 +2938,7 @@ const it = {
     official: "TORA · Ufficiale",
     industryNews: 'News dal settore',
     readOn: 'Leggi su {{source}}',
+    aiSummary: 'Riassunto con IA',
     allAreas: 'Tutte',
     areas: {
       asia: 'Asia',
@@ -3262,6 +3264,22 @@ const it = {
     arrivalCardOptional: "Carta d'arrivo, facoltativa: {{name}}.",
     borderHeading: "Alla frontiera",
     border: "Un ingresso da visitatore copre turismo e incontri di lavoro, non le esibizioni pagate. Alla frontiera possono chiedere lo scopo del viaggio e controllare attrezzatura, contratti e annunci pubblici delle date. Un ingresso rifiutato viene registrato e può pesare sui viaggi futuri; in alcuni paesi ne risponde anche l'organizzatore.",
+  },
+
+  errors: {
+    notConnected: "Prima connettiti con questo membro. Quando accetta la tua richiesta, riprova.",
+    requestFromThem: "Ti ha già inviato una richiesta. Accettala in Richieste per connettervi.",
+    depositOverFee: "La somma degli acconti non può superare il cachet del booking.",
+    aiReadLimitDay: "Oggi hai usato molto il lettore di documenti con IA. Riprova domani, o compilalo a mano.",
+    aiReadLimit: "Ultimamente hai usato molto il lettore di documenti con IA. Riprova più tardi, o compilalo a mano.",
+    partyDeactivated: "L'altro membro ha disattivato il proprio account.",
+    tourClosedToOffers: "Questo tour è al completo e non accetta più offerte.",
+    dealClosed: "Il booking non può più essere passato ad altri.",
+    tooManyPending: "Hai già il numero massimo di richieste in attesa di risposta. Aspetta una risposta prima di inviarne un'altra.",
+    agentPlanActive: "Con il piano Agent tutti gli artisti sono già attivi.",
+    sameAccount: "Un agente non può rappresentare un artista dello stesso account.",
+    sameAccountProfile: 'Non puoi mettere mi piace o inviare richieste a un altro profilo del tuo stesso account.',
+    applicationPending: "Hai già una candidatura in attesa per questo ruolo.",
   },
 };
 

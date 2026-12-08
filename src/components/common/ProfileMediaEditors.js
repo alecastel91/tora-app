@@ -5,6 +5,7 @@ import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
 import { PUBLIC_PAGE_CHANGED, publicPageUrl } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
+import { serverErrorText } from '../../utils/errors';
 
 /* Edit Profile editors for the artist-page lists and the public page.
    One rule for every list: paste one link, the server fills in title and
@@ -206,7 +207,7 @@ export const PressPhotosEditor = ({ items, onChange }) => {
       try {
         added.push({ url: await downscaleImageToDataUrl(file, { maxDimension: 1600, quality: 0.85 }), credit: '' });
       } catch (err) {
-        appAlert(err.message || t('editProfile.saveFailed'));
+        appAlert(serverErrorText(err, t, t('editProfile.saveFailed')));
       }
     }
     if (added.length) onChange([...list, ...added]);

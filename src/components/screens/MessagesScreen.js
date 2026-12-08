@@ -8,7 +8,7 @@ import LoadingGlobe from '../common/LoadingGlobe';
 import LoadError from '../common/LoadError';
 import { getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate, agentPlanErrorText } from '../../utils/errors';
+import { isVerificationGate, serverErrorText } from '../../utils/errors';
 import CountBadge from '../common/CountBadge';
 import Modal from '../common/Modal';
 import { FilterButton } from '../common/FilterSheet';
@@ -82,7 +82,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       await apiService.respondToVouch(vouchId, confirm);
       await fetchData();
     } catch (error) {
-      appAlert(error.message || t('verify.vouchAnswerFailed'));
+      appAlert(serverErrorText(error, t, t('verify.vouchAnswerFailed')));
     } finally {
       setVouchBusy(null);
     }
@@ -250,8 +250,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
     } catch (error) {
       // The verification gate opens its own screen; a second alert would say the wrong thing.
       if (!isVerificationGate(error)) {
-        appAlert(agentPlanErrorText(error, t, { self: user.role === 'AGENT' })
-          || error.message || t(accept ? 'search.failedToAcceptRequest' : 'search.failedToDeclineRequest'));
+        appAlert(serverErrorText(error, t, t(accept ? 'search.failedToAcceptRequest' : 'search.failedToDeclineRequest'), { self: user.role === 'AGENT' }));
       }
     }
     // Refetch either way (a failure may mean it was already answered), and only
