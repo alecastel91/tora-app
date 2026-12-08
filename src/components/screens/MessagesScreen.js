@@ -12,7 +12,15 @@ import { isVerificationGate, serverErrorText } from '../../utils/errors';
 import CountBadge from '../common/CountBadge';
 import Modal from '../common/Modal';
 import { FilterButton } from '../common/FilterSheet';
+import { readContractModification } from '../../utils/contractModification';
 import RequestFilterSetting, { REQUEST_FILTER_DEFAULT, canSetRequestFilter } from '../common/RequestFilterSetting';
+
+// A member message's preview: a contract modification request leads with its
+// label in the reader's language, as the chat bubble does.
+function previewText(msg, t) {
+  const { text, isMod } = readContractModification(msg);
+  return isMod ? `${t('chat.contractModificationRequest')}: ${text}` : text;
+}
 
 const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = true }) => {
   const { user, getConversations, acceptRequest, declineRequest } = useAppContext();
@@ -379,7 +387,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
                                      ${isDeleted ? 'text-white/40' : ''}`}>
                         {conv.lastMessage.isSystemMessage
                           ? renderSystemText(conv.lastMessage.text, t, (conv.lastMessage.fromProfileId ?? conv.lastMessage.from?.id) === user?.id ? user?.name : null)
-                          : conv.lastMessage.text}
+                          : previewText(conv.lastMessage, t)}
                       </p>
                     </div>
                   </div>

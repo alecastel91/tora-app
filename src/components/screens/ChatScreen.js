@@ -31,12 +31,12 @@ import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils
 import { isSubmitEnter } from '../../utils/keyboard';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
+import { readContractModification } from '../../utils/contractModification';
 
 // Hoisted out of renderTranslateAffordance so we don't rebuild these objects
 // for every text bubble on every render.
-// Chat messages sent with "Request modification" on a contract card. Older
-// ones carry this English prefix in their text (stripped when shown).
-const LEGACY_CONTRACT_MOD_PREFIX = 'Contract Modification Request: ';
+// The label above a message sent with "Request modification" on a contract
+// card (utils/contractModification).
 const CONTRACT_MOD_LABEL_STYLE = {
   margin: '0 0 4px',
   fontSize: '11px',
@@ -296,12 +296,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // Function to fetch messages (can be called externally)
   // isPoll: when true, skip loading spinner and only update state if messages actually changed
   const transformThreadMessage = (msg) => {
-    // A contract modification request: since 2026-12 the raw comment with
-    // data.kind; older ones carry the English prefix in the text itself.
-    const legacyMod = typeof msg.text === 'string' && msg.text.startsWith(LEGACY_CONTRACT_MOD_PREFIX);
+    // Older contract modification requests carry an English prefix in the text.
+    const mod = readContractModification(msg);
+    const legacyMod = mod.isMod && mod.text !== msg.text;
     return {
     id: msg.id,
-    text: legacyMod ? msg.text.slice(LEGACY_CONTRACT_MOD_PREFIX.length) : msg.text,
+    text: legacyMod ? mod.text : msg.text,
     timestamp: msg.createdAt,
     isMe: msg.from.id === currentUser.id,
     isSystem: msg.isSystemMessage || false,
