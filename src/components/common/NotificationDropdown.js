@@ -43,6 +43,13 @@ const TYPE_TO_TAB = {
   VERIFICATION_APPROVED: 'profile',
   VERIFICATION_REJECTED: 'profile',
   VERIFICATION_REVOKED: 'profile',
+  // The artist's agent changed their profile, documents or public page.
+  AGENT_EDITED_PROFILE: 'profile',
+  // An artist took over (or declined) the profile this agent built.
+  ARTIST_DRAFT_CLAIMED: 'profile',
+  ARTIST_DRAFT_DECLINED: 'profile',
+  ARTIST_DRAFT_APPROVED: 'profile',
+  ARTIST_DRAFT_REJECTED: 'profile',
   // Connections / messaging
   CONNECTION_REQUEST: 'messages',
   CONNECTION_ACCEPTED: 'messages',
@@ -67,7 +74,7 @@ const isAgencyNotification = (notif) => String(notif?.type || '').startsWith('OR
 
 const NotificationDropdown = ({ onClose, freshIds = [], onMarkAllRead, onSwitchTab }) => {
   const { t, language } = useLanguage();
-  const { notifications } = useAppContext();
+  const { notifications, reloadProfileData } = useAppContext();
   const fresh = new Set(freshIds);
 
   const getTimeAgo = (timestamp) => {
@@ -85,10 +92,18 @@ const NotificationDropdown = ({ onClose, freshIds = [], onMarkAllRead, onSwitchT
   };
 
   const handleNotificationClick = (notif) => {
+    // An artist took over or declined a profile this agent built: the roster changed.
+    if (notif.type?.startsWith('ARTIST_DRAFT_')) reloadProfileData?.();
     // Agency notifications (invite, request, approved, member left, dissolved)
     // land on Manage → Agency, where the matching action lives.
     if (isAgencyNotification(notif)) {
       goManageTab('agency');
+      if (onClose) onClose();
+      return;
+    }
+    // The artist's agent changed their documents: Manage → Documents.
+    if (notif.type === 'AGENT_EDITED_PROFILE' && notif.relatedData?.area === 'documents') {
+      goManageTab('documents');
       if (onClose) onClose();
       return;
     }

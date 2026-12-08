@@ -4,6 +4,7 @@ import { REPORT_TARGETS } from '../../utils/safety';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
+import LoadError from '../common/LoadError';
 import { getAvatarClass } from '../../utils/roles';
 import { isVerificationGate } from '../../utils/errors';
 import { appAlert, appConfirm } from '../../utils/dialogs';
@@ -179,6 +180,9 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
   const myProfileIds = new Set([user?.id, ...(userProfiles || []).map((p) => p.id)].filter(Boolean));
   const byActiveProfile = (authorId) => !!authorId && authorId === user?.id;
   const [posts, setPosts] = useState(null);
+  // The first page failed: Retry, never "nothing here". A failed refresh
+  // keeps the list already showing.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [cursor, setCursor] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [draft, setDraft] = useState('');
@@ -249,6 +253,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
     try { localStorage.setItem(AREA_STORE_KEY, next); } catch { /* private mode: this visit only */ }
     feedGenRef.current += 1;
     setPosts(null);
+    setLoadFailed(false);
     // The old area's cursor would page the new filter from the wrong place.
     setCursor(null);
     setArea(next);
@@ -263,11 +268,15 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
       if (suggestedRef.current === null) suggestedRef.current = data.suggested || [];
       setPosts(interleaveSuggestions(data.posts, suggestedRef.current));
       setCursor(data.nextCursor);
+      setLoadFailed(false);
     } catch {
-      if (gen === feedGenRef.current) setPosts([]);
+      if (gen === feedGenRef.current) setLoadFailed(true);
     }
   }, [user?.id, area, language]);
 
+  // Another profile has its own likes and blocks: its feed starts empty, so a
+  // failed load shows Retry instead of the previous profile's list.
+  useEffect(() => { setPosts(null); setCursor(null); setLoadFailed(false); }, [user?.id]);
   useEffect(() => { load(); }, [load]);
 
   const loadMore = async () => {
@@ -283,6 +292,8 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
         return [...kept, ...data.posts];
       });
       setCursor(data.nextCursor);
+    } catch {
+      if (gen === feedGenRef.current) appAlert(t('common.loadFailed'));
     } finally {
       setLoadingMore(false);
     }
@@ -295,7 +306,10 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
     try {
       const { post } = await apiService.createPost({ profileId: user.id, text, image: draftImage || undefined });
       // Insert below the pinned block — pinned posts always stay on top.
-      setPosts((prev) => {
+      // With no feed on screen (still loading, or the load failed) read it
+      // from the server: a list of this one post would hide the failure.
+      if (posts === null) load();
+      else setPosts((prev) => {
         const list = prev || [];
         const afterPinned = list.reduce((acc, p, i) => (p.pinned ? i + 1 : acc), 0);
         return [...list.slice(0, afterPinned), post, ...list.slice(afterPinned)];
@@ -489,8 +503,9 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
         ))}
       </div>
 
-      {posts === null && (
-        <p className="py-10 text-center text-sm text-white/40">{t('common.loading')}</p>
+      {posts === null && (loadFailed
+        ? <LoadError onRetry={() => { setLoadFailed(false); load(); }} />
+        : <p className="py-10 text-center text-sm text-white/40">{t('common.loading')}</p>
       )}
       {posts && posts.length === 0 && (
         <p className="py-10 text-center text-sm text-white/40">{t('news.empty')}</p>

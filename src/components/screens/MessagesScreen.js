@@ -5,9 +5,10 @@ import { renderSystemText } from '../../utils/systemMessage';
 import apiService from '../../services/api';
 import { subscribeToInbox } from '../../services/realtime';
 import LoadingGlobe from '../common/LoadingGlobe';
+import LoadError from '../common/LoadError';
 import { getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate } from '../../utils/errors';
+import { isVerificationGate, agentPlanErrorText } from '../../utils/errors';
 import CountBadge from '../common/CountBadge';
 import Modal from '../common/Modal';
 import { FilterButton } from '../common/FilterSheet';
@@ -42,7 +43,11 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
     return () => window.removeEventListener('tora:messages-subtab', onSubtab);
   }, []);
   const [loading, setLoading] = useState(false);
-  const [dataLoaded, setDataLoaded] = useState(false); // Track if data is loaded
+  // The profile whose lists last loaded. A failed load for any other profile
+  // (the first, or right after a switch) shows Retry: never an empty inbox,
+  // and never the previous profile's threads. A failed refresh keeps the list.
+  const loadedForRef = React.useRef(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Function to fetch all data
   // Accepting a request fires two refreshes almost at once: the handler's own,
@@ -83,7 +88,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
     }
   };
 
-  const fetchData = async () => {
+  const fetchData = async ({ cover = false } = {}) => {
     if (!user || !user.id) {
       setLoading(false);
       return;
@@ -97,9 +102,10 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
     const uid = user.id;
 
     try {
-      // Spinner only on the very first load — later refreshes (realtime,
-      // tab re-activation) swap data in place with no flash.
-      if (!dataLoaded) setLoading(true);
+      // The globe covers a profile's first load, a profile switch and a
+      // Retry. Later refreshes (realtime, tab re-activation) swap data in
+      // place with no flash, also while the Retry message is showing.
+      if (cover || (loadedForRef.current !== uid && !loadFailed)) setLoading(true);
 
       // OPTIMIZED: Fetch both in parallel
       const [convos, requestsData, vouchData] = await Promise.all([
@@ -122,9 +128,17 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       setConnectionRequests(requestsData.requests || []);
       setFilteredRequests(requestsData.filteredRequests || []);
       setVouches({ pending: vouchData.vouches || [], answered: vouchData.answered || [] });
-      setDataLoaded(true);
+      loadedForRef.current = uid;
+      setLoadFailed(false);
     } catch (error) {
       console.error('Error fetching messages data:', error);
+      if (activeIdRef.current === uid && loadedForRef.current !== uid) {
+        setConversations([]);
+        setConnectionRequests([]);
+        setFilteredRequests([]);
+        setVouches({ pending: [], answered: [] });
+        setLoadFailed(true);
+      }
     } finally {
       setLoading(false);
       inFlightRef.current = false;
@@ -139,7 +153,7 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
 
   useEffect(() => {
     // Fetch data when component mounts or user changes
-    fetchData();
+    fetchData({ cover: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -236,7 +250,8 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
     } catch (error) {
       // The verification gate opens its own screen; a second alert would say the wrong thing.
       if (!isVerificationGate(error)) {
-        appAlert(error.message || t(accept ? 'search.failedToAcceptRequest' : 'search.failedToDeclineRequest'));
+        appAlert(agentPlanErrorText(error, t, { self: user.role === 'AGENT' })
+          || error.message || t(accept ? 'search.failedToAcceptRequest' : 'search.failedToDeclineRequest'));
       }
     }
     // Refetch either way (a failure may mean it was already answered), and only
@@ -321,7 +336,9 @@ const MessagesScreen = ({ onOpenChat, onCloseChat, chatOpen = false, isActive = 
       </div>
 
       <div className="flex flex-col gap-3 px-4 pb-4">
-        {activeTab === 'messages' ? (
+        {loadFailed ? (
+          <LoadError className="py-16" onRetry={() => fetchRef.current({ cover: true })} />
+        ) : activeTab === 'messages' ? (
           // Messages Tab
           conversations.length > 0 ? (
             conversations.map(conv => {

@@ -4,22 +4,10 @@
 import { isArtistSideForDeal } from '../../utils/contractSigner';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { bookingStatusLine } from '../../utils/bookingStatus';
-import { isOffDeal, formatFee, isConsentOnlyFor } from '../../utils/dealStatus';
+import { isOffDeal, formatFee, isConsentOnlyFor, statusLabel } from '../../utils/dealStatus';
 import { isPastDay } from '../../utils/dates';
 
-const STATUS_KEY = {
-  PENDING: 'statusPending',
-  NEGOTIATING: 'statusNegotiating',
-  ACCEPTED: 'statusAccepted',
-  'CONTRACT SIGNED': 'statusContractSigned',
-  'DOCS SHARED': 'statusDocsShared',
-  PAID: 'statusPaid',
-  COMPLETED: 'statusCompleted',
-  DECLINED: 'statusDeclined',
-  CANCELLED: 'statusCancelled',
-};
-
-export const statusLabel = (status, t) => (STATUS_KEY[status] ? t(`bookings.${STATUS_KEY[status]}`) : status);
+export { statusLabel };
 
 // Chip colour by meaning: amber = still negotiating, green = happening,
 // red = dead, muted = done. Same three hues the app's status tokens use.

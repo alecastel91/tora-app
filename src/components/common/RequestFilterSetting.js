@@ -25,8 +25,9 @@ const RequestFilterSetting = ({ onSaved }) => {
       const updated = await apiService.updateProfile(user.id, { requestFilter: value });
       const saved = updated?.profile || updated;
       // The list form keeps whichever profile is active now: a profile switch
-      // while this save was in flight must not be undone by its answer.
-      updateUser(userProfiles.map((p) => (p.id === saved.id ? saved : p)));
+      // while this save was in flight must not be undone by its answer. The
+      // answer is merged over the loaded profile, never swapped in whole.
+      updateUser(userProfiles.map((p) => (p.id === saved.id ? { ...p, ...saved } : p)));
       onSaved?.();
     } catch (error) {
       console.error('Failed to save the request filter:', error);

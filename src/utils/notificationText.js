@@ -69,6 +69,19 @@ export function renderNotificationText(notif, t, locale) {
     case 'VERIFICATION_REJECTED': return tr('VERIFICATION_REJECTED');
     case 'VERIFICATION_REVOKED': return tr('VERIFICATION_REVOKED');
     case 'VERIFICATION_VOUCH_REQUEST': return withName('VERIFICATION_VOUCH_REQUEST');
+    // The artist's agent changed their profile info, documents or public page.
+    case 'AGENT_EDITED_PROFILE': {
+      const key = { info: 'AGENT_EDITED_INFO', documents: 'AGENT_EDITED_DOCUMENTS', page: 'AGENT_EDITED_PAGE' }[rd.area];
+      return key ? withName(key) : text;
+    }
+    // A profile an agent built: TORA approved or rejected it, the artist took
+    // it over or declined it. The artist's name is in relatedData (a rejected
+    // or declined profile no longer exists).
+    case 'ARTIST_DRAFT_CLAIMED':
+    case 'ARTIST_DRAFT_DECLINED':
+    case 'ARTIST_DRAFT_APPROVED':
+    case 'ARTIST_DRAFT_REJECTED':
+      return rd.artistName ? tr(type, { name: rd.artistName }) : text;
     // System notices about a booking abroad (no sender: the place and show carry it).
     case 'TRAVEL_RULE_CHANGED':
       return rd.place && rd.summary ? tr('TRAVEL_RULE_CHANGED', { place: rd.place, summary: rd.summary }) : text;

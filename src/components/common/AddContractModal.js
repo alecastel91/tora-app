@@ -9,6 +9,13 @@ import { useLanguage } from '../../contexts/LanguageContext';
  *   - Pick from the user's library (any previously uploaded PDF on their profile)
  *   - Upload a new PDF (drag-drop or browse, lands in Supabase Storage)
  *
+ * `owner` ({ id, name }) is the profile whose library the upload joins when it
+ * is not the member's own: an agent adding to a represented artist's documents.
+ *
+ * `editing` (library screens) = the modal changes an entry that already
+ * exists: the title is always shown, and saving with no new file hands the
+ * parent `{ type: 'rename', title }`, so the file stays as it is.
+ *
  * On submit, the chosen PDF is handed to the parent's onSave, which then
  * routes through the Sign & Send flow (sender pre-signs, recipient signs in
  * app, certificate of completion + emails on FULLY_SIGNED).
@@ -28,6 +35,8 @@ const AddContractModal = ({
   submitLabel = null, // override to "Add" when used from manage-library screens
   submittingLabel = null,
   onDraftFromTemplate = null, // booking flows: offer the member's own template too
+  owner = null,
+  editing = false,
 }) => {
   const { t } = useLanguage();
   const displayLabel = {
@@ -76,18 +85,23 @@ const AddContractModal = ({
     if (isSubmitting) return;
     setError('');
 
-    if (!selectedExistingContract && !selectedFile) {
+    const renaming = editing && !selectedExistingContract && !selectedFile;
+    if (!editing && !selectedExistingContract && !selectedFile) {
       setError(t('docs.pickOrUpload'));
       return;
     }
-    if (selectedFile && !title.trim()) {
+    if ((selectedFile || renaming) && !title.trim()) {
       setError(t('docs.enterTitleError', { label: displayLabel.toLowerCase() }));
       return;
     }
+    // Nothing changed: no save, no "updated" message.
+    if (renaming && title.trim() === initialTitle.trim()) { onClose(); return; }
 
     setIsSubmitting(true);
     try {
-      if (selectedExistingContract) {
+      if (renaming) {
+        await onSave({ type: 'rename', title: title.trim() });
+      } else if (selectedExistingContract) {
         await onSave({
           type: 'existing',
           title: selectedExistingContract.title,
@@ -96,7 +110,7 @@ const AddContractModal = ({
         });
       } else {
         const token = localStorage.getItem('token');
-        const uploadResult = await uploadDocument(selectedFile, user.id, token);
+        const uploadResult = await uploadDocument(selectedFile, owner?.id || user.id, token);
         await onSave({
           type: 'upload',
           title: title.trim(),
@@ -120,12 +134,33 @@ const AddContractModal = ({
 
   if (!isOpen) return null;
 
+  // Not while a save is on its way: its answer would land in the next modal.
+  const close = () => { if (!isSubmitting) onClose(); };
+
+  const titleField = (
+    <div style={{ marginBottom: editing ? '16px' : '12px' }}>
+      <label htmlFor="title" style={{ display: 'block', marginBottom: '6px', fontSize: '13px' }}>
+        {t('docs.categoryTitleRequired', { label: displayLabel })}
+      </label>
+      <input
+        id="title"
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder={t('docs.titlePlaceholder')}
+        style={{ width: '100%', padding: '9px 12px', backgroundColor: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '6px', color: '#fff', fontSize: '14px' }}
+        disabled={isSubmitting}
+        required
+      />
+    </div>
+  );
+
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={close}>
       <div className="modal-content" style={{ maxWidth: '500px' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>{t('docs.addCategory', { label: displayLabel })}</h2>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>{t(editing ? 'docs.editCategory' : 'docs.addCategory', { label: displayLabel })}</h2>
+          <button className="modal-close" onClick={close}>×</button>
         </div>
 
         <div className="modal-body" style={{ padding: '20px' }}>
@@ -185,28 +220,14 @@ const AddContractModal = ({
               </div>
             )}
 
+            {editing && titleField}
+
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', marginBottom: '10px', fontSize: '13px', fontWeight: '600', color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                {existingContracts.length > 0 ? t('docs.orUploadNew') : t('docs.uploadAPdf')}
+                {editing ? t('docs.replaceFile') : existingContracts.length > 0 ? t('docs.orUploadNew') : t('docs.uploadAPdf')}
               </label>
 
-              {selectedFile && (
-                <div style={{ marginBottom: '12px' }}>
-                  <label htmlFor="title" style={{ display: 'block', marginBottom: '6px', fontSize: '13px' }}>
-                    {t('docs.categoryTitleRequired', { label: displayLabel })}
-                  </label>
-                  <input
-                    id="title"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder={t('docs.titlePlaceholder')}
-                    style={{ width: '100%', padding: '9px 12px', backgroundColor: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '6px', color: '#fff', fontSize: '14px' }}
-                    disabled={isSubmitting}
-                    required
-                  />
-                </div>
-              )}
+              {!editing && selectedFile && titleField}
 
               <div
                 onDrop={handleDrop}
@@ -229,7 +250,7 @@ const AddContractModal = ({
                     <p className="text-[11px] text-white/40">{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
                     <button
                       type="button"
-                      onClick={() => { setSelectedFile(null); setTitle(''); }}
+                      onClick={() => { setSelectedFile(null); if (!editing) setTitle(''); }}
                       style={{ marginTop: '10px', padding: '5px 12px', backgroundColor: 'transparent', border: '1px solid rgba(255, 255, 255, 0.2)', borderRadius: '4px', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
                     >
                       {t('viewProfile.remove')}
@@ -248,13 +269,14 @@ const AddContractModal = ({
                       <input type="file" accept="application/pdf" onChange={(e) => e.target.files[0] && handleFileSelect(e.target.files[0])} style={{ display: 'none' }} disabled={isSubmitting} />
                     </label>
                     <p className="mt-2.5 text-[11px] text-white/35">{t('docs.pdfOnlyMax')}</p>
+                    {editing && <p className="mt-1.5 text-[11px] text-white/45">{t('docs.renameHint')}</p>}
                   </>
                 )}
               </div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-[#0a0a0e] px-3 py-2.5 text-[11px] leading-relaxed text-white/45">
-              {t('docs.uploadPrivacyNote')}
+              {owner?.name ? t('docs.uploadPrivacyNoteFor', { name: owner.name }) : t('docs.uploadPrivacyNote')}
             </div>
 
             {error && (

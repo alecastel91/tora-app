@@ -5,6 +5,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { fillLimitOf } from '../../utils/errors';
+import { agentWording } from '../../utils/agentWording';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { genresList } from '../../data/profiles';
 import { mediaUrls, isNewMedia } from './ProfileMediaEditors';
@@ -15,6 +16,8 @@ import { mediaUrls, isNewMedia } from './ProfileMediaEditors';
  * ticked fields go into the edit form (nothing is saved until Save). Fields
  * that already hold a value start unticked, and a set Instagram handle is
  * never offered (changing it would reset the profile's verification).
+ * `managed` = an agent filling a represented artist's profile: the wording
+ * says "the artist", and the draft counts on the agent's own plan.
  */
 const MAX_FILES = 3;
 // The server reads one request of 10 MB at most, and a file grows by a third
@@ -35,8 +38,9 @@ async function fileForClaude(file) {
   return { dataUrl: await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }) };
 }
 
-const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
-  const { t, language } = useLanguage();
+const FillWithClaudeSheet = ({ profileId, current, onApply, onClose, managed = false }) => {
+  const { t: translate, language } = useLanguage();
+  const t = agentWording(translate, managed);
   const [links, setLinks] = useState('');
   const [text, setText] = useState('');
   const [files, setFiles] = useState([]); // { name, dataUrl }
@@ -77,8 +81,11 @@ const FillWithClaudeSheet = ({ profileId, current, onApply, onClose }) => {
     if (draft.genres?.length) out.push({ key: 'genres', label: t('fill.genres'), value: draft.genres.join(', ') });
     if (draft.city) out.push({ key: 'location', label: t('fill.location'), value: [draft.city, draft.country].filter(Boolean).join(', ') });
     if (draft.pronouns) out.push({ key: 'pronouns', label: t('fill.pronouns'), value: draft.pronouns });
+    // An Instagram already set is never offered; nor, to the artist's agent,
+    // one a verification rests on or is checking (only the artist changes it).
+    const instagramLocked = current.instagram || (managed && ['VERIFIED', 'CODE_ISSUED', 'PENDING_REVIEW'].includes(current.verifyStatus));
     for (const k of LINK_KEYS) {
-      if (!draft[k] || (k === 'instagram' && current.instagram)) continue;
+      if (!draft[k] || (k === 'instagram' && instagramLocked)) continue;
       out.push({ key: k, label: k === 'website' ? t('editProfile.website') : LINK_LABEL[k], value: draft[k] });
     }
     (draft.highlights || []).forEach((h, i) => out.push({ key: `h${i}`, label: t('fill.highlight'), value: [h.venue, h.city || h.artist, h.year].filter(Boolean).join(' · '), highlight: h }));

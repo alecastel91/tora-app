@@ -14,6 +14,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import LoadingGlobe from '../common/LoadingGlobe';
+import LoadError from '../common/LoadError';
 import FilterList from '../common/FilterList';
 import CitySearch from '../common/CitySearch';
 import LimitReachedModal from '../common/LimitReachedModal';
@@ -22,6 +23,8 @@ import useProfileSuggestions from '../../hooks/useProfileSuggestions';
 import { isPremiumViewer } from '../../utils/subscription';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
+import { NO_EXTRAS, isDescription, localToday, extrasParams, extraChips, fitAnswer, askNotes } from '../../utils/describedSearch';
+import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
@@ -29,6 +32,11 @@ const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
 // "Near a city": anywhere within the radius, whatever the town is called.
 const NEAR_RADII = [25, 50, 100, 300];
 const DEFAULT_NEAR_KM = 100;
+
+// The filter sheet's lists, plus what only a described search sets
+// (utils/describedSearch: near a city, venue capacity and equipment, travel).
+const EMPTY_FILTERS = { roles: [], zones: [], countries: [], cities: [], genres: [], ...NO_EXTRAS };
+const LIST_KEYS = ['roles', 'zones', 'countries', 'cities', 'genres'];
 
 const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, accountUser }) => {
   const { user, likedProfiles, toggleLike, sentRequests, sendConnectionRequest, connectedUsers, receivedRequests } = useAppContext();
@@ -48,14 +56,9 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   const [stageH, setStageH] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const filtersOnOpen = useRef(null); // snapshot to restore when filters are dismissed via X
-  const [filters, setFilters] = useState({
-    roles: [],
-    zones: [],
-    countries: [],
-    cities: [],
-    genres: [],
-    near: null, // null or { city, country, zone, radiusKm }
-  });
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  // A described search in flight or just read: { busy } | { unmatched } | { error } | null.
+  const [ask, setAsk] = useState(null);
   const [searchResults, setSearchResults] = useState([]);
   const [agencyResults, setAgencyResults] = useState([]);
   const [openAgencyId, setOpenAgencyId] = useState(null);
@@ -67,6 +70,8 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [profilesLoaded, setProfilesLoaded] = useState(false); // Track if profiles loaded
+  // The last browse or search failed: Retry, never "no results".
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showLikeLimitModal, setShowLikeLimitModal] = useState(false);
   const [likeLimitData, setLikeLimitData] = useState(null);
   const [showConnectionLimitModal, setShowConnectionLimitModal] = useState(false);
@@ -85,21 +90,26 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     console.log('selectedProfile:', selectedProfile?.name);
   }, [showConnectionChoice, selectedProfile]);
 
+  // One numbering for the browse list and the searches: only the newest
+  // request may paint, clear the spinner or report a failure.
+  const searchSeq = useRef(0);
+
   // Fetch profiles from backend
   const fetchProfiles = async () => {
-    if (loading || profilesLoaded) return; // Prevent duplicate fetches
-    setAgencyResults([]); // the browse list has no agency cards
+    const seq = ++searchSeq.current;
 
     const startTime = performance.now();
     console.log('🔍 [SearchScreen] Starting to fetch profiles');
 
     setLoading(true);
+    setLoadFailed(false);
     try {
       const apiStartTime = performance.now();
       // Use the authenticated search endpoint with location restrictions (pass active profile for tier check).
       // limit: 500 — this browse fetch also feeds the globe's city pins, and
       // the default 100-row page silently drops older profiles from the map.
       const response = await apiService.searchProfiles({ activeProfileId: user?.id, limit: 500 });
+      if (seq !== searchSeq.current) return; // a search or a newer browse took over
       const apiEndTime = performance.now();
 
       // Handle both response formats (old: array, new: object with profiles array)
@@ -112,15 +122,18 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         return profile.id !== user?.id;
       });
       setSearchResults(filteredProfiles);
+      setAgencyResults([]); // the browse list has no agency cards
       setProfilesLoaded(true);
 
       const endTime = performance.now();
       console.log(`✅ [SearchScreen] Total fetch time: ${(endTime - startTime).toFixed(0)}ms`);
     } catch (error) {
+      if (seq !== searchSeq.current) return;
       console.error('❌ [SearchScreen] Error fetching profiles:', error);
-      setSearchResults([]);
+      // What is on screen stays: a failed refresh says so, it does not empty the list.
+      setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === searchSeq.current) setLoading(false);
     }
   };
 
@@ -133,12 +146,13 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   }, [user?.id]);
 
   useEffect(() => {
-    // Load profiles on component mount only if not already loaded
+    // Load the browse list on mount, after a reset, and again for a new
+    // profile even when the previous profile's load never finished.
     if (!profilesLoaded) {
       fetchProfiles();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profilesLoaded]);
+  }, [profilesLoaded, user?.id]);
 
   // Full-bleed globe stage: fill exactly between the app header and the tab
   // bar. Measured off the (always-visible) header/tab-bar so it's correct even
@@ -196,12 +210,9 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
-  // Only the newest request may paint: keystrokes race on slow links.
-  const searchSeq = useRef(0);
 
-  const handleSearch = async (nextFilters = filters) => {
+  const handleSearch = async (nextFilters = filters, query = searchQuery) => {
     const f = nextFilters;
-    const seq = ++searchSeq.current;
     // Check if FREE tier user is trying to use location filters
     if (!hasGlobalSearch()) {
       const hasLocationFilters = f.zones.length > 0 || f.countries.length > 0 || f.cities.length > 0;
@@ -213,7 +224,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
 
         // Clear location filters but keep other filters
         setFilters({
-          ...filters,
+          ...f,
           zones: [],
           countries: [],
           cities: []
@@ -223,26 +234,26 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       }
     }
 
+    // Numbered only once it really runs: a search refused above must not
+    // throw away the answer of the one still in flight.
+    const seq = ++searchSeq.current;
     setHasSearched(true);
     setLoading(true);
+    setLoadFailed(false);
     try {
       const params = {};
 
       // Add active profile ID for per-profile subscription check
       if (user?.id) params.activeProfileId = user.id;
       // Add filters to params - send all selected values as arrays for OR logic
-      if (searchQuery) params.search = searchQuery;
+      if (query) params.search = query;
       params.limit = 500; // the globe needs the whole network, not the newest page
       if (f.roles.length > 0) params.roles = f.roles.join(',');
       if (f.zones.length > 0) params.zones = f.zones.join(',');
       if (f.countries.length > 0) params.countries = f.countries.join(',');
       if (f.cities.length > 0) params.cities = f.cities.join(',');
       if (f.genres.length > 0) params.genres = f.genres.join(',');
-      if (f.near) {
-        params.nearCity = f.near.city;
-        params.nearCountry = f.near.country;
-        params.radiusKm = f.near.radiusKm;
-      }
+      Object.assign(params, extrasParams(f));
 
       const response = await apiService.searchProfiles(params);
       if (seq !== searchSeq.current) return; // a newer search is in flight
@@ -261,13 +272,16 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         window.dispatchEvent(new CustomEvent('tora:beta-task', { detail: { code: 'T11' } }));
       }
     } catch (error) {
+      if (seq !== searchSeq.current) return;
       console.error('Search error:', error);
-      setSearchResults([]);
-      setAgencyResults([]);
+      setLoadFailed(true); // results already on screen stay under the Retry banner
     } finally {
-      setLoading(false);
+      if (seq === searchSeq.current) setLoading(false);
     }
   };
+
+  // Retry whatever failed: the search when there was one, else the browse list.
+  const retryLoad = () => (hasSearched ? handleSearch() : fetchProfiles());
 
   // A block or unblock elsewhere: the server applies it per request, so drop
   // the person now and refetch the list as it stands (same query, filters).
@@ -291,16 +305,66 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
 
 
+  // Anything newer than a described search in flight (typing, a plain
+  // search, clearing) wins over its late answer.
+  const askSeq = useRef(0);
+  const dropAsk = () => { askSeq.current += 1; setAsk(null); };
   const clearFilters = () => {
-    setFilters({
-      roles: [],
-      zones: [],
-      countries: [],
-      cities: [],
-      genres: [],
-      near: null,
-    });
+    setFilters(EMPTY_FILTERS);
+    dropAsk();
   };
+  const onQueryChange = (value) => {
+    if (ask) dropAsk();
+    setSearchQuery(value);
+  };
+
+  // Enter: a name searches as typed; a description is read into filters first.
+  const submitQuery = () => {
+    const text = searchQuery.trim();
+    if (!isDescription(text)) { dropAsk(); handleSearch(); return; }
+    runAsk(text);
+  };
+  const runAsk = async (text) => {
+    const seq = ++askSeq.current;
+    setAsk({ busy: true });
+    try {
+      const { filters: got, unmatched } = await apiService.askSearch(text, localToday());
+      if (seq !== askSeq.current) return;
+      const { name, read, placeLocked, travelLocked } = fitAnswer(got, { premium: hasGlobalSearch(), country: user?.country });
+      if (travelLocked) setGlobeUpsell({ kind: 'travel' }); // who travels where is the Travelling view's premium data
+      const next = { ...EMPTY_FILTERS, ...read };
+      lastQuery.current = name; // the live search must not re-run the sentence
+      setSearchQuery(name);
+      setFilters(next);
+      setAsk({ unmatched: unmatched || [], placeLocked });
+      setGlobeSelection(null);
+      setViewMode('list');
+      handleSearch(next, name);
+    } catch (error) {
+      if (seq !== askSeq.current) return;
+      const code = error?.response?.data?.code;
+      setAsk({ error: t(code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
+      handleSearch(); // the words as a plain search, rather than nothing
+    }
+  };
+  // One removable chip per active filter: what a description was read into is
+  // visible at a glance, including what only a description can set.
+  const removeFilter = (patch) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    handleSearch(next);
+  };
+  const listChip = (key, label) => (v) => ({
+    key: `${key}:${v}`, label: label(v),
+    // Without venues, venue capacity and equipment mean nothing.
+    clear: { [key]: filters[key].filter((x) => x !== v), ...(key === 'roles' && v === 'VENUE' && { minCapacity: null, maxCapacity: null, gear: [] }) },
+  });
+  const askChips = [
+    ...filters.roles.map(listChip('roles', (r) => roleLabel(r, t))),
+    ...LIST_KEYS.slice(1).flatMap((k) => filters[k].map(listChip(k, (v) => v))),
+    ...extraChips(filters, t, { zones: [], countries: [], cities: [] }),
+  ];
+  const notes = askNotes(ask, t, user?.country || user?.city || '');
   const setNear = (patch) => setFilters((f) => {
     const next = { ...(f.near || { radiusKm: DEFAULT_NEAR_KM }), ...patch };
     return { ...f, near: next.city ? next : null };
@@ -332,8 +396,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     });
   };
 
-  const { near, ...listFilters } = filters;
-  const activeFilterCount = Object.values(listFilters).reduce((count, arr) => count + arr.length, 0) + (near ? 1 : 0);
+  const activeFilterCount = askChips.length;
 
   const handleLike = async (profileId, likedProfile) => {
     console.log('Like button clicked for profile:', profileId);
@@ -570,6 +633,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       {/* ===== GLOBE — the search landing: a full-bleed map with floating chrome ===== */}
       {viewMode === 'globe' && (
         <div ref={stageRef} className="relative overflow-hidden" style={{ height: stageH || 'calc(100dvh - 130px)' }}>
+          {loadFailed && !loading && (
+            <div className="absolute inset-x-4 top-24 z-30 rounded-2xl border border-white/10 bg-black/70">
+              <LoadError className="py-4" onRetry={retryLoad} />
+            </div>
+          )}
           <Suspense fallback={<div className="flex h-full items-center justify-center"><LoadingGlobe label={t('search.loadingProfiles')} /></div>}>
             <SearchGlobe
               profiles={searchResults}
@@ -592,10 +660,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
             <div className="pointer-events-auto mx-auto flex max-w-[640px] items-center gap-2">
               <input
                 type="text"
-                placeholder={t('search.searchByName')}
+                placeholder={t('search.askPlaceholder')}
+                maxLength={200}
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                onChange={(e) => onQueryChange(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submitQuery()}
                 className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
               />
               <button
@@ -634,10 +703,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         <div className="flex items-center gap-2">
           <input
             type="text"
-            placeholder={t('search.searchByName')}
+            placeholder={t('search.askPlaceholder')}
+            maxLength={200}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submitQuery()}
             className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
           />
           <button
@@ -657,6 +727,24 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
 
         {/* FREE tier only: compact upgrade pill right under (premium sees no banner) */}
         {upgradePill}
+
+        {/* A described search: what was read into filters, and what could not be */}
+        {(notes.length > 0 || askChips.length > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-left" aria-live="polite">
+            {askChips.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                onClick={() => removeFilter(c.clear)}
+                aria-label={t('search.removeFilter', { label: c.label })}
+                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/85"
+              >
+                {c.label}<span aria-hidden className="text-white/45">×</span>
+              </button>
+            ))}
+            {notes.map((n) => <span key={n} className={`w-full text-xs ${n === ask?.error ? 'text-[#FFB800]' : 'text-white/45'}`}>{n}</span>)}
+          </div>
+        )}
 
       </div>
 
@@ -681,8 +769,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       <div className="search-results">
         {!loading && agencyResults.map((agency) => <AgencySearchCard key={agency.id} agency={agency} onOpen={setOpenAgencyId} />)}
         {openAgencyId && <AgencyTeamSheet organisationId={openAgencyId} onClose={() => setOpenAgencyId(null)} onOpenProfile={handleProfileClick} />}
+        {loadFailed && !loading && listResults.length > 0 && <LoadError className="py-4" onRetry={retryLoad} />}
         {loading ? (
           <LoadingGlobe label={t('search.loadingProfiles')} />
+        ) : loadFailed && listResults.length === 0 ? (
+          <LoadError className="py-20" onRetry={retryLoad} />
         ) : listResults.length > 0 ? (
           listResults.map(profile => {
             const profileId = profile.id;

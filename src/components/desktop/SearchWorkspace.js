@@ -11,12 +11,14 @@ import { SearchIcon, ListIcon, GlobeIcon, HeartIcon } from '../../utils/icons';
 import { getAvatarClass } from '../../utils/roles';
 import { formatEventDate, localIsoDay } from '../../utils/dates';
 import LoadingGlobe from '../common/LoadingGlobe';
+import LoadError from '../common/LoadError';
 import ConnectAction from '../common/ConnectAction';
 import GenrePills from '../common/GenrePills';
 import VerifiedBadge from '../common/VerifiedBadge';
 import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
+import { NO_EXTRAS, isDescription, localToday, extrasParams, extraChips, fitAnswer, askNotes } from '../../utils/describedSearch';
 
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
 
@@ -27,7 +29,9 @@ const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
    - Filters live in the shared FilterSheet (a right-hand drawer on desktop,
      via the v2 .filter-screen rules) — the same sheet Tour uses.
    - A city picked on the globe carries into the list as a chip, and back
-     onto the globe when you return to it. */
+     onto the globe when you return to it.
+   - Enter on a sentence searches by description (utils/describedSearch):
+     what it reads becomes filters and chips, like on the phone. */
 
 const EMPTY = { roles: [], genres: [], zone: 'all', country: 'all', city: 'all' };
 
@@ -38,6 +42,10 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
 
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(EMPTY);
+  // What only a described search sets (near a city, venue capacity and equipment, travel).
+  const [extras, setExtras] = useState(NO_EXTRAS);
+  const [ask, setAsk] = useState(null); // { busy } | { unmatched, placeLocked } | { error } | null
+  const askSeq = useRef(0); // anything newer wins over a late answer
   const [showFilters, setShowFilters] = useState(false);
   const [results, setResults] = useState([]);
   const [agencies, setAgencies] = useState([]);
@@ -56,6 +64,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   const roleShown = (role) => mapRoles?.[role] !== false;
   const [selectedId, setSelectedId] = useState(null);
   const seq = useRef(0); // only the newest request may paint
+  const [loadFailed, setLoadFailed] = useState(false); // Retry, never "no results"
   // The legend lives on the globe, which the list replaces: leaving the globe
   // shows every role again (the globe comes back with its legend all on).
   const showList = () => { setMapRoles(null); setListOpen(true); };
@@ -64,6 +73,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     if (!user?.id) return;
     const n = ++seq.current;
     setLoading(true);
+    setLoadFailed(false);
     try {
       const params = { activeProfileId: user.id, limit: 500 }; // the globe needs the whole network
       if (query.trim()) params.search = query.trim();
@@ -72,21 +82,55 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       if (filters.zone !== 'all') params.zones = filters.zone;
       if (filters.country !== 'all') params.countries = filters.country;
       if (filters.city !== 'all') params.cities = filters.city;
+      Object.assign(params, extrasParams(extras));
       const r = await apiService.searchProfiles(params);
       if (n !== seq.current) return;
       setResults((r.profiles || r || []).filter((p) => p.id !== user.id));
       setAgencies(r.agencies || []);
     } catch (e) {
-      if (n === seq.current) { setResults([]); setAgencies([]); }
+      // What is on screen stays, under the Retry banner.
+      if (n === seq.current) setLoadFailed(true);
     } finally {
       if (n === seq.current) setLoading(false);
     }
-  }, [user?.id, query, filters]);
+  }, [user?.id, query, filters, extras]);
+
+  const typeQuery = (value) => {
+    if (ask) { askSeq.current += 1; setAsk(null); }
+    setQuery(value);
+  };
+  // Enter on a sentence: read it into filters (a name searches as you type).
+  const onQueryKey = async (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !isDescription(query.trim())) return;
+    const n = ++askSeq.current;
+    setAsk({ busy: true });
+    try {
+      const { filters: got, unmatched } = await apiService.askSearch(query.trim(), localToday());
+      if (n !== askSeq.current) return;
+      const { name, read, placeLocked, travelLocked } = fitAnswer(got, { premium, country: user?.country });
+      if (travelLocked) appAlert(t('globe.travelLockedBody'));
+      setFilters({
+        roles: read.roles || [], genres: read.genres || [],
+        zone: read.zones?.[0] || 'all', country: read.countries?.[0] || 'all', city: read.cities?.[0] || 'all',
+      });
+      setExtras({ ...NO_EXTRAS, near: read.near, minCapacity: read.minCapacity, maxCapacity: read.maxCapacity, gear: read.gear || [], travel: read.travel });
+      setQuery(name);
+      setAsk({ unmatched: unmatched || [], placeLocked });
+      showList();
+    } catch (err) {
+      if (n !== askSeq.current) return;
+      setAsk({ error: t(err?.response?.data?.code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
+    }
+  };
+  const notes = askNotes(ask, t, user?.country || user?.city || '');
 
   useEffect(() => {
     const id = setTimeout(run, 300);
     return () => clearTimeout(id);
   }, [run]);
+
+  // Another profile sees another network: never show the previous one's list.
+  useEffect(() => { setResults([]); setAgencies([]); }, [user?.id]);
 
   // A block or unblock elsewhere: drop the person now, then refetch.
   useBlocksChanged((change) => {
@@ -101,7 +145,9 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     if (!premium && hasLocation) {
       const tierName = user?.subscriptionTier === 'TRIAL' ? t('search.trialTierName') : t('search.freeTierName');
       appAlert(t('search.locationFiltersAlert', { tierName, city: user?.country || user?.city }));
-      v = { ...v, zone: 'all', country: 'all', city: 'all' };
+      // Stop here: applying the rest would run a search the member did not
+      // ask for. The sheet stays open to change the place.
+      return;
     }
     setFilters(v);
     setShowFilters(false);
@@ -119,11 +165,23 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
 
   const activeChips = [
     ...(mapSel?.city || mapSel?.country ? [{ key: 'map', label: mapSel.city || mapSel.country, clear: () => setMapSel(null) }] : []),
-    ...filters.roles.map((r) => ({ key: `r:${r}`, label: roleLabel(r, t), clear: () => setFilters((f) => ({ ...f, roles: f.roles.filter((x) => x !== r) })) })),
+    ...filters.roles.map((r) => ({ key: `r:${r}`, label: roleLabel(r, t), clear: () => {
+      setFilters((f) => ({ ...f, roles: f.roles.filter((x) => x !== r) }));
+      // Without venues, venue capacity and equipment mean nothing.
+      if (r === 'VENUE') setExtras((x) => ({ ...x, minCapacity: null, maxCapacity: null, gear: [] }));
+    } })),
     ...filters.genres.map((g) => ({ key: `g:${g}`, label: g, clear: () => setFilters((f) => ({ ...f, genres: f.genres.filter((x) => x !== g) })) })),
     ...(filters.city !== 'all' ? [{ key: 'city', label: filters.city, clear: () => setFilters((f) => ({ ...f, city: 'all' })) }]
       : filters.country !== 'all' ? [{ key: 'country', label: filters.country, clear: () => setFilters((f) => ({ ...f, country: 'all', city: 'all' })) }]
       : filters.zone !== 'all' ? [{ key: 'zone', label: filters.zone, clear: () => setFilters(EMPTY) }] : []),
+    ...extraChips(extras, t).map((c) => ({
+      ...c,
+      clear: () => {
+        setExtras((x) => ({ ...x, ...c.clear }));
+        // The place named where they were going: without the dates it would become where they live.
+        if ('travel' in c.clear) setFilters((f) => ({ ...f, zone: 'all', country: 'all', city: 'all' }));
+      },
+    })),
   ];
 
   // Agencies are agents: the legend's Agent toggle hides them too.
@@ -178,8 +236,10 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
                 <input
                   ref={listInputRef}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t('search.searchByName')}
+                  onChange={(e) => typeQuery(e.target.value)}
+                  onKeyDown={onQueryKey}
+                  maxLength={200}
+                  placeholder={t('search.askPlaceholder')}
                   className="h-10 w-full rounded-lg border border-white/10 bg-white/[0.02] pl-9 pr-3 text-[13.5px] text-white placeholder-white/35 outline-none focus:border-white/25"
                 />
               </label>
@@ -205,9 +265,12 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
                     {c.label}<span className="text-white/50">×</span>
                   </button>
                 ))}
-                <button onClick={() => setFilters(EMPTY)} className="cursor-pointer px-1.5 py-1 text-[11px] text-white/40 hover:text-white">{t('desktop.clear')}</button>
+                <button onClick={() => { setFilters(EMPTY); setExtras(NO_EXTRAS); askSeq.current += 1; setAsk(null); }} className="cursor-pointer px-1.5 py-1 text-[11px] text-white/40 hover:text-white">{t('desktop.clear')}</button>
               </div>
             )}
+            {notes.map((n) => (
+              <p key={n} aria-live="polite" className={`m-0 mt-2 text-[11px] ${n === ask?.error ? 'text-[#FFB800]' : 'text-white/45'}`}>{n}</p>
+            ))}
           </div>
 
           <div className="px-3 py-2 text-[11px] text-white/45">{t('desktop.results', { n: list.length })}</div>
@@ -215,7 +278,8 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
           <div className="d3-ws-list min-h-0 flex-1 overflow-y-auto">
             {shownAgencies.map((agency) => <AgencySearchCard key={agency.id} agency={agency} onOpen={setOpenAgencyId} />)}
             {openAgencyId && <AgencyTeamSheet organisationId={openAgencyId} onClose={() => setOpenAgencyId(null)} onOpenProfile={onOpenProfile} />}
-            {loading && results.length === 0 ? <LoadingGlobe label={t('search.loadingProfiles')} /> : list.length === 0 ? shownAgencies.length > 0 ? null : (
+            {loadFailed && !loading && list.length > 0 && <LoadError className="py-4" onRetry={run} />}
+            {loading && results.length === 0 ? <LoadingGlobe label={t('search.loadingProfiles')} /> : loadFailed && list.length === 0 ? <LoadError className="py-14" onRetry={run} /> : list.length === 0 ? shownAgencies.length > 0 ? null : (
               <p className="py-14 text-center text-[13px] text-white/35">{t('search.noResults')}</p>
             ) : list.map((profile) => (
               <SearchRow
@@ -244,6 +308,11 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
           />
         ) : (
         <div className="d3-ws-globe">
+          {loadFailed && !loading && (
+            <div className="absolute left-1/2 top-24 z-30 -translate-x-1/2 rounded-2xl border border-white/10 bg-black/70 px-6">
+              <LoadError className="py-4" onRetry={run} />
+            </div>
+          )}
           <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center"><LoadingGlobe label={t('search.loadingProfiles')} /></div>}>
             <SearchGlobe
               profiles={results}
@@ -272,9 +341,11 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
                   value={query}
                   // The list opens with the first committed character: opening it
                   // mid-composition would swap the input under a CJK keyboard.
-                  onChange={(e) => { setQuery(e.target.value); if (!e.nativeEvent.isComposing) openListForTyping(); }}
+                  onChange={(e) => { typeQuery(e.target.value); if (!e.nativeEvent.isComposing) openListForTyping(); }}
                   onCompositionEnd={openListForTyping}
-                  placeholder={t('search.searchByName')}
+                  onKeyDown={onQueryKey}
+                  maxLength={200}
+                  placeholder={t('search.askPlaceholder')}
                   className="h-10 w-full rounded-full border border-white/10 bg-black/45 pl-9 pr-3 text-[13.5px] text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
                 />
               </label>

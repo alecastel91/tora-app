@@ -234,6 +234,17 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // Search by description: a sentence → the filters it means (backend services/searchAsk).
+  // `today`: the member's own date, YYYY-MM-DD ("next month" is theirs, not the server's).
+  async askSearch(q, today) {
+    const response = await fetch(`${API_URL}/search/ask`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ q, today })
+    });
+    return this.handleResponse(response);
+  }
+
   // Tour > Calendar Matches over the whole network (server-side rule).
   async getCalendarMatches(profileId) {
     const response = await fetch(`${API_URL}/profiles/calendar-matches?profileId=${encodeURIComponent(profileId)}`, { headers: this.getHeaders() });
@@ -870,6 +881,18 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // One change to a document library, the member's own or a represented
+  // artist's: put, rename or removeId (see utils/documentLibrary).
+  async changeLibrary(profileId, change) {
+    const response = await fetch(`${API_URL}/profiles/${profileId}/library`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(change)
+    });
+
+    return this.handleResponse(response);
+  }
+
   // Public page (torahub.io/@slug): settings + exactly what a visitor sees.
   async getPublicPage(profileId) {
     const response = await fetch(`${API_URL}/profiles/${profileId}/public`, { headers: this.getHeaders() });
@@ -1158,6 +1181,77 @@ class ApiService {
       headers: this.getHeaders(),
       body: JSON.stringify({ agentId, artistId, currentProfileId, alsoUnverify })
     });
+    return this.handleResponse(response);
+  }
+
+  // Artist profiles an agent builds before the artist joins (backend
+  // utils/artistDrafts): hidden from everyone else until the artist takes
+  // the profile over with its invitation, or declines it.
+  async createArtistDraft(agentProfileId, name) {
+    const response = await fetch(`${API_URL}/artist-drafts`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId, name })
+    });
+    return this.handleResponse(response);
+  }
+
+  async getDraftInvite(artistId, agentProfileId) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}/invite?agentProfileId=${encodeURIComponent(agentProfileId)}`, {
+      headers: this.getHeaders()
+    });
+    return this.handleResponse(response);
+  }
+
+  // The artist's own details (name, email, phone): private, they become the account's.
+  async saveDraftContact(artistId, agentProfileId, contact) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}/contact`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId, ...contact })
+    });
+    return this.handleResponse(response);
+  }
+
+  // TORA approves every draft before its link works.
+  async submitArtistDraft(artistId, agentProfileId) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}/submit`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId })
+    });
+    return this.handleResponse(response);
+  }
+
+  async emailDraftInvite(artistId, agentProfileId, email) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}/invite/email`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId, email })
+    });
+    return this.handleResponse(response);
+  }
+
+  async renewDraftInvite(artistId, agentProfileId) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}/invite/renew`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId })
+    });
+    return this.handleResponse(response);
+  }
+
+  async deleteArtistDraft(artistId, agentProfileId) {
+    const response = await fetch(`${API_URL}/artist-drafts/${artistId}?agentProfileId=${encodeURIComponent(agentProfileId)}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    });
+    return this.handleResponse(response);
+  }
+
+  // The artist turns down the profile an agent built for them (no session).
+  async declineInvitation(code) {
+    const response = await fetch(`${API_URL}/invitations/decline/${encodeURIComponent(code)}`, { method: 'POST' });
     return this.handleResponse(response);
   }
 

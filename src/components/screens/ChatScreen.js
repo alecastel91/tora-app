@@ -26,7 +26,8 @@ import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isNotConnected } from '../../utils/errors';
+import { performanceTypeLabel } from '../../utils/dealStatus';
+import { isNotConnected, agentPlanErrorText } from '../../utils/errors';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
 
@@ -1062,7 +1063,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       await reloadProfileData();
     } catch (error) {
       console.error('Error accepting representation request:', error);
-      appAlert(error.message || t('chat.failedToAcceptRepresentation'));
+      appAlert(agentPlanErrorText(error, t, { self: currentUser?.role === 'AGENT' }) || error.message || t('chat.failedToAcceptRepresentation'));
     } finally {
       setActionBusy(false);
     }
@@ -2409,7 +2410,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                 {selectedOffer.performanceType && (
                   <div className="offer-detail-row">
                     <span className="detail-label">{t('chat.typeLabel')}</span>
-                    <span className="detail-value">{selectedOffer.performanceType}</span>
+                    <span className="detail-value">{performanceTypeLabel(selectedOffer.performanceType, t)}</span>
                   </div>
                 )}
                 {selectedOffer.setStartTime && selectedOffer.setEndTime && (
@@ -2959,7 +2960,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       {(entry.performanceType || deal?.performanceType) && (
                         <div className="offer-detail-row">
                           <span className="detail-label">{t('offer.performanceType')}</span>
-                          <span className="detail-value" style={counterHighlight('performanceType')}>{entry.performanceType || deal.performanceType}</span>
+                          <span className="detail-value" style={counterHighlight('performanceType')}>{performanceTypeLabel(entry.performanceType || deal.performanceType, t)}</span>
                         </div>
                       )}
                       {setMins && (

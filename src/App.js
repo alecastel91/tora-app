@@ -795,6 +795,13 @@ function App() {
     }
   };
 
+  // A preferences answer carries a subset of the account row: merge it
+  // (dropping onboardedAt would re-open Getting Started), and only into the
+  // account that asked — never one signed in while the request was away.
+  const mergeAccountUser = (saved) => {
+    if (saved) setAccountUser((u) => (u && u.id === saved.id ? { ...u, ...saved } : u));
+  };
+
   const handleCurrencyChange = async (currencyCode) => {
     if (!accountUser) return;
 
@@ -809,11 +816,7 @@ function App() {
       });
 
       // Update account user state
-      // Merge: the preferences response carries a subset of the account row,
-      // and dropping onboardedAt would re-open Getting Started.
-      if (response.user) {
-        setAccountUser((u) => ({ ...u, ...response.user }));
-      }
+      mergeAccountUser(response.user);
     } catch (error) {
       console.error('Failed to update currency preference:', error);
       // Revert on error
@@ -826,19 +829,17 @@ function App() {
   const handleMarketingConsentChange = async (nextValue) => {
     if (!accountUser) return;
     const previousValue = accountUser.marketingConsent === true;
-    setAccountUser({ ...accountUser, marketingConsent: nextValue });
+    // Functional updates: a copy of accountUser taken here would undo any
+    // other preference saved while this one is in flight.
+    setAccountUser((u) => (u ? { ...u, marketingConsent: nextValue } : u));
     try {
       const response = await apiService.updateUserPreferences({
         marketingConsent: nextValue
       });
-      // Merge: the preferences response carries a subset of the account row,
-      // and dropping onboardedAt would re-open Getting Started.
-      if (response.user) {
-        setAccountUser((u) => ({ ...u, ...response.user }));
-      }
+      mergeAccountUser(response.user);
     } catch (error) {
       console.error('Failed to update marketing consent:', error);
-      setAccountUser({ ...accountUser, marketingConsent: previousValue });
+      setAccountUser((u) => (u ? { ...u, marketingConsent: previousValue } : u));
     }
   };
 
@@ -1086,6 +1087,8 @@ function App() {
             onSwitchToLogin={() => setAuthMode('login')}
             initialCode={inviteCodeFromUrl}
           />
+          {/* Its confirms (declining an agent's profile) need the styled host. */}
+          <AppDialogHost />
         </>
       );
     }

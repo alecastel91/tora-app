@@ -3,6 +3,7 @@ import apiService from '../../services/api';
 import { genresList, zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { authErrorText } from '../../utils/authErrors';
+import { appConfirm } from '../../utils/dialogs';
 
 const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) => {
   const { t } = useLanguage();
@@ -29,8 +30,35 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
   const [invitationData, setInvitationData] = useState(null);
   const [validatingCode, setValidatingCode] = useState(false);
   const [codeError, setCodeError] = useState('');
+  const [validatedCode, setValidatedCode] = useState('');
+  // A profile an agent built for this artist (invitation `draft`): any address
+  // works, and the artist may decline it instead.
+  const draft = invitationData?.draft || null;
+  const emailLocked = !!(invitationData?.email && !draft);
+  const [declined, setDeclined] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [declineError, setDeclineError] = useState('');
+  const decline = async () => {
+    if (declining || loading || !(await appConfirm(t('signup.draftDeclineConfirm'), { danger: true, confirmLabel: t('signup.draftDecline') }))) return;
+    setDeclining(true);
+    setDeclineError('');
+    try {
+      await apiService.declineInvitation(invitationCode.trim());
+      // A reload must not reopen this form with a code that no longer exists.
+      window.history.replaceState({}, '', '/');
+      setDeclined(true);
+    } catch (err) {
+      // 404: the agent made a new link, or the profile was already taken over.
+      setDeclineError(t(err?.response?.status === 404 ? 'signup.invalidCode' : 'signup.draftDeclineFailed'));
+    } finally {
+      setDeclining(false);
+    }
+  };
 
   const validateCode = async (code) => {
+    // Already checked: the server allows a few checks an hour, so a blur on the
+    // field must not spend one (and lose a valid invitation to a 429).
+    if (invitationData && code?.trim() === validatedCode) return invitationData;
     if (!code || code.length < 5) {
       setInvitationData(null);
       setCodeError('');
@@ -42,13 +70,13 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       const API_URL = import.meta.env.VITE_API_URL || '/api';
       const response = await fetch(`${API_URL}/invitations/validate/${code}`);
       if (response.status === 429) {
-        setInvitationData(null);
         setCodeError(t('auth.tooManyAttempts'));
         return null;
       }
       const data = await response.json();
       if (data.valid) {
         setInvitationData(data);
+        setValidatedCode(code.trim());
         setFormData(prev => ({
           ...prev,
           email: data.email || prev.email
@@ -174,7 +202,9 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
         const data = await apiService.signup(signupData);
         onSignupSuccess(data);
       } catch (err) {
-        setError(authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
+        setError(draft && err.response?.data?.code === 'EMAIL_TAKEN'
+          ? t('signup.draftEmailTaken')
+          : authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
         setLoading(false);
       }
       return;
@@ -222,7 +252,13 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
           <p className="auth-subtitle">WHERE MUSIC MEETS</p>
         </div>
 
-        {step === 1 ? (
+        {declined ? (
+          <div className="auth-form">
+            <h2>{t('signup.draftDeclinedTitle')}</h2>
+            <p className="text-sm leading-relaxed text-white/70">{t('signup.draftDeclined')}</p>
+            <button type="button" className="btn btn-outline btn-full mt-4" onClick={onSwitchToLogin}>{t('auth.backToLogin')}</button>
+          </div>
+        ) : step === 1 ? (
           // Step 1: Account Info
           <form className="auth-form" onSubmit={handleNextStep}>
             <h2>{t('signup.activateTitle')}</h2>
@@ -258,7 +294,14 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
               {codeError && (
                 <div className="invitation-error">{codeError}</div>
               )}
-              {invitationData && (
+              {draft ? (
+                <div className="invitation-success">
+                  {draft.agentName
+                    ? t('signup.draftReady', { agent: draft.agentName, artist: draft.artistName })
+                    : t('signup.draftReadyNoAgent', { artist: draft.artistName })}
+                  {draft.agentName && <small className="mt-1 block opacity-80">{t('signup.draftConsent', { agent: draft.agentName })}</small>}
+                </div>
+              ) : invitationData && (
                 <div className="invitation-success">
                   {invitationData.firstName && invitationData.packageLabel
                     ? t('signup.invitationWelcomePackage', { name: invitationData.firstName, package: invitationData.packageLabel })
@@ -279,8 +322,8 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
                 value={formData.email}
                 onChange={handleChange}
                 required
-                readOnly={!!(invitationData && invitationData.email)}
-                className={`form-input ${invitationData && invitationData.email ? 'form-input-readonly' : ''}`}
+                readOnly={emailLocked}
+                className={`form-input ${emailLocked ? 'form-input-readonly' : ''}`}
               />
             </div>
 
@@ -336,10 +379,19 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
             <button
               type="submit"
               className="btn btn-primary btn-full"
-              disabled={loading}
+              disabled={loading || declining}
             >
               {loading ? t('signup.creatingAccount') : invitationData ? t('signup.createAccount') : t('signup.next')}
             </button>
+
+            {draft && (
+              <>
+                <button type="button" className="btn-link mt-3 block text-sm" onClick={decline} disabled={declining || loading} aria-busy={declining}>
+                  {declining ? '…' : t('signup.draftNotMe')}
+                </button>
+                {declineError && <p className="mt-1 text-xs text-[#FF5757]" role="alert">{declineError}</p>}
+              </>
+            )}
 
             <div className="auth-footer">
               <p>{t('signup.alreadyMember')}</p>

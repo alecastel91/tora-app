@@ -31,6 +31,27 @@ export function fillLimitOf(error) {
   return data?.code === 'FILL_LIMIT' ? { scope: data.scope, limit: data.limit } : null;
 }
 
+// Agent-plan refusals in the member's language (the server's text is
+// English): AGENT_ROSTER_CAP — the agent's roster is full on their plan;
+// AGENT_ARTIST_DORMANT — the artist is inactive on their agent's roster.
+// `self` = the viewer is that agent, who is told their own plan's rule
+// (and how to lift it) instead. Null for any other error.
+export function agentPlanErrorText(error, t, { self = false } = {}) {
+  const code = error?.response?.data?.code;
+  if (code === 'AGENT_ROSTER_CAP') return t(self ? 'agentPlan.freeRule' : 'agentPlan.rosterFullOther');
+  if (code === 'AGENT_ARTIST_DORMANT') return t(self ? 'agentPlan.dormantHint' : 'agentPlan.dormantOther');
+  return null;
+}
+
+// An agent's save that would change the link an artist was verified with:
+// 403 { code: 'VERIFIED_LINK_OWNER_ONLY', field }, and nothing was saved.
+// The sentence naming the link and the artist; null for any other error.
+export function verifiedLinkText(error, t, name) {
+  const data = error?.response?.data;
+  if (data?.code !== 'VERIFIED_LINK_OWNER_ONLY') return null;
+  return t(data.field === 'website' ? 'manageArtist.verifiedWebsiteOwnerOnly' : 'manageArtist.verifiedInstagramOwnerOnly', { name });
+}
+
 // Why a connection request was refused, in the member's language: the
 // 90-day wait after a decline names the date; anything else is the screen's
 // own "try again" (fallbackKey).

@@ -7,6 +7,7 @@ import ViewProfileScreen from './ViewProfileScreen';
 import ManageArtistScreen from './ManageArtistScreen';
 import SearchArtistsModal from '../common/SearchArtistsModal';
 import AgentUpgradeModal from '../common/AgentUpgradeModal';
+import ArtistDraftSheet from '../common/ArtistDraftSheet';
 import { dummyProfiles } from '../../data/profiles';
 import apiService from '../../services/api';
 import { rosterUsage, isDormantArtist } from '../../utils/agentTiers';
@@ -37,6 +38,14 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const usage = rosterUsage(user);
   const [switchingId, setSwitchingId] = useState(null);
+  // A profile the agent builds for an artist not on TORA yet: {} creates one,
+  // { artist } hands an existing one over.
+  const [draftSheet, setDraftSheet] = useState(null);
+  const openCreateDraft = () => (usage.atLimit ? setShowUpgradeModal(true) : setDraftSheet({}));
+  const refreshRoster = async () => {
+    await reloadProfileData();
+    setRefreshKey((k) => k + 1);
+  };
 
   // Free plan: one artist stays active; the agent picks which (once every 30 days).
   const makeActive = async (artist) => {
@@ -64,7 +73,9 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   const [avatarMap, setAvatarMap] = useState({});
 
   useEffect(() => {
-    if (!user?.id || snapshotRoster.length === 0) return undefined;
+    if (!user?.id) return undefined;
+    // The last artist (or draft) just left: the hydrated list goes with it.
+    if (snapshotRoster.length === 0) { setHydratedRoster(null); return undefined; }
     let cancelled = false;
     // One request for the whole roster, instead of one per artist for avatars
     // alone — and it carries current names and locations too.
@@ -108,16 +119,21 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
 
   const handleRemoveArtist = async (artist) => {
     const artistId = artist.profileId || artist.id;
-    const displayName = artist.name || 'this artist';
-    if (!(await appConfirm(t('roster.removeConfirm', { name: displayName }), { danger: true }))) return;
+    // A profile the agent built and nobody took over is erased, not just let go.
+    if (!(await appConfirm(t(artist.draft ? 'drafts.deleteConfirm' : 'roster.removeConfirm', { name: artist.name || '' }), { danger: true }))) return;
 
     setRemovingArtistId(artistId);
     try {
-      await apiService.cancelRepresentation({ artistId, currentProfileId: user?.id });
+      if (artist.draft) await apiService.deleteArtistDraft(artistId, user.id);
+      else await apiService.cancelRepresentation({ artistId, currentProfileId: user?.id });
       await reloadProfileData();
     } catch (error) {
       console.error('Error removing artist:', error);
-      appAlert(t('roster.failedToRemove'));
+      // The artist took the profile over meanwhile: it is theirs now, and stays.
+      if (error?.response?.data?.code === 'DRAFT_CLAIMED') {
+        appAlert(t('drafts.gone'));
+        refreshRoster();
+      } else appAlert(t('roster.failedToRemove'));
     } finally {
       setRemovingArtistId(null);
     }
@@ -185,6 +201,7 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   if (managingArtist) {
     return (
       <ManageArtistScreen
+        key={managingArtist.profileId || managingArtist.id}
         artist={managingArtist}
         onClose={handleCloseManage}
         onSwitchTab={onSwitchTab}
@@ -247,10 +264,47 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
       )}
 
       <div className="represented-artists-content">
+        {representedArtists.length > 0 && (
+          <button
+            type="button"
+            onClick={openCreateDraft}
+            className="mb-3 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed border-white/15 bg-transparent px-4 py-3 text-left"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-white">{t('drafts.createCta')}</span>
+              <span className="mt-0.5 block text-xs text-white/50">{t('drafts.createCtaSub')}</span>
+            </span>
+            <AddIcon />
+          </button>
+        )}
         {representedArtists.length > 0 ? (
           <div className="artists-list">
             {representedArtists.map((artist) => {
               const dormant = isDormantArtist(user, artist.profileId || artist.id);
+              const manageButton = (
+                <button
+                  className="btn btn-outline"
+                  onClick={() => handleManageArtist(artist)}
+                  style={{ position: 'relative' }}
+                >
+                  {t('roster.manage')}
+                  {artistActionsMap[artist.profileId || artist.id] && (
+                    <span
+                      aria-label={t('manage.actionsRequired')}
+                      style={{
+                        position: 'absolute',
+                        top: '4px',
+                        right: '6px',
+                        width: '7px',
+                        height: '7px',
+                        background: '#FF3366',
+                        borderRadius: '50%',
+                        boxShadow: '0 0 5px rgba(255, 51, 102, 0.7)',
+                      }}
+                    />
+                  )}
+                </button>
+              );
               return (
               <PhotoCard
                 key={artist.profileId || artist.id}
@@ -259,51 +313,34 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
                 dim={dormant}
                 profile={{ ...artist, role: 'ARTIST', avatar: artist.avatar || avatarMap[artist.profileId || artist.id] }}
                 place={artist.location}
-                chip={dormant ? t('agentPlan.dormant') : null}
+                chip={dormant ? t('agentPlan.dormant') : artist.draft ? t('drafts.chip') : null}
                 onOpen={() => handleViewProfile(artist)}
                 topRight={(
                   <button
                     type="button"
                     className="photo-card-round"
-                    aria-label={`Remove ${artist.name}`}
+                    aria-label={t(artist.draft ? 'drafts.deleteLabel' : 'roster.removeLabel', { name: artist.name })}
                     onClick={() => handleRemoveArtist(artist)}
                     disabled={removingArtistId === (artist.profileId || artist.id)}
                   >
                     {removingArtistId === (artist.profileId || artist.id) ? '...' : <TrashIcon />}
                   </button>
                 )}
-                actions={dormant ? (
-                  <button
-                    className="btn btn-outline"
-                    disabled={!!switchingId}
-                    title={t('agentPlan.dormantHint')}
-                    onClick={() => makeActive(artist)}
-                  >
-                    {switchingId === (artist.profileId || artist.id) ? '...' : t('agentPlan.makeActive')}
-                  </button>
-                ) : (
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => handleManageArtist(artist)}
-                    style={{ position: 'relative' }}
-                  >
-                    {t('roster.manage')}
-                    {artistActionsMap[artist.profileId || artist.id] && (
-                      <span
-                        aria-label={t('manage.actionsRequired')}
-                        style={{
-                          position: 'absolute',
-                          top: '4px',
-                          right: '6px',
-                          width: '7px',
-                          height: '7px',
-                          background: '#FF3366',
-                          borderRadius: '50%',
-                          boxShadow: '0 0 5px rgba(255, 51, 102, 0.7)',
-                        }}
-                      />
-                    )}
-                  </button>
+                actions={(
+                  <div className="flex flex-col gap-1.5">
+                    {/* A draft can be handed over whatever the plan says. */}
+                    {artist.draft && <button className="btn btn-primary" onClick={() => setDraftSheet({ artist })}>{t('drafts.invite')}</button>}
+                    {dormant ? (
+                      <button
+                        className="btn btn-outline"
+                        disabled={!!switchingId}
+                        title={t('agentPlan.dormantHint')}
+                        onClick={() => makeActive(artist)}
+                      >
+                        {switchingId === (artist.profileId || artist.id) ? '...' : t('agentPlan.makeActive')}
+                      </button>
+                    ) : manageButton}
+                  </div>
                 )}
               />
               );
@@ -323,6 +360,9 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
             <button className="btn btn-primary" onClick={() => setShowSearchModal(true)}>
               <AddIcon /> {t('roster.addFirstArtist')}
             </button>
+            <button className="btn btn-outline mt-3" onClick={openCreateDraft}>
+              {t('drafts.createCta')}
+            </button>
           </div>
         )}
 
@@ -336,6 +376,18 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
         )}
 
       </div>
+
+      {draftSheet && (
+        <ArtistDraftSheet
+          agentProfileId={user.id}
+          artist={draftSheet.artist || null}
+          onCreated={refreshRoster}
+          onManage={handleManageArtist}
+          onRosterFull={() => setShowUpgradeModal(true)}
+          onGone={refreshRoster}
+          onClose={() => setDraftSheet(null)}
+        />
+      )}
 
       <AgentUpgradeModal
         isOpen={showUpgradeModal}

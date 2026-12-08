@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { isArtistSideForDeal } from '../../utils/contractSigner';
-import { OFF_STATUSES, dealIsForArtist } from '../../utils/dealStatus';
+import { OFF_STATUSES, dealIsForArtist, performanceTypeLabel, formatFee, statusLabel } from '../../utils/dealStatus';
+import { roleLabel } from '../../utils/roles';
 import { useAppContext } from '../../contexts/AppContext';
 import { zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { CloseIcon, CalendarIcon, ListIcon } from '../../utils/icons';
@@ -1097,7 +1098,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         <p className="form-hint m-0">
           {syncData
             ? t('calendarSync.statusLine', { link: t(syncData.enabled ? 'calendarSync.statusOn' : 'calendarSync.statusOff'), n: (syncData.imports || []).length })
-            : '…'}
+            : t(calendarSettings.error ? 'common.loadFailed' : 'common.loading')}
         </p>
         <button type="button" className="btn btn-outline btn-sm" onClick={() => setSyncOpen(true)}>{t('calendarSync.openSync')}</button>
       </div>
@@ -1235,7 +1236,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
           <>
             {/* Calendar View Section */}
             <div className="dashboard-section">
-              <h3><CalendarIcon /> Calendar View</h3>
+              <h3><CalendarIcon /> {t('manageArtist.calendarView')}</h3>
               {/* The other half of the loop: these dates feed the Matches sub-tab. */}
               {onSeeMatches && (
                 <button
@@ -1323,17 +1324,17 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
                           style={{ cursor: 'pointer', flex: 1 }}
                         >
                           <div className="party-name-role">
-                            <h3>{otherParty.name || 'Unknown'}</h3>
+                            <h3>{otherParty.name || t('manageArtist.unknown')}</h3>
                             {otherParty.role && (
                               <span className={`role-badge ${otherParty.role.toLowerCase()}`}>
-                                {otherParty.role}
+                                {roleLabel(otherParty.role, t)}
                               </span>
                             )}
                           </div>
-                          <p className="party-location">{otherParty.location || 'Location TBD'}</p>
+                          <p className="party-location">{otherParty.location || t('manageArtist.locationTbd')}</p>
                           <div className="party-status-row">
                             <span className={getStatusBadgeClass(event.status)}>
-                              {event.status}
+                              {statusLabel(event.status, t)}
                             </span>
                           </div>
                         </div>
@@ -1352,26 +1353,26 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
                         <div className="booking-details">
                           {event.eventName && (
                             <div className="booking-detail-row">
-                              <span className="detail-label">Event:</span>
+                              <span className="detail-label">{t('manageArtist.event')}:</span>
                               <span className="detail-value">{event.eventName}</span>
                             </div>
                           )}
                           <div className="booking-detail-row">
-                            <span className="detail-label">Artist:</span>
+                            <span className="detail-label">{t('manageArtist.artist')}:</span>
                             <span className="detail-value">
-                              <div>{otherParty.name || 'Unknown'}</div>
+                              <div>{otherParty.name || t('manageArtist.unknown')}</div>
                               {otherParty.location && (
                                 <div className="detail-subtext">({otherParty.location})</div>
                               )}
                             </span>
                           </div>
                           <div className="booking-detail-row">
-                            <span className="detail-label">Date:</span>
+                            <span className="detail-label">{t('manageArtist.date')}:</span>
                             <span className="detail-value">{formatEventDate(event.date, t('dateFormat.locale'))}</span>
                           </div>
                           {event.startTime && event.endTime && (
                             <div className="booking-detail-row">
-                              <span className="detail-label">Event Time:</span>
+                              <span className="detail-label">{t('manageArtist.eventTime')}:</span>
                               <span className="detail-value">
                                 {event.startTime === 'TBC' ? t('offer.timeTbc') : `${event.startTime} - ${event.endTime}`}
                               </span>
@@ -1379,19 +1380,15 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
                           )}
                           {event.performanceType && (
                             <div className="booking-detail-row">
-                              <span className="detail-label">Type:</span>
-                              <span className="detail-value">{event.performanceType}</span>
+                              <span className="detail-label">{t('manageArtist.type')}:</span>
+                              <span className="detail-value">{performanceTypeLabel(event.performanceType, t)}</span>
                             </div>
                           )}
-                          {event.currentFee && event.currency && (
+                          {Number(event.currentFee) > 0 && event.currency && (
                             <div className="booking-detail-row">
-                              <span className="detail-label">Fee:</span>
+                              <span className="detail-label">{t('manageArtist.fee')}:</span>
                               <span className="detail-value">
-                                {event.currency === 'USD' && '$'}
-                                {event.currency === 'EUR' && '€'}
-                                {event.currency === 'GBP' && '£'}
-                                {event.currency === 'JPY' && '¥'}
-                                {event.currentFee}
+                                {formatFee(event.currentFee)} {event.currency}
                               </span>
                             </div>
                           )}
@@ -1409,7 +1406,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
           <>
             {/* Calendar View Section */}
             <div className="dashboard-section">
-              <h3><CalendarIcon /> Calendar View</h3>
+              <h3><CalendarIcon /> {t('manageArtist.calendarView')}</h3>
               {onSeeMatches && (
                 <button
                   type="button"

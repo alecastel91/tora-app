@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import OverlayPortal from './OverlayPortal';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText, connectionLimitOf } from '../../utils/errors';
+import { isVerificationGate, requestFailureText, connectionLimitOf, agentPlanErrorText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import LimitReachedModal from './LimitReachedModal';
 import { CloseIcon } from '../../utils/icons';
@@ -230,6 +230,8 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
     } catch (error) {
       console.error('Error in handleSendRequest:', error);
+      // The agent sending is the one whose roster rule applies.
+      if (!isVerificationGate(error)) appAlert(agentPlanErrorText(error, t, { self: true }) || error.message || t('auth.somethingWentWrong'));
     } finally {
       setSending(false);
     }

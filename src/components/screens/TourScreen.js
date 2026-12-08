@@ -1170,7 +1170,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                             <span className="text-amber-300/80">{t('tour.feedOpenDates')} · </span>
                           )}
                           {[s.destCity, s.destCountry].filter(Boolean).join(', ') || s.zone}
-                          <span className="text-white/35"> · {s.startDate}{s.endDate !== s.startDate ? ` → ${s.endDate}` : ''}</span>
+                          <span className="text-white/35"> · {formatEventDate(s.startDate, t('dateFormat.locale'))}{s.endDate && s.endDate !== s.startDate ? ` → ${formatEventDate(s.endDate, t('dateFormat.locale'))}` : ''}</span>
                         </p>
                       </div>
                     </div>

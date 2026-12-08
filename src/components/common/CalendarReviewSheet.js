@@ -4,6 +4,7 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
+import { formatEventDate } from '../../utils/dates';
 
 /**
  * "Found in your calendar": the gigs and trips TORA recognised in the
@@ -36,7 +37,9 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
     } catch (err) { appAlert(err.message || t('common.error')); } finally { setBusyId(null); }
   };
 
-  const when = (it) => `${it.startDay}${it.endDay !== it.startDay ? ` → ${it.endDay}` : ''}${it.startTime ? ` · ${it.startTime}${it.endTime ? `–${it.endTime}` : ''}` : ''}`;
+  // Calendar days ('YYYY-MM-DD') in the app language, never raw ISO.
+  const day = (v) => formatEventDate(v, t('dateFormat.locale')) || v;
+  const when = (it) => `${day(it.startDay)}${it.endDay && it.endDay !== it.startDay ? ` → ${day(it.endDay)}` : ''}${it.startTime ? ` · ${it.startTime}${it.endTime ? `–${it.endTime}` : ''}` : ''}`;
 
   return (
     <OverlayPortal>

@@ -4,6 +4,7 @@ import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
 import { PUBLIC_PAGE_CHANGED, publicPageUrl } from './PublicPageCard';
+import { agentWording } from '../../utils/agentWording';
 
 /* Edit Profile editors for the artist-page lists and the public page.
    One rule for every list: paste one link, the server fills in title and
@@ -283,10 +284,12 @@ const SLUG_ERRORS = {
 /**
  * Publish / unpublish, the link, the press kit. These save immediately
  * (they are settings, not profile text), so Cancel on the form never undoes
- * a publish the member just confirmed.
+ * a publish the member just confirmed. `managed` = a represented artist's
+ * page, set by their agent.
  */
-export const PublicPageSettings = ({ profileId }) => {
-  const { t } = useLanguage();
+export const PublicPageSettings = ({ profileId, managed = false }) => {
+  const { t: translate } = useLanguage();
+  const t = agentWording(translate, managed);
   const [state, setState] = useState(null);
   const [slug, setSlug] = useState('');
   const [busy, setBusy] = useState(false);
@@ -322,49 +325,56 @@ export const PublicPageSettings = ({ profileId }) => {
 
   const slugChanged = slug.trim().toLowerCase() !== (state.slug || '');
 
+  // The whole section, heading included: nothing at all when there is no page to keep.
   return (
-    <div className="flex flex-col gap-3">
-      <div className="media-row">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-white">{t('artistPage.publish')}</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-white/45">
-            {state.problem === 'VERIFICATION_REQUIRED' ? t('artistPage.publishNeedsVerification') : t('artistPage.publishHint')}
-          </span>
-        </span>
-        <Toggle on={!!state.enabled} disabled={busy} label={t('artistPage.publish')} onClick={() => save({ enabled: !state.enabled })} />
-      </div>
-
-      {!state.problem && (
-        <div className="form-group !mb-0">
-          <label>{t('artistPage.yourLink')}</label>
-          <div className="flex gap-2">
-            <span className="flex flex-1 items-center rounded-lg border border-white/10 bg-[#0a0a0e] pl-3">
-              <span className="shrink-0 text-[13px] text-white/40">torahub.io/@</span>
-              <input type="text" className="form-input !border-0 !bg-transparent !pl-0.5" value={slug} maxLength={30} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))} />
-            </span>
-            {slugChanged && <button type="button" className="btn btn-outline shrink-0" disabled={busy || !slug} onClick={() => save({ slug })}>{t('artistPage.saveLink')}</button>}
-          </div>
-          <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/40">{t('artistPage.yourLinkHint')}</p>
-        </div>
-      )}
-
-      {!state.problem && (
+    <div className="edit-section">
+      <h3>{t('artistPage.publicPage')}</h3>
+      <div className="flex flex-col gap-3">
         <div className="media-row">
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-white">{t('artistPage.pressKit')}</span>
-            <span className="mt-0.5 block text-xs leading-relaxed text-white/45">{t('artistPage.pressKitHint')}</span>
+            <span className="block text-sm font-semibold text-white">{t('artistPage.publish')}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-white/45">
+              {state.problem === 'VERIFICATION_REQUIRED' ? t('artistPage.publishNeedsVerification') : t('artistPage.publishHint')}
+            </span>
           </span>
-          <Toggle on={!!state.pressKitEnabled} disabled={busy} label={t('artistPage.pressKit')} onClick={() => save({ pressKitEnabled: !state.pressKitEnabled })} />
+          {/* The agent cannot verify the artist: the switch stays off until the
+              artist is verified (a refused save would open the AGENT's own
+              verification prompt). */}
+          <Toggle on={!!state.enabled} disabled={busy || (managed && state.problem === 'VERIFICATION_REQUIRED' && !state.enabled)} label={t('artistPage.publish')} onClick={() => save({ enabled: !state.enabled })} />
         </div>
-      )}
 
-      {error && <p className="m-0 text-[12px] text-role-venue/90">{error}</p>}
+        {!state.problem && (
+          <div className="form-group !mb-0">
+            <label>{t('artistPage.yourLink')}</label>
+            <div className="flex gap-2">
+              <span className="flex flex-1 items-center rounded-lg border border-white/10 bg-[#0a0a0e] pl-3">
+                <span className="shrink-0 text-[13px] text-white/40">torahub.io/@</span>
+                <input type="text" className="form-input !border-0 !bg-transparent !pl-0.5" value={slug} maxLength={30} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))} />
+              </span>
+              {slugChanged && <button type="button" className="btn btn-outline shrink-0" disabled={busy || !slug} onClick={() => save({ slug })}>{t('artistPage.saveLink')}</button>}
+            </div>
+            <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/40">{t('artistPage.yourLinkHint')}</p>
+          </div>
+        )}
 
-      {state.enabled && state.slug && (
-        <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-infrared no-underline hover:underline">
-          {t('artistPage.seeWhatPeopleSee')} ↗
-        </a>
-      )}
+        {!state.problem && (
+          <div className="media-row">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">{t('artistPage.pressKit')}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-white/45">{t('artistPage.pressKitHint')}</span>
+            </span>
+            <Toggle on={!!state.pressKitEnabled} disabled={busy} label={t('artistPage.pressKit')} onClick={() => save({ pressKitEnabled: !state.pressKitEnabled })} />
+          </div>
+        )}
+
+        {error && <p className="m-0 text-[12px] text-role-venue/90">{error}</p>}
+
+        {state.enabled && state.slug && (
+          <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-infrared no-underline hover:underline">
+            {t('artistPage.seeWhatPeopleSee')} ↗
+          </a>
+        )}
+      </div>
     </div>
   );
 };

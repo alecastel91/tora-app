@@ -959,6 +959,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
   if (managingArtist) {
     return renderSplit(
       <ManageArtistScreen
+        key={managingArtist.profileId || managingArtist.id}
         artist={managingArtist}
         onClose={() => setManagingArtist(null)}
         onSwitchTab={onSwitchTab}

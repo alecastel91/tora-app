@@ -19,6 +19,8 @@ import FillWithClaudeSheet from '../common/FillWithClaude';
 import { TRAVEL_ENABLED } from '../../utils/travelFlag';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { FocusIcon } from '../common/PhotoFocusModal';
+import { agentPlanErrorText, verifiedLinkText } from '../../utils/errors';
+import { agentWording } from '../../utils/agentWording';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
 
@@ -61,11 +63,20 @@ const highlightRowIssue = (h, role) => {
 
 // `focus` opens the form at one section (the "+" on your own profile):
 // 'links' | 'sets' | 'releases' | 'videos' | 'pressPhotos' | 'nights' | 'highlights' | 'photos'.
-const EditProfileScreen = ({ onClose, focus = null }) => {
-  const { user, updateUser } = useAppContext();
-  const { t } = useLanguage();
+// `managed` = an artist's profile edited by their agent instead of the
+// member's own; what the server saved comes back through `onManagedChange`
+// as a patch (the fields an agent may edit, never the artist's whole row).
+// The agent also has Fill with Claude and the public page; verification,
+// "offers only through my agent" and the passport stay the artist's.
+const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedChange = null }) => {
+  const { user: self, updateUser } = useAppContext();
+  const user = managed || self;
+  const saved = managed ? onManagedChange : updateUser;
+  const { t: translate } = useLanguage();
+  const t = agentWording(translate, managed);
+  const title = managed ? t('manageArtist.editArtistInfo') : t('profile.editProfile');
   // The main photo saves on its own (upload, then framing), not with the form.
-  const { onPick: onPickPhoto, setFocusOpen: openPhotoFocus, modals: photoModals } = useProfilePhoto();
+  const { onPick: onPickPhoto, setFocusOpen: openPhotoFocus, modals: photoModals } = useProfilePhoto({ profile: user, onChange: saved });
   const avatarInputRef = useRef(null);
   // Desktop v3 wraps the SAME form in editor chrome (components/desktop/
   // EditShell): sticky header with the actions, a section index, a live
@@ -130,6 +141,8 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
   const [showGenresDropdown, setShowGenresDropdown] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [error]);
   const [showFill, setShowFill] = useState(false);
 
   // One field of one past-show row.
@@ -365,13 +378,13 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
       // Update local state with response from backend
       // SQL backend returns { message, profile }, so extract profile
       const updatedProfileData = response.profile || response;
-      updateUser(updatedProfileData);
+      saved(updatedProfileData);
 
       onClose();
     } catch (err) {
       console.error('Failed to save profile:', err);
       console.error('Error details:', { message: err.message, stack: err.stack });
-      setError(err.message || t('editProfile.saveFailed'));
+      setError(verifiedLinkText(err, t, user?.name || '') || agentPlanErrorText(err, t, { self: true }) || err.message || t('editProfile.saveFailed'));
       setSaving(false);
     }
   };
@@ -421,13 +434,13 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
   return (
     <div ref={screenRef} className={`screen active edit-profile-screen${nativeDesktop ? ' d3-edit' : ''}`}>
       {nativeDesktop ? (
-        <EditHeader title={t('profile.editProfile')} onCancel={onClose} onSave={handleSave} saving={saving} blocked={highlightsBlocked} />
+        <EditHeader title={title} onCancel={onClose} onSave={handleSave} saving={saving} blocked={highlightsBlocked} />
       ) : (
       <div className="edit-profile-header">
         <button className="back-btn" onClick={onClose}>
           <CloseIcon />
         </button>
-        <h1>{t('profile.editProfile')}</h1>
+        <h1>{title}</h1>
         <div style={{ width: '24px' }}></div>
       </div>
       )}
@@ -500,7 +513,7 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
             </div>
           )}
 
-          {TRAVEL_ENABLED && editedUser.role === 'ARTIST' && (
+          {TRAVEL_ENABLED && editedUser.role === 'ARTIST' && !managed && (
             // Passport(s): private, only shown as visa/permit guidance on bookings.
             <div className="form-group">
               <label>{t('permits.passportLabel')} <span className="text-white/35">· {t('artistPage.optional')}</span></label>
@@ -537,7 +550,7 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
               readOnly
               disabled
             />
-            <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('editProfile.roleFixed')}</p>
+            {!managed && <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('editProfile.roleFixed')}</p>}
           </div>
 
           {/* A person who runs nights lists them; a party brand IS the night. */}
@@ -658,7 +671,7 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
                   onChange={(e) => setEditedUser({ ...editedUser, label: e.target.value })}
                   placeholder={t('artistPage.labelPlaceholder')}
                 />
-                <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('artistPage.agentNote')}</p>
+                {!managed && <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('artistPage.agentNote')}</p>}
               </div>
             </>
           )}
@@ -909,33 +922,6 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
           </div>
         )}
 
-        {/* Error Message */}
-        {error && (
-          <div className="error-message" style={{
-            color: '#ff3366',
-            padding: '12px',
-            background: 'rgba(255, 51, 102, 0.1)',
-            borderRadius: '8px',
-            marginTop: '16px'
-          }}>
-            {error}
-          </div>
-        )}
-
-        {/* Error Message */}
-        {error && (
-          <div style={{
-            padding: '12px 16px',
-            marginBottom: '20px',
-            backgroundColor: 'rgba(220, 53, 69, 0.1)',
-            border: '1px solid rgba(220, 53, 69, 0.3)',
-            borderRadius: '8px',
-            color: '#F5576C'
-          }}>
-            {error}
-          </div>
-        )}
-
         {/* Past highlights — free-text career credits, all main roles.
             Artist: gigs · Promoter: past events · Venue: notable nights */}
         {['ARTIST', 'PROMOTER', 'VENUE', 'AGENT'].includes(user?.role) && (
@@ -1049,17 +1035,31 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
           </div>
         )}
 
-        {/* Every role may publish a page (2026-11-17). */}
-        <div className="edit-section">
-          <h3>{t('artistPage.publicPage')}</h3>
-          <PublicPageSettings profileId={user.id} />
-        </div>
+        {/* Every role may publish a page (2026-11-17); an agent, their artist's. */}
+        <PublicPageSettings profileId={user.id} managed={!!managed} />
 
         {/* Action Buttons */}
         {highlightsBlocked && (
           <p className="m-0 mb-2 text-[11px] text-role-venue/90 text-center">
             {t('editProfile.highlightIncomplete')}
           </p>
+        )}
+        {/* Why the save was refused, by the buttons; brought into view because
+            on desktop Save sits in the header, far from here. */}
+        {error && (
+          <div
+            ref={errorRef}
+            style={{
+              padding: '12px 16px',
+              marginBottom: '20px',
+              backgroundColor: 'rgba(220, 53, 69, 0.1)',
+              border: '1px solid rgba(220, 53, 69, 0.3)',
+              borderRadius: '8px',
+              color: '#F5576C'
+            }}
+          >
+            {error}
+          </div>
         )}
         <div className="edit-actions">
           <button className="btn btn-secondary btn-full" onClick={onClose} disabled={saving}>
@@ -1078,6 +1078,7 @@ const EditProfileScreen = ({ onClose, focus = null }) => {
       {showFill && (
         <FillWithClaudeSheet
           profileId={user.id}
+          managed={!!managed}
           current={{ ...editedUser, genres: Array.from(selectedGenres) }}
           onApply={applyFill}
           onClose={() => setShowFill(false)}

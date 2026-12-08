@@ -5,7 +5,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
 import ReactDOM from 'react-dom';
 import { appAlert } from '../../utils/dialogs';
-import { isNotConnected, isVerificationGate } from '../../utils/errors';
+import { PERFORMANCE_TYPES, performanceTypeLabel } from '../../utils/dealStatus';
+import { isNotConnected, isVerificationGate, agentPlanErrorText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import CitySearch from './CitySearch';
@@ -493,7 +494,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
         const text = t('offer.viaAgentOnly', { name: recipientProfile?.name });
         if (onAgentOnly) { appAlert(text); onAgentOnly(); } else setError(text);
       } else if (code !== 'OFFER_LIMIT' && !isVerificationGate(err)) {
-        setError(err.message || t('offer.createFailed'));
+        setError(agentPlanErrorText(err, t, { self: currentUser?.role === 'AGENT' }) || err.message || t('offer.createFailed'));
       }
       setLoading(false);
     }
@@ -832,11 +833,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
                   onChange={(e) => handleChange('performanceType', e.target.value)}
                   className="form-input"
                 >
-                  <option value="DJ Set">DJ Set</option>
-                  <option value="Live Performance">Live Performance</option>
-                  <option value="B2B">B2B</option>
-                  <option value="Live Band">Live Band</option>
-                  <option value="Other">Other</option>
+                  {PERFORMANCE_TYPES.map((v) => <option key={v} value={v}>{performanceTypeLabel(v, t)}</option>)}
                 </select>
               </div>
             </div>

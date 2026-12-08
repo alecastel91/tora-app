@@ -9,9 +9,13 @@ import PhotoFocusModal, { DEFAULT_FOCUS } from '../components/common/PhotoFocusM
    header, Edit profile): picking a file opens the adjust step (pan/zoom/round
    mask), the cropped square and a larger uncropped copy upload together, then
    the member chooses what the wider crops (header, banner, cards) keep in
-   frame. `modals` are portals — render them anywhere in the caller. */
-export default function useProfilePhoto() {
-  const { user, updateUser } = useAppContext();
+   frame. `modals` are portals — render them anywhere in the caller.
+   `target` = { profile, onChange }: the photo of another profile (an agent
+   editing an artist they represent) instead of the member's own. */
+export default function useProfilePhoto(target = null) {
+  const app = useAppContext();
+  const user = target?.profile || app.user;
+  const updateUser = target?.onChange || app.updateUser;
   const [file, setFile] = useState(null);
   // false | true (reframe the saved photo) | 'new' (a photo just uploaded:
   // framed from the default, never from the previous photo's framing).
@@ -29,7 +33,8 @@ export default function useProfilePhoto() {
   const onCropped = async (croppedBlob) => {
     const largeBlob = await downscaleImageToBlob(file, { maxDimension: 1600, quality: 0.85 }).catch(() => null);
     const response = await apiService.uploadAvatar(user.id, croppedBlob, largeBlob);
-    // The multipart endpoint wraps the row: { profile }.
+    // The multipart endpoint wraps the row: { profile }. An agent gets the
+    // artist's editable fields only, here and below: a patch, not a row.
     updateUser(response.profile || response);
     setFile(null);
     setFocusOpen('new');

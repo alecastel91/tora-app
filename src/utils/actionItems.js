@@ -71,12 +71,13 @@ const ACTION_TYPE_KEYS = {
 };
 
 // The fee stays as sent; a tour hint becomes "via <Zone> Tour" in the
-// viewer's language.
+// viewer's language. On the agent's summary a roster artist's item carries
+// `artistName`: rebuilding from the params alone dropped whose action it is.
 function localizeSubtitle(item, t) {
   const p = item.subtitleParams;
   if (!p) return item.subtitle;
   const tour = p.tour ? t('manage.viaTour', { tour: t('tour.tourTitle', { location: p.tour }) }) : null;
-  return [p.fee, tour].filter(Boolean).join(' · ');
+  return [item.artistName, p.fee, tour].filter(Boolean).join(' · ');
 }
 
 export function localizeActionItem(item, t) {

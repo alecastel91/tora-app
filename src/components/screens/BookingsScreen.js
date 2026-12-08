@@ -23,7 +23,7 @@ import { readAmount, roundAmount } from '../../utils/currencies';
 import { capacityLabel } from '../../utils/venueRooms';
 import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContractFile, isPdfFile } from '../../utils/urls';
 import useLiveDeals from '../../hooks/useLiveDeals';
-import { OFF_STATUSES, formatFee, isConsentOnlyFor } from '../../utils/dealStatus';
+import { OFF_STATUSES, formatFee, isConsentOnlyFor, performanceTypeLabel } from '../../utils/dealStatus';
 import { setLength } from '../../utils/setLength';
 import { bookingStatusLine, bookingStepsDone, isArtistViaAgent } from '../../utils/bookingStatus';
 import LoadingGlobe from '../common/LoadingGlobe';
@@ -1102,7 +1102,12 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                 {deal.contract?.status === 'FULLY_SIGNED' && (deal.contract.signatures || []).length > 0 && (() => {
                   // "Your signature" = signed by this profile; the agent's
                   // signature shows under their name on the artist's card.
-                  const mine = (sig) => sig.signedBy === currentUser.id;
+                  // Quick-sign records carry profileId and no name, so the
+                  // signer is read from either shape and a nameless record
+                  // falls back to the name of the side it was signed for.
+                  const mine = (sig) => (sig.signedBy || sig.profileId) === currentUser.id;
+                  const sigName = (sig) => sig.fullName
+                    || (signatureIsArtistSide(sig, deal) ? deal.artist?.name || t('bookings.theArtist') : deal.venue?.name || t('bookings.theVenue'));
                   const sigs = [...deal.contract.signatures].sort((a, b) => mine(b) - mine(a));
                   const certPath = deal.contract.certificateOfCompletion?.storagePath;
                   return (
@@ -1111,7 +1116,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       {sigs.map((sig, i) => (
                         <div key={i} className="flex flex-wrap items-baseline gap-x-2 text-[12px] leading-relaxed">
                           <span className={mine(sig) ? 'text-infrared font-medium' : 'text-white/80'}>
-                            {mine(sig) ? t('bookings.yourSignature') : sig.fullName}
+                            {mine(sig) ? t('bookings.yourSignature') : sigName(sig)}
                           </span>
                           {mine(sig) && sig.fullName && <span className="text-white/50">{sig.fullName}</span>}
                           <span className="text-white/45">
@@ -1393,7 +1398,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       deal.setStartTime && deal.setEndTime
         ? { label: t('bookings.termSet'), value: `${deal.setStartTime} – ${deal.setEndTime}` }
         : (deal.startTime && deal.endTime && { label: t('bookings.termEventTime'), value: deal.startTime === 'TBC' ? t('offer.timeTbc') : `${deal.startTime} – ${deal.endTime}` }),
-      (deal.eventStage || deal.performanceType) && { label: deal.eventStage ? t('bookings.termStage') : t('bookings.termPerformance'), value: deal.eventStage || deal.performanceType },
+      (deal.eventStage || deal.performanceType) && { label: deal.eventStage ? t('bookings.termStage') : t('bookings.termPerformance'), value: deal.eventStage || performanceTypeLabel(deal.performanceType, t) },
       deal.eventCapacity && { label: t('bookings.termCapacity'), value: capacityLabel(deal.eventCapacity, locale) },
     ].filter(Boolean);
 
@@ -1421,7 +1426,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       (deal.venueName || deal.city) && { label: lbl('chat.venueLabel'), value: deal.venueName || '', sub: deal.city && deal.country ? `${deal.city}, ${deal.country}` : deal.city },
       deal.startTime && deal.endTime && { label: lbl('chat.eventTimeLabel'), value: deal.startTime === 'TBC' ? t('offer.timeTbc') : `${deal.startTime} – ${deal.endTime}` },
       deal.setStartTime && deal.setEndTime && { label: lbl('chat.setTimeLabel'), value: `${deal.setStartTime} – ${deal.setEndTime}`, sub: setLength(deal) ? t('chat.durationMinutes', { n: setLength(deal) }) : null },
-      deal.performanceType && { label: lbl('offer.performanceType'), value: deal.performanceType },
+      deal.performanceType && { label: lbl('offer.performanceType'), value: performanceTypeLabel(deal.performanceType, t) },
       deal.eventRoomsCount != null && deal.eventRoomsCount !== '' && { label: lbl('offer.eventRooms'), value: String(deal.eventRoomsCount) },
       lineupNames.length > 0 && { label: lbl('offer.lineup'), value: lineupNames.join(', ') },
       deal.entranceFee != null && deal.entranceFee !== '' && { label: lbl('offer.tickets'), value: `${Number(deal.entranceFee).toLocaleString(locale)} ${deal.entranceFeeCurrency || deal.currency}`, sub: deal.entranceFeeNote },
@@ -2290,7 +2295,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                       // Together with what was already sent: deposits never pass the fee.
                       const totalFee = Number(selectedDealForWorkflow.currentFee) || 0;
                       if (totalFee && roundAmount(paySummary.markedDeposit + amount, paySummary.currency) > totalFee) {
-                        appAlert(t('bookings.depositExceedsFee', { fee: totalFee, left: roundAmount(Math.max(0, totalFee - paySummary.markedDeposit), paySummary.currency) }));
+                        appAlert(t('bookings.depositExceedsFee', { fee: `${formatFee(totalFee)} ${paySummary.currency}`, left: `${formatFee(roundAmount(Math.max(0, totalFee - paySummary.markedDeposit), paySummary.currency))} ${paySummary.currency}` }));
                         return;
                       }
                       const proofErr = validatePaymentProof(paymentProofFile, t);

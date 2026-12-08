@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { appConfirm, copyText } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import useBusyAction from '../../hooks/useBusyAction';
+import LoadError from './LoadError';
 
 /**
  * The subscribe link for this profile's TORA calendar (Google / Apple /
@@ -16,11 +17,16 @@ import useBusyAction from '../../hooks/useBusyAction';
  */
 const CalendarLinkCard = ({ profileId, settings }) => {
   const { t } = useLanguage();
-  const { data, reload } = settings;
+  const { data, error, reload } = settings;
   const [busy, run] = useBusyAction(reload);
   const copy = async (text) => { if (await copyText(text)) showToast('calendarSync.copied'); };
 
-  if (!profileId || !data) return null;
+  if (!profileId) return null;
+  // Never offer Enable on a failed load: it would rotate a live link.
+  if (!data && error) {
+    return <div className="calendar-link-card"><LoadError className="py-2" onRetry={reload} /></div>;
+  }
+  if (!data) return null;
 
   return (
     <div className="calendar-link-card">

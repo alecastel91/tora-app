@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import { profileEmbeds } from '../../utils/mediaLinks';
 import { dealIsForArtist } from '../../utils/dealStatus';
@@ -7,18 +7,21 @@ import { roleLabel } from '../../utils/roles';
 import { getCurrencySymbol } from '../../utils/currencies';
 import RevenueChart from '../common/RevenueChart';
 import { CloseIcon, CalendarIcon, DollarIcon, AlertIcon, TrendingUpIcon, ImageIcon, SlidersIcon, FileTextIcon, LocationIcon } from "../../utils/icons";
-import Modal from '../common/Modal';
 import AddContractModal from '../common/AddContractModal';
 import PdfViewerModal from '../common/PdfViewerModal';
+import EditProfileScreen from './EditProfileScreen';
 import InvoiceSetupSection from '../common/InvoiceSetupSection';
 import ContractTemplateSection from '../common/ContractTemplateSection';
-import { zones, countriesByZone, citiesByCountry, genresList, getZoneFromCountry } from '../../data/profiles';
 import apiService from '../../services/api';
+import { libraryFromProfile, readLibrary, changeLibrary, libraryChangeFor, libraryErrorText } from '../../utils/documentLibrary';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
 import { getAuthedBackendUrl, instagramUrl, isBackendFileUrl, raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import { appAlert, appConfirm } from '../../utils/dialogs';
+import { isDormantArtist } from '../../utils/agentTiers';
+import { agentPlanErrorText } from '../../utils/errors';
+import ArtistDraftSheet from '../common/ArtistDraftSheet';
 
 const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   const { user, preferredCurrency, reloadProfileData } = useAppContext();
@@ -26,12 +29,19 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   // Desktop v3 lays this screen out as a panel grid (desktop-v3.css .d3-manage).
   const nativeDesktop = useNativeDesktop();
   // 'actions' | 'dashboard' (= Insights) | 'info' | 'documents' (calendar: Tour > Calendar > artist)
-  const [activeTab, setActiveTab] = useState('actions');
+  // A profile the agent built opens on Info: nothing can be pending on it yet.
+  const [activeTab, setActiveTab] = useState(artist?.draft ? 'info' : 'actions');
+  const [draftInviteOpen, setDraftInviteOpen] = useState(false);
+  // The artist took the profile over (or declined it) while this was open.
+  const [draftGone, setDraftGone] = useState(false);
   const [artistProfile, setArtistProfile] = useState(artist); // Store full artist profile
   const [actionItems, setActionItems] = useState([]);
 
   // Cached representingArtists entries use `profileId`; full Profile objects use `id`. Accept either.
   const artistProfileId = artist?.profileId || artist?.id;
+  // Inactive on the agent's free plan: bookings already agreed can finish,
+  // the artist's info and documents are read-only (the server refuses too).
+  const dormant = isDormantArtist(user, artistProfileId);
 
   useEffect(() => {
     if (!user?.id || !artistProfileId) return;
@@ -43,35 +53,10 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
     return () => { cancelled = true; };
   }, [user?.id, artistProfileId]);
   
-   // Track which schedule is being edited
-
-  // Delete confirmation state
-
-  // RA Events modal state
-
-  // Artist info editing state (full profile edit)
-  const [showArtistInfoModal, setShowArtistInfoModal] = useState(false);
-  const [isEditingArtistInfo, setIsEditingArtistInfo] = useState(false);
-  const [modalKey, setModalKey] = useState(0);
-  const [editedArtistInfo, setEditedArtistInfo] = useState({
-    name: '',
-    role: '',
-    bio: '',
-    genres: [],
-    mixtape: '',
-    spotify: '',
-    residentAdvisor: '',
-    instagram: '',
-    website: '',
-    location: '',
-    capacity: '',
-    zone: '',
-    country: '',
-    city: ''
-  });
-  const [selectedGenres, setSelectedGenres] = useState(new Set(artistProfile?.genres || []));
-  const [showGenresDropdown, setShowGenresDropdown] = useState(false);
-  const [showAllGenres, setShowAllGenres] = useState(false);
+  // The artist's profile, open in the profile editor.
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [openingInfo, setOpeningInfo] = useState(false);
+  const infoChanged = useRef(false);
   
   const [upcomingGigs, setUpcomingGigs] = useState(null); // null means loading, number means loaded
   const [gigsError, setGigsError] = useState(false);
@@ -82,17 +67,31 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   const [deals, setDeals] = useState([]); // All deals for the artist
    // Track expanded deal in events list
 
-  // Documents state
-  const [documents, setDocuments] = useState({
-    pressKit: artistProfile?.documents?.pressKit || [],
-    technicalRider: artistProfile?.documents?.technicalRider || [],
-    hospitalityRider: artistProfile?.documents?.hospitalityRider || [],
-    contracts: artistProfile?.documents?.contracts || []
-  });
+  // The artist's document library, as their profile holds it. Only the newest
+  // read or change may paint it: a slow first fetch must not undo a change
+  // made meanwhile.
+  const documents = useMemo(() => libraryFromProfile(artistProfile, false), [artistProfile]);
+  const librarySeq = useRef(0);
+  const paintLibrary = async (library) => {
+    const n = ++librarySeq.current;
+    const next = await library;
+    if (n === librarySeq.current) setArtistProfile((p) => ({ ...p, documents: { ...p?.documents, ...next } }));
+  };
+  // After a refused change: usually the artist changed the list meanwhile.
+  const rereadLibrary = () => paintLibrary(readLibrary(artistProfileId, false)).catch(() => {});
+  // The artist's fresh profile; a library change made while it was away
+  // stays, and an info save (or a newer read) made meanwhile wins.
+  const artistSeq = useRef(0);
+  const loadArtist = async () => {
+    const n = librarySeq.current;
+    const m = ++artistSeq.current;
+    const freshProfile = await apiService.getProfile(artistProfileId);
+    if (m !== artistSeq.current) return;
+    setArtistProfile((p) => (n === librarySeq.current ? freshProfile : { ...freshProfile, documents: p?.documents ?? freshProfile.documents }));
+  };
   const [showAddDocModal, setShowAddDocModal] = useState(false);
   const [editingDoc, setEditingDoc] = useState(null);
   const [docCategory, setDocCategory] = useState(''); // pressKit, technicalRider, contracts
-  const [newDoc, setNewDoc] = useState({ title: '', url: '' });
   const [pdfViewerUrl, setPdfViewerUrl] = useState(null);
 
   const openDocument = (doc) => {
@@ -290,52 +289,12 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
     fetchUpcomingGigs();
   }, [artist, preferredCurrency, user?.id]); // Re-run when currency or the active profile changes
 
-  // Fetch fresh artist profile data (including availableDates) when component mounts
+  // The roster hands over a summary: the full profile (calendar, documents)
+  // is fetched once.
   useEffect(() => {
-    const fetchArtistProfile = async () => {
-      try {
-        const artistId = artist.profileId || artist.id || artist.id;
-
-        if (!artistId) {
-          console.warn('ManageArtistScreen - No artist ID found, using passed artist data');
-          return;
-        }
-
-        console.log('[ManageArtistScreen] Fetching fresh artist profile data for:', artistId);
-        const freshProfile = await apiService.getProfile(artistId);
-
-        console.log('[ManageArtistScreen] Fresh profile received:', freshProfile);
-
-        // Update artist profile state
-        setArtistProfile(freshProfile);
-
-        // Update documents from fresh data
-        setDocuments({
-          pressKit: freshProfile.documents?.pressKit || [],
-          technicalRider: freshProfile.documents?.technicalRider || [],
-          hospitalityRider: freshProfile.documents?.hospitalityRider || [],
-          contracts: freshProfile.documents?.contracts || []
-        });
-
-      } catch (error) {
-        console.error('[ManageArtistScreen] Error fetching artist profile:', error);
-      }
-    };
-
-    fetchArtistProfile();
+    if (!artistProfileId) return;
+    loadArtist().catch((error) => console.error('[ManageArtistScreen] Error fetching artist profile:', error));
   }, []); // Run once on mount
-
-  // Sync documents when artistProfile updates
-  useEffect(() => {
-    if (artistProfile?.documents) {
-      setDocuments({
-        pressKit: artistProfile.documents.pressKit || [],
-        technicalRider: artistProfile.documents.technicalRider || [],
-        hospitalityRider: artistProfile.documents.hospitalityRider || [],
-        contracts: artistProfile.documents.contracts || []
-      });
-    }
-  }, [artistProfile]);
 
   // Scroll to top when component mounts or when switching to dashboard tab
   useEffect(() => {
@@ -344,135 +303,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
 
   // Scroll revenue chart to show latest month
 
-  // Update edited artist info when artistProfile changes
-  useEffect(() => {
-    if (artistProfile) {
-      setEditedArtistInfo({
-        name: artistProfile.name || '',
-        role: artistProfile.role || '',
-        bio: artistProfile.bio || '',
-        genres: artistProfile.genres || [],
-        mixtape: artistProfile.mixtape || '',
-        spotify: artistProfile.spotify || '',
-        residentAdvisor: artistProfile.residentAdvisor || '',
-        instagram: artistProfile.instagram || '',
-        website: artistProfile.website || '',
-        location: artistProfile.location || '',
-        capacity: artistProfile.capacity || '',
-        zone: artistProfile.zone || '',
-        country: artistProfile.country || '',
-        city: artistProfile.city || ''
-      });
-      setSelectedGenres(new Set(artistProfile.genres || []));
-    }
-  }, [artistProfile]);
-
-  // Note: Form data is now initialized in the onClick handler of Edit button
-  // to ensure we always use the latest artistProfile data
-
   if (!artist) return null;
-
-  // Artist info location handlers (for edit modal)
-  const handleArtistZoneChange = (zone) => {
-    setEditedArtistInfo({
-      ...editedArtistInfo,
-      zone,
-      country: '',
-      city: '',
-      location: zone // Update location to just zone when zone changes
-    });
-  };
-
-  const handleArtistCountryChange = (country) => {
-    const zone = getZoneFromCountry(country) || '';
-
-    setEditedArtistInfo({
-      ...editedArtistInfo,
-      zone,
-      country,
-      city: '',
-      location: `${country}${zone ? `, ${zone}` : ''}` // Update location
-    });
-  };
-
-  const handleArtistCityChange = (city) => {
-    // The country and zone stay as picked; the city only refines the
-    // location label (a city name can exist under several countries).
-    const { country, zone } = editedArtistInfo;
-    const location = [city || null, country || null, !country && zone ? zone : null].filter(Boolean).join(', ');
-    setEditedArtistInfo({ ...editedArtistInfo, city: city || '', location });
-  };
-
-  // Artist info save function (full profile edit)
-  const handleSaveArtistInfo = async () => {
-    try {
-      const artistId = artistProfile?.profileId || artistProfile?.id || artistProfile?.id;
-
-      if (!artistId) {
-        appAlert(t('manageArtist.artistIdNotFound'));
-        return;
-      }
-
-      // Update profile with all edited info
-      const updatedData = {
-        name: editedArtistInfo.name,
-        role: editedArtistInfo.role,
-        bio: editedArtistInfo.bio,
-        genres: Array.from(selectedGenres),
-        location: editedArtistInfo.location,
-        zone: editedArtistInfo.zone,
-        country: editedArtistInfo.country,
-        city: editedArtistInfo.city,
-        mixtape: editedArtistInfo.mixtape,
-        spotify: editedArtistInfo.spotify,
-        residentAdvisor: editedArtistInfo.residentAdvisor,
-        instagram: editedArtistInfo.instagram,
-        website: editedArtistInfo.website
-      };
-
-      if (editedArtistInfo.role === 'VENUE') {
-        updatedData.capacity = editedArtistInfo.capacity;
-      }
-
-      await apiService.updateProfile(artistId, updatedData);
-
-      // Fetch fresh profile data from backend to ensure sync
-      const freshProfile = await apiService.getProfile(artistId);
-
-      // Update local state with fresh data
-      setArtistProfile(freshProfile);
-
-      // Update selected genres to match fresh data
-      setSelectedGenres(new Set(freshProfile.genres || []));
-
-      // Always reload profile data to ensure sync across all views
-      // This will update:
-      // - Artist's own profile if they're viewing it
-      // - Agent's profile with updated representingArtists array
-      console.log('[ManageArtistScreen] Reloading AppContext profile data to sync changes');
-      await reloadProfileData();
-
-      console.log('[ManageArtistScreen] Artist info updated, profile refreshed with latest data');
-
-      // Close edit screen
-      setIsEditingArtistInfo(false);
-      appAlert(t('manageArtist.artistInfoUpdated'));
-    } catch (error) {
-      console.error('Failed to update artist info:', error);
-      appAlert(t('manageArtist.artistInfoUpdateFailed'));
-    }
-  };
-
-  // Genre toggle handler
-  const handleGenreToggle = (genre) => {
-    const newGenres = new Set(selectedGenres);
-    if (newGenres.has(genre)) {
-      newGenres.delete(genre);
-    } else {
-      newGenres.add(genre);
-    }
-    setSelectedGenres(newGenres);
-  };
 
   const getInitial = (name) => {
     return name ? name.charAt(0).toUpperCase() : 'A';
@@ -579,17 +410,9 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
     </div>
   );
 
-  // Document Management Functions
-  const handleAddDocument = (category) => {
+  // The add/edit modal for a document (`doc`) or a new one.
+  const openDocModal = (category, doc = null) => {
     setDocCategory(category);
-    setNewDoc({ title: '', url: '' });
-    setEditingDoc(null);
-    setShowAddDocModal(true);
-  };
-
-  const handleEditDocument = (category, doc) => {
-    setDocCategory(category);
-    setNewDoc({ title: doc.title, url: doc.url });
     setEditingDoc(doc);
     setShowAddDocModal(true);
   };
@@ -598,33 +421,12 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
     if (!(await appConfirm(t('manageArtist.deleteDocumentConfirm'), { danger: true }))) {
       return;
     }
-
-    const updatedDocuments = { ...documents };
-    updatedDocuments[category] = updatedDocuments[category].filter(d => d.id !== docId);
-    setDocuments(updatedDocuments);
-
-    // Save to backend
     try {
-      const artistId = artistProfile?.profileId || artistProfile?.id || artistProfile?.id;
-      if (artistId) {
-        await apiService.updateProfile(artistId, { documents: updatedDocuments });
-        console.log('[ManageArtistScreen] Document deleted and saved to backend');
-
-        // Refetch profile
-        const freshProfile = await apiService.getProfile(artistId);
-        setArtistProfile(freshProfile);
-
-        // If this is the current user's profile, reload global context
-        console.log('[ManageArtistScreen] Delete - Comparing user.id:', user.id, 'with artistId:', artistId);
-        if (user.id === artistId || user.id === freshProfile.id) {
-          console.log('[ManageArtistScreen] ✅ This is current user, reloading global context after delete');
-          await reloadProfileData();
-        } else {
-          console.log('[ManageArtistScreen] ❌ Not current user after delete');
-        }
-      }
+      await paintLibrary(changeLibrary(artistProfileId, false, { category, removeId: docId }));
     } catch (error) {
       console.error('[ManageArtistScreen] Error deleting document:', error);
+      rereadLibrary();
+      appAlert(agentPlanErrorText(error, t, { self: true }) || t('auth.somethingWentWrong'));
     }
   };
 
@@ -640,14 +442,14 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
 
   // Documents Tab (Press Kit, Technical Riders, Contracts)
   const renderDocumentsTab = () => {
-    const artistRef = { id: artistProfile?.profileId || artistProfile?.id };
-    const renderDocCategory = (category, icon, title, note = null) => (
+    const artistRef = { id: artistProfileId };
+    const renderDocCategory = (category, icon, title, note = null) => (dormant && documents[category].length === 0 ? null :
       <div className="dashboard-section" key={category}>
         <div className="section-header">
           <h3>{icon} {title}</h3>
-          {documents[category].length > 0 && (
+          {!dormant && documents[category].length > 0 && (
             <button
-              onClick={() => handleAddDocument(category)}
+              onClick={() => openDocModal(category)}
               aria-label={t('manageArtist.addCategory', { title })}
               style={{
                 background: 'transparent',
@@ -674,7 +476,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
             )}
             <button
               className="btn btn-primary btn-small"
-              onClick={() => handleAddDocument(category)}
+              onClick={() => openDocModal(category)}
             >
               + {t('manageArtist.add')}
             </button>
@@ -711,10 +513,10 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
+                {!dormant && <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
                   <button
                     className="btn btn-outline btn-sm"
-                    onClick={() => handleEditDocument(category, doc)}
+                    onClick={() => openDocModal(category, doc)}
                   >
                     {t('manageArtist.edit')}
                   </button>
@@ -725,7 +527,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
                   >
                     {t('manageArtist.delete')}
                   </button>
-                </div>
+                </div>}
               </div>
             ))}
           </div>
@@ -735,15 +537,18 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
 
     return (
       <div className="artist-info-tab">
+        {dormant && <p className="form-hint" style={{ gridColumn: '1 / -1' }}>{t('agentPlan.dormantHint')}</p>}
         {renderDocCategory('pressKit', <ImageIcon />, t('manageArtist.pressKit'), t('manageArtist.pressKitNote'))}
         {renderDocCategory('technicalRider', <SlidersIcon />, t('manageArtist.technicalRider'), t('manageArtist.technicalRiderNote'))}
         {renderDocCategory('hospitalityRider', <SlidersIcon />, t('manageArtist.hospitalityRider'), t('manageArtist.hospitalityRiderNote'))}
         {/* Contracts come from the templates below; files uploaded before that stay until deleted. */}
         {documents.contracts?.length > 0 && renderDocCategory('contracts', <FileTextIcon />, t('manageArtist.contracts'), t('manageArtist.contractsNote'))}
         {/* Templates on the artist's profile: added here or by the artist, seen by both. */}
-        <p className="form-hint" style={{ gridColumn: '1 / -1' }}>{t('templates.artistSeesHint', { name: artistProfile?.name || '' })}</p>
-        <InvoiceSetupSection profile={artistRef} viewer={user} />
-        <ContractTemplateSection profile={artistRef} viewer={user} />
+        {!dormant && <>
+          <p className="form-hint" style={{ gridColumn: '1 / -1' }}>{t('templates.artistSeesHint', { name: artistProfile?.name || '' })}</p>
+          <InvoiceSetupSection profile={artistRef} viewer={user} />
+          <ContractTemplateSection profile={artistRef} viewer={user} />
+        </>}
       </div>
     );
   };
@@ -856,344 +661,48 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           )}
         </div>
 
-        {/* Edit Button */}
-        <button
+        {dormant ? <p className="form-hint">{t('agentPlan.dormantHint')}</p> : <button
           className="btn btn-primary"
           style={{ width: '100%' }}
+          disabled={openingInfo}
           onClick={async () => {
+            setOpeningInfo(true);
             try {
-              // Fetch absolutely fresh data from backend before opening modal
-              const artistId = artistProfile?.profileId || artistProfile?.id || artistProfile?.id || artist.id;
-              console.log('[ManageArtistScreen] Fetching fresh profile before edit, artistId:', artistId);
-
-              const freshProfile = await apiService.getProfile(artistId);
-              console.log('[ManageArtistScreen] Fresh profile fetched:', freshProfile);
-
-              // Update artistProfile state
-              setArtistProfile(freshProfile);
-
-              // Set form data with absolutely fresh data
-              const freshData = {
-                name: freshProfile?.name || '',
-                role: freshProfile?.role || '',
-                bio: freshProfile?.bio || '',
-                genres: freshProfile?.genres || [],
-                mixtape: freshProfile?.mixtape || '',
-                spotify: freshProfile?.spotify || '',
-                residentAdvisor: freshProfile?.residentAdvisor || '',
-                instagram: freshProfile?.instagram || '',
-                website: freshProfile?.website || '',
-                location: freshProfile?.location || '',
-                capacity: freshProfile?.capacity || '',
-                zone: freshProfile?.zone || '',
-                country: freshProfile?.country || '',
-                city: freshProfile?.city || ''
-              };
-
-              console.log('[ManageArtistScreen] Setting editedArtistInfo to:', freshData);
-
-              setEditedArtistInfo(freshData);
-              setSelectedGenres(new Set(freshProfile?.genres || []));
-              setIsEditingArtistInfo(true);
+              // The editor starts from what the server holds now.
+              await loadArtist();
+              setEditingInfo(true);
             } catch (error) {
               console.error('[ManageArtistScreen] Error fetching fresh profile:', error);
               appAlert(t('manageArtist.loadArtistFailed'));
+            } finally {
+              setOpeningInfo(false);
             }
           }}
         >
-          {t('manageArtist.editArtistInfo')}
-        </button>
+          {openingInfo ? '…' : t('manageArtist.editArtistInfo')}
+        </button>}
       </div>
     );
   };
 
-  // Render edit artist info form (full page)
-  const renderEditArtistInfoForm = () => {
+  // The artist's info is edited in the same editor members use for their
+  // own profile. What the server saved comes back as a patch; once the
+  // editor closes, the roster (name, photo) is re-read if anything changed.
+  if (editingInfo) {
     return (
-      <>
-        <div className="edit-section">
-          <div className="form-group">
-            <label>{t('manageArtist.name')}</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editedArtistInfo.name}
-              disabled
-              placeholder={t('manageArtist.artistName')}
-              style={{
-                backgroundColor: '#0d0d0d',
-                cursor: 'not-allowed',
-                opacity: 0.6
-              }}
-            />
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.35)',
-              marginTop: '4px',
-              fontStyle: 'italic'
-            }}>
-              {t('manageArtist.nameCannotBeChanged')}
-            </p>
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.role')}</label>
-            <select
-              className="form-input"
-              value={editedArtistInfo.role}
-              disabled
-              style={{
-                backgroundColor: '#0d0d0d',
-                cursor: 'not-allowed',
-                opacity: 0.6
-              }}
-            >
-              <option value="ARTIST">{t('manageArtist.artist')}</option>
-              <option value="VENUE">{t('manageArtist.venue')}</option>
-              <option value="PROMOTER">{t('manageArtist.promoter')}</option>
-              <option value="AGENT">{t('manageArtist.agent')}</option>
-            </select>
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.35)',
-              marginTop: '4px',
-              fontStyle: 'italic'
-            }}>
-              {t('manageArtist.roleCannotBeChanged')}
-            </p>
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.zone')}</label>
-            <select
-              className="form-input"
-              value={editedArtistInfo.zone}
-              onChange={(e) => handleArtistZoneChange(e.target.value)}
-            >
-              <option value="">{t('manageArtist.selectZone')}</option>
-              {zones.map(zone => (
-                <option key={zone} value={zone}>{zone}</option>
-              ))}
-            </select>
-          </div>
-          {editedArtistInfo.zone && (
-            <div className="form-group">
-              <label>{t('manageArtist.country')}</label>
-              <select
-                className="form-input"
-                value={editedArtistInfo.country}
-                onChange={(e) => handleArtistCountryChange(e.target.value)}
-              >
-                <option value="">{t('manageArtist.selectCountry')}</option>
-                {countriesByZone[editedArtistInfo.zone]?.map(country => (
-                  <option key={country} value={country}>{country}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {editedArtistInfo.country && (
-            <div className="form-group">
-              <label>{t('manageArtist.city')}</label>
-              <select
-                className="form-input"
-                value={editedArtistInfo.city}
-                onChange={(e) => handleArtistCityChange(e.target.value)}
-              >
-                <option value="">{t('manageArtist.selectCity')}</option>
-                {citiesByCountry[editedArtistInfo.country]?.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {editedArtistInfo.role === 'VENUE' && (
-            <div className="form-group">
-              <label>{t('manageArtist.capacity')}</label>
-              <input
-                type="number"
-                className="form-input"
-                value={editedArtistInfo.capacity}
-                onChange={(e) => setEditedArtistInfo({...editedArtistInfo, capacity: e.target.value})}
-                placeholder={t('manageArtist.maxCapacity')}
-              />
-            </div>
-          )}
-          <div className="form-group" style={{ marginBottom: '0' }}>
-            <label>{t('manageArtist.bio')}</label>
-            <textarea
-              className="form-input"
-              rows="4"
-              value={editedArtistInfo.bio}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, bio: e.target.value})}
-              placeholder={t('manageArtist.bioPlaceholder')}
-            />
-          </div>
-        </div>
-
-        <div className="edit-section" style={{ marginTop: '8px' }}>
-          <div className="form-group">
-            <label>{t('manageArtist.genres')}</label>
-            <div
-              className="genres-dropdown-trigger"
-              onClick={() => setShowGenresDropdown(!showGenresDropdown)}
-            >
-              <span className="genres-selected-text">
-                {selectedGenres.size > 0
-                  ? (selectedGenres.size > 1
-                      ? t('manageArtist.genresSelected', { count: selectedGenres.size })
-                      : t('manageArtist.genreSelected', { count: selectedGenres.size }))
-                  : t('manageArtist.selectGenres')}
-              </span>
-              <span className="dropdown-arrow">{showGenresDropdown ? '▲' : '▼'}</span>
-            </div>
-
-            {showGenresDropdown && (
-              <div className="genres-dropdown-content">
-                <div className="genres-grid">
-                  {(showAllGenres ? genresList : genresList.slice(0, 12)).map(genre => (
-                    <label key={genre} className="genre-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={selectedGenres.has(genre)}
-                        onChange={() => handleGenreToggle(genre)}
-                      />
-                      <span className={selectedGenres.has(genre) ? 'selected' : ''}>
-                        {genre}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                {genresList.length > 12 && (
-                  <button
-                    className="show-more-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowAllGenres(!showAllGenres);
-                    }}
-                  >
-                    {showAllGenres ? t('manageArtist.showLess') : t('manageArtist.showAllGenres', { count: genresList.length })}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="edit-section">
-          <h3>{t('manageArtist.socialLinks')}</h3>
-          <div className="form-group">
-            <label>{t('manageArtist.soundcloudMixtape')}</label>
-            <input
-              type="url"
-              className="form-input"
-              value={editedArtistInfo.mixtape}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, mixtape: e.target.value})}
-              placeholder="https://soundcloud.com/..."
-            />
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.4)',
-              marginTop: '4px',
-              lineHeight: '1.4'
-            }}>
-              {t('manageArtist.shareLinkHint')}
-            </p>
-          </div>
-          {editedArtistInfo.role === 'ARTIST' && (
-            <>
-              <div className="form-group">
-                <label>{t('manageArtist.spotifyArtist')}</label>
-                <input
-                  type="url"
-                  className="form-input"
-                  value={editedArtistInfo.spotify}
-                  onChange={(e) => setEditedArtistInfo({...editedArtistInfo, spotify: e.target.value})}
-                  placeholder="https://open.spotify.com/artist/..."
-                />
-                <p style={{
-                  fontSize: '11px',
-                  color: 'rgba(255,255,255,0.4)',
-                  marginTop: '4px',
-                  lineHeight: '1.4'
-                }}>
-                  {t('manageArtist.shareLinkHint')}
-                </p>
-              </div>
-              <div className="form-group">
-                <label>{t('manageArtist.residentAdvisor')}</label>
-                <input
-                  type="url"
-                  className="form-input"
-                  value={editedArtistInfo.residentAdvisor}
-                  onChange={(e) => setEditedArtistInfo({...editedArtistInfo, residentAdvisor: e.target.value})}
-                  placeholder="https://ra.co/dj/..."
-                />
-              </div>
-            </>
-          )}
-          <div className="form-group">
-            <label>{t('manageArtist.instagram')}</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editedArtistInfo.instagram}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, instagram: e.target.value})}
-              placeholder="@username"
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.website')}</label>
-            <input
-              type="url"
-              className="form-input"
-              value={editedArtistInfo.website}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, website: e.target.value})}
-              placeholder="https://..."
-            />
-          </div>
-        </div>
-
-        <div className="form-actions" style={{
-          display: 'flex',
-          flexDirection: 'row',
-          gap: '10px',
-          justifyContent: 'flex-end',
-          padding: '16px 20px',
-          borderTop: '1px solid #2a2a2a',
-          marginTop: '20px'
-        }}>
-          <button
-            className="btn btn-secondary"
-            onClick={() => setIsEditingArtistInfo(false)}
-            style={{ flex: 'none', minWidth: '120px' }}
-          >
-            {t('manageArtist.cancel')}
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={handleSaveArtistInfo}
-            style={{ flex: 'none', minWidth: '140px' }}
-          >
-            {t('manageArtist.saveChanges')}
-          </button>
-        </div>
-      </>
-    );
-  };
-
-  // If editing artist info, show full-page edit screen
-  if (isEditingArtistInfo) {
-    return (
-      <div className="screen active edit-profile-screen">
-        <div className="edit-profile-header">
-          <button className="back-btn" onClick={() => setIsEditingArtistInfo(false)}>
-            <CloseIcon />
-          </button>
-          <h1>{t('manageArtist.editArtistInfo')}</h1>
-          <div style={{ width: '24px' }}></div>
-        </div>
-        <div className="edit-profile-content">
-          {renderEditArtistInfoForm()}
-        </div>
-      </div>
+      <EditProfileScreen
+        managed={artistProfile}
+        onManagedChange={(patch) => {
+          artistSeq.current += 1;
+          setArtistProfile((prev) => ({ ...prev, ...patch }));
+          infoChanged.current = true;
+        }}
+        onClose={() => {
+          setEditingInfo(false);
+          if (infoChanged.current) reloadProfileData();
+          infoChanged.current = false;
+        }}
+      />
     );
   }
 
@@ -1220,6 +729,21 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           <div className="artist-location">{artistProfile?.location || artist.location}</div>
         </div>
       </div>
+
+      {artist.draft && !draftGone && (
+        <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0a0a0e] px-4 py-3">
+          <p className="m-0 min-w-0 text-xs leading-relaxed text-white/60">{t('drafts.banner', { name: artistProfile?.name || artist.name })}</p>
+          <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => setDraftInviteOpen(true)}>{t('drafts.invite')}</button>
+        </div>
+      )}
+      {draftInviteOpen && (
+        <ArtistDraftSheet
+          agentProfileId={user.id}
+          artist={{ profileId: artistProfileId, name: artistProfile?.name || artist.name }}
+          onGone={() => setDraftGone(true)}
+          onClose={() => setDraftInviteOpen(false)}
+        />
+      )}
 
       {/* Tab Navigation */}
       <div className="tab-navigation">
@@ -1261,357 +785,34 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
         {activeTab === 'actions' && <><PrivacyNote>{t('manageArtist.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'actions' })}</>}
         {activeTab === 'dashboard' && <><PrivacyNote>{t('manageArtist.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'insights' })}</>}
         {activeTab === 'info' && renderArtistInfoTab()}
-        {activeTab === 'documents' && <><PrivacyNote>{t('manage.privateDocuments')}</PrivacyNote>{renderDocumentsTab()}</>}
+        {activeTab === 'documents' && <><PrivacyNote>{t('manageArtist.docsShared', { name: artistProfile?.name || '' })}</PrivacyNote>{renderDocumentsTab()}</>}
       </div>
 
-      {/* Artist Info Edit Modal */}
-      <Modal
-        key={modalKey}
-        isOpen={showArtistInfoModal}
-        onClose={() => setShowArtistInfoModal(false)}
-        title={t('manageArtist.editArtistInformation')}
-      >
-        <div className="contact-edit-form" style={{maxHeight: '70vh', overflowY: 'auto', padding: '0 4px'}}>
-          <div className="edit-section">
-            <h3>{t('manageArtist.basicInformation')}</h3>
-            <div className="form-group">
-              <label>{t('manageArtist.name')}</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editedArtistInfo.name}
-              disabled
-              placeholder={t('manageArtist.artistName')}
-              style={{
-                backgroundColor: '#0d0d0d',
-                cursor: 'not-allowed',
-                opacity: 0.6
-              }}
-            />
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.35)',
-              marginTop: '4px',
-              fontStyle: 'italic'
-            }}>
-              {t('manageArtist.nameCannotBeChanged')}
-            </p>
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.role')}</label>
-            <select
-              className="form-input"
-              value={editedArtistInfo.role}
-              disabled
-              style={{
-                backgroundColor: '#0d0d0d',
-                cursor: 'not-allowed',
-                opacity: 0.6
-              }}
-            >
-              <option value="ARTIST">{t('manageArtist.artist')}</option>
-              <option value="VENUE">{t('manageArtist.venue')}</option>
-              <option value="PROMOTER">{t('manageArtist.promoter')}</option>
-              <option value="AGENT">{t('manageArtist.agent')}</option>
-            </select>
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.35)',
-              marginTop: '4px',
-              fontStyle: 'italic'
-            }}>
-              {t('manageArtist.roleCannotBeChanged')}
-            </p>
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.zone')}</label>
-            <select
-              className="form-input"
-              value={editedArtistInfo.zone}
-              onChange={(e) => handleArtistZoneChange(e.target.value)}
-            >
-              <option value="">{t('manageArtist.selectZone')}</option>
-              {zones.map(zone => (
-                <option key={zone} value={zone}>{zone}</option>
-              ))}
-            </select>
-          </div>
-          {editedArtistInfo.zone && (
-            <div className="form-group">
-              <label>{t('manageArtist.country')}</label>
-              <select
-                className="form-input"
-                value={editedArtistInfo.country}
-                onChange={(e) => handleArtistCountryChange(e.target.value)}
-              >
-                <option value="">{t('manageArtist.selectCountry')}</option>
-                {countriesByZone[editedArtistInfo.zone]?.map(country => (
-                  <option key={country} value={country}>{country}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {editedArtistInfo.country && (
-            <div className="form-group">
-              <label>{t('manageArtist.city')}</label>
-              <select
-                className="form-input"
-                value={editedArtistInfo.city}
-                onChange={(e) => handleArtistCityChange(e.target.value)}
-              >
-                <option value="">{t('manageArtist.selectCity')}</option>
-                {citiesByCountry[editedArtistInfo.country]?.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {editedArtistInfo.role === 'VENUE' && (
-            <div className="form-group">
-              <label>{t('manageArtist.capacity')}</label>
-              <input
-                type="number"
-                className="form-input"
-                value={editedArtistInfo.capacity}
-                onChange={(e) => setEditedArtistInfo({...editedArtistInfo, capacity: e.target.value})}
-                placeholder={t('manageArtist.maxCapacity')}
-              />
-            </div>
-          )}
-          <div className="form-group" style={{ marginBottom: '0' }}>
-            <label>{t('manageArtist.bio')}</label>
-            <textarea
-              className="form-input"
-              rows="4"
-              value={editedArtistInfo.bio}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, bio: e.target.value})}
-              placeholder={t('manageArtist.bioPlaceholder')}
-            />
-          </div>
-        </div>
-
-        <div className="edit-section" style={{ marginTop: '8px' }}>
-          <div className="form-group">
-            <label>{t('manageArtist.genres')}</label>
-            <div
-              className="genres-dropdown-trigger"
-              onClick={() => setShowGenresDropdown(!showGenresDropdown)}
-            >
-              <span className="genres-selected-text">
-                {selectedGenres.size > 0
-                  ? (selectedGenres.size > 1
-                      ? t('manageArtist.genresSelected', { count: selectedGenres.size })
-                      : t('manageArtist.genreSelected', { count: selectedGenres.size }))
-                  : t('manageArtist.selectGenres')}
-              </span>
-              <span className="dropdown-arrow">{showGenresDropdown ? '▲' : '▼'}</span>
-            </div>
-
-            {showGenresDropdown && (
-              <div className="genres-dropdown-content">
-                <div className="genres-grid">
-                  {(showAllGenres ? genresList : genresList.slice(0, 12)).map(genre => (
-                    <label key={genre} className="genre-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={selectedGenres.has(genre)}
-                        onChange={() => handleGenreToggle(genre)}
-                      />
-                      <span className={selectedGenres.has(genre) ? 'selected' : ''}>
-                        {genre}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                {genresList.length > 12 && (
-                  <button
-                    className="show-more-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowAllGenres(!showAllGenres);
-                    }}
-                  >
-                    {showAllGenres ? t('manageArtist.showLess') : t('manageArtist.showAllGenres', { count: genresList.length })}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="edit-section">
-          <h3>{t('manageArtist.socialLinks')}</h3>
-          <div className="form-group">
-            <label>{t('manageArtist.soundcloudMixtape')}</label>
-            <input
-              type="url"
-              className="form-input"
-              value={editedArtistInfo.mixtape}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, mixtape: e.target.value})}
-              placeholder="https://soundcloud.com/..."
-            />
-            <p style={{
-              fontSize: '11px',
-              color: 'rgba(255,255,255,0.4)',
-              marginTop: '4px',
-              lineHeight: '1.4'
-            }}>
-              {t('manageArtist.shareLinkHint')}
-            </p>
-          </div>
-          {editedArtistInfo.role === 'ARTIST' && (
-            <>
-              <div className="form-group">
-                <label>{t('manageArtist.spotifyArtist')}</label>
-                <input
-                  type="url"
-                  className="form-input"
-                  value={editedArtistInfo.spotify}
-                  onChange={(e) => setEditedArtistInfo({...editedArtistInfo, spotify: e.target.value})}
-                  placeholder="https://open.spotify.com/artist/..."
-                />
-                <p style={{
-                  fontSize: '11px',
-                  color: 'rgba(255,255,255,0.4)',
-                  marginTop: '4px',
-                  lineHeight: '1.4'
-                }}>
-                  {t('manageArtist.shareLinkHint')}
-                </p>
-              </div>
-              <div className="form-group">
-                <label>{t('manageArtist.residentAdvisor')}</label>
-                <input
-                  type="url"
-                  className="form-input"
-                  value={editedArtistInfo.residentAdvisor}
-                  onChange={(e) => setEditedArtistInfo({...editedArtistInfo, residentAdvisor: e.target.value})}
-                  placeholder="https://ra.co/dj/..."
-                />
-              </div>
-            </>
-          )}
-          <div className="form-group">
-            <label>{t('manageArtist.instagram')}</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editedArtistInfo.instagram}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, instagram: e.target.value})}
-              placeholder="@username"
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('manageArtist.website')}</label>
-            <input
-              type="url"
-              className="form-input"
-              value={editedArtistInfo.website}
-              onChange={(e) => setEditedArtistInfo({...editedArtistInfo, website: e.target.value})}
-              placeholder="https://..."
-            />
-          </div>
-        </div>
-        </div>
-
-        <div className="form-actions" style={{
-          display: 'flex',
-          gap: '10px',
-          justifyContent: 'flex-end',
-          padding: '16px 20px',
-          borderTop: '1px solid #2a2a2a',
-          marginTop: '20px'
-        }}>
-          <button
-            className="btn btn-secondary"
-            onClick={() => setShowArtistInfoModal(false)}
-            style={{ flex: 'none', minWidth: '120px' }}
-          >
-            {t('manageArtist.cancel')}
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={handleSaveArtistInfo}
-            style={{ flex: 'none', minWidth: '140px' }}
-          >
-            {t('manageArtist.saveChanges')}
-          </button>
-        </div>
-      </Modal>
-
-      {/* RA Events Modal */}
 
       {/* Add/Edit Document Modal */}
       <AddContractModal
         isOpen={showAddDocModal}
-        category={docCategory}
         categoryLabel={getCategoryLabel(docCategory)}
         initialTitle={editingDoc?.title || ''}
-        initialUrl={editingDoc?.url || ''}
-        initialType={editingDoc?.type || 'upload'}
-        existingFileName={editingDoc?.file?.name || editingDoc?.title || ''}
         submitLabel={editingDoc ? t('manageArtist.save') : t('manageArtist.add')}
         submittingLabel={t('manageArtist.saving')}
+        editing={!!editingDoc}
+        owner={{ id: artistProfileId, name: artistProfile?.name || artist?.name || '' }}
         onClose={() => {
           setShowAddDocModal(false);
-          setNewDoc({ title: '', url: '' });
           setEditingDoc(null);
         }}
         onSave={async (documentData) => {
-          console.log('[ManageArtistScreen] Document data:', documentData);
-
-          const updatedDocuments = { ...documents };
-
-          if (editingDoc) {
-            // Edit existing document. AddContractModal uploads the file
-            // first and returns documentData.url (backend proxy path) — we
-            // store that for both upload and link types so the doc is
-            // viewable later. If editing without changing the file, fall
-            // back to the previous url.
-            const index = updatedDocuments[docCategory].findIndex(d => d.id === editingDoc.id);
-            if (index !== -1) {
-              updatedDocuments[docCategory][index] = {
-                ...editingDoc,
-                title: documentData.title,
-                url: documentData.url || editingDoc.url || null,
-                storagePath: documentData.storagePath || editingDoc.storagePath || null,
-                type: documentData.type, // 'upload' or 'link'
-                addedDate: new Date().toISOString()
-              };
-            }
-          } else {
-            // Add new document
-            const newDocument = {
-              id: Date.now().toString(),
-              title: documentData.title,
-              url: documentData.url || null,
-              storagePath: documentData.storagePath || null,
-              type: documentData.type, // 'upload' or 'link'
-              addedDate: new Date().toISOString()
-            };
-            updatedDocuments[docCategory].push(newDocument);
-          }
-
-          console.log('[ManageArtistScreen] Updated documents:', updatedDocuments);
-          setDocuments(updatedDocuments);
-
-          // Save to backend
+          // The uploaded file joins the artist's library, or takes the place
+          // of the document being edited; the server builds the entry. A
+          // refusal stays in the modal, with what was typed.
           try {
-            const artistId = artistProfile?.profileId || artistProfile?.id || artistProfile?.id;
-            if (artistId) {
-              await apiService.updateProfile(artistId, { documents: updatedDocuments });
-              const freshProfile = await apiService.getProfile(artistId);
-              setArtistProfile(freshProfile);
-              appAlert(t('manageArtist.documentAdded'));
-            }
+            await paintLibrary(changeLibrary(artistProfileId, false, libraryChangeFor(docCategory, editingDoc, documentData)));
           } catch (error) {
-            console.error('[ManageArtistScreen] Error saving document:', error);
-            appAlert(t('manageArtist.saveDocumentFailed'));
+            rereadLibrary();
+            throw new Error(libraryErrorText(error, t) || agentPlanErrorText(error, t, { self: true }) || t('manageArtist.saveDocumentFailed'));
           }
-
-          setShowAddDocModal(false);
-          setNewDoc({ title: '', url: '' });
-          setEditingDoc(null);
+          appAlert(t(editingDoc ? 'manageArtist.documentUpdated' : 'manageArtist.documentAdded'));
         }}
       />
 

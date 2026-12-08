@@ -28,6 +28,9 @@ const AssistantChat = () => {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [limitHit, setLimitHit] = useState(false);
+  // Too many questions in a short time (ASSISTANT_COOLDOWN, or any other
+  // 429 that is not the daily limit): a wait, not the end of the day.
+  const [coolingDown, setCoolingDown] = useState(false);
   const bodyRef = useRef(null);
 
   // Opened from the header icon (between notifications and badges).
@@ -54,18 +57,32 @@ const AssistantChat = () => {
   const send = async () => {
     const text = input.trim();
     if (!text || busy) return;
-    const next = [...messages, { role: 'user', content: text }];
+    const question = { role: 'user', content: text };
+    const next = [...messages, question];
+    // A profile switch while this is away swaps in that profile's
+    // transcript: the answer goes only where the question still is.
+    const answer = (content) => setMessages((prev) => (
+      prev.includes(question) ? [...prev, { role: 'assistant', content }] : prev
+    ));
     setMessages(next);
     setInput('');
+    setCoolingDown(false);
     setBusy(true);
     try {
       const res = await apiService.assistantChat(next.slice(-12), user?.id);
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.reply }]);
+      answer(res.reply);
     } catch (error) {
       const status = error.response?.status;
       if (status === 503) { setUnavailable(true); return; }
-      if (status === 429) { setLimitHit(true); return; }
-      setMessages((prev) => [...prev, { role: 'assistant', content: t('assistant.error') }]);
+      if (status === 429) {
+        if (error.response?.data?.code === 'ASSISTANT_LIMIT') { setLimitHit(true); return; }
+        // Unanswered: take the question back into the box to send again.
+        setMessages((prev) => prev.filter((m) => m !== question));
+        setInput((typed) => typed || text); // never over what was typed meanwhile
+        setCoolingDown(true);
+        return;
+      }
+      answer(t('assistant.error'));
     } finally {
       setBusy(false);
     }
@@ -96,6 +113,7 @@ const AssistantChat = () => {
               ))}
               {busy && <div className="assistant-msg assistant-msg-bot assistant-typing">···</div>}
               {limitHit && <div className="assistant-msg assistant-msg-bot">{t('assistant.limitReached')}</div>}
+              {coolingDown && !limitHit && <div className="assistant-msg assistant-msg-bot">{t('assistant.cooldown')}</div>}
               {unavailable && <div className="assistant-msg assistant-msg-bot">{t('assistant.unavailable')}</div>}
             </div>
             <div className="assistant-input-row">

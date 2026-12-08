@@ -12,7 +12,7 @@ import ContractTemplateSection from '../common/ContractTemplateSection';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
-import { uploadDocument } from '../../services/contractService';
+import { libraryFromProfile, readLibrary, changeLibrary, libraryChangeFor, libraryErrorText } from '../../utils/documentLibrary';
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
 import { getAuthedBackendUrl, isBackendFileUrl } from '../../utils/urls';
 import { appAlert, appConfirm } from '../../utils/dialogs';
@@ -57,24 +57,24 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
   // Documents state - different for different roles
   const isPromoterOrVenue = user?.role === 'PROMOTER' || user?.role === 'VENUE';
 
-  // Initialize documents based on role
-  const getInitialDocuments = () => {
-    if (isPromoterOrVenue) {
-      return user?.documents?.general || [];
-    }
-    return {
-      pressKit: user?.documents?.pressKit || [],
-      technicalRider: user?.documents?.technicalRider || [],
-      hospitalityRider: user?.documents?.hospitalityRider || [],
-      contracts: user?.documents?.contracts || []
-    };
+  const [documents, setDocuments] = useState(() => libraryFromProfile(user, isPromoterOrVenue));
+  // Only the newest read or change of the library may paint: a slow fetch
+  // must not undo a change made meanwhile, nor show the previous profile's list.
+  const docsSeq = useRef(0);
+  const paintDocuments = async (library) => {
+    const n = ++docsSeq.current;
+    const next = await library;
+    if (n === docsSeq.current) setDocuments(next);
   };
-
-  const [documents, setDocuments] = useState(getInitialDocuments());
+  // The server's list: on opening the tab, and after a refused change
+  // (usually the member's agent changed the list meanwhile).
+  const rereadDocuments = () => paintDocuments(readLibrary(user.id, isPromoterOrVenue)).catch(() => {});
   const [showAddDocModal, setShowAddDocModal] = useState(false);
+  // Opened straight on Documents (a bell tap): the server's list, not the context's copy.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (activeTab === 'documents') rereadDocuments(); }, []);
   const [editingDoc, setEditingDoc] = useState(null);
   const [docCategory, setDocCategory] = useState('');
-  const [newDoc, setNewDoc] = useState({ title: '', url: '' });
   const [pdfViewerUrl, setPdfViewerUrl] = useState(null);
 
   // Decide where a doc.url should open. Backend-proxied files open in the
@@ -334,133 +334,20 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, preferredCurrency]);
 
-  // Sync documents when user changes - different structure based on role
-  // Only sync on initial mount or when user.id changes (not on every user update)
+  // The library follows the profile, not every user update (a flat list for
+  // promoters and venues, categories for artists).
   useEffect(() => {
-    console.log('[ManageProfileScreen] User.id changed, syncing documents. Role:', user?.role);
-    console.log('[ManageProfileScreen] User documents:', user?.documents);
-
-    if (isPromoterOrVenue) {
-      // Promoter/Venue: flat array
-      const generalDocs = user?.documents?.general || [];
-      console.log('[ManageProfileScreen] Setting Promoter/Venue documents (array):', generalDocs);
-      setDocuments(generalDocs);
-    } else {
-      // Artist: categorized object
-      const categorizedDocs = {
-        pressKit: user?.documents?.pressKit || [],
-        technicalRider: user?.documents?.technicalRider || [],
-        hospitalityRider: user?.documents?.hospitalityRider || [],
-        contracts: user?.documents?.contracts || []
-      };
-      console.log('[ManageProfileScreen] Setting Artist documents (object):', categorizedDocs);
-      setDocuments(categorizedDocs);
-    }
+    docsSeq.current += 1;
+    setDocuments(libraryFromProfile(user, isPromoterOrVenue));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]); // Only re-sync when user ID changes, not on every user update
 
-  // Document handlers - different logic for Promoter/Venue vs Artist
-  const handleAddDocument = (category) => {
-    if (isPromoterOrVenue) {
-      // Promoter/Venue: no category needed
-      setNewDoc({ title: '', url: '' });
-      setEditingDoc(null);
-      setShowAddDocModal(true);
-    } else {
-      // Artist: category-based
-      setDocCategory(category);
-      setNewDoc({ title: '', url: '' });
-      setEditingDoc(null);
-      setShowAddDocModal(true);
-    }
-  };
-
-  const handleEditDocument = (category, doc) => {
-    if (isPromoterOrVenue) {
-      // Promoter/Venue: doc is the first param (no category)
-      setNewDoc({ title: category.title, url: category.url });
-      setEditingDoc(category);
-      setShowAddDocModal(true);
-    } else {
-      // Artist: category-based
-      setDocCategory(category);
-      setNewDoc({ title: doc.title, url: doc.url });
-      setEditingDoc(doc);
-      setShowAddDocModal(true);
-    }
-  };
-
-  const handleSaveDocument = async () => {
-    if (!newDoc.title || !newDoc.url) {
-      appAlert(t('manage.provideTitleAndUrl'));
-      return;
-    }
-
-    let updatedDocuments;
-
-    if (isPromoterOrVenue) {
-      // Promoter/Venue: flat array
-      if (editingDoc) {
-        updatedDocuments = documents.map(d =>
-          d.id === editingDoc.id
-            ? { ...editingDoc, title: newDoc.title, url: newDoc.url, addedDate: new Date().toISOString() }
-            : d
-        );
-      } else {
-        const newDocument = {
-          id: Date.now().toString(),
-          title: newDoc.title,
-          url: newDoc.url,
-          addedDate: new Date().toISOString()
-        };
-        updatedDocuments = [...documents, newDocument];
-      }
-    } else {
-      // Artist: categorized object
-      updatedDocuments = { ...documents };
-      if (editingDoc) {
-        const index = updatedDocuments[docCategory].findIndex(d => d.id === editingDoc.id);
-        if (index !== -1) {
-          updatedDocuments[docCategory][index] = {
-            ...editingDoc,
-            title: newDoc.title,
-            url: newDoc.url,
-            addedDate: new Date().toISOString()
-          };
-        }
-      } else {
-        const newDocument = {
-          id: Date.now().toString(),
-          title: newDoc.title,
-          url: newDoc.url,
-          addedDate: new Date().toISOString()
-        };
-        updatedDocuments[docCategory].push(newDocument);
-      }
-    }
-
-    console.log('[ManageProfileScreen] Saving documents:', updatedDocuments);
-    setDocuments(updatedDocuments);
-
-    // Save to backend
-    try {
-      console.log('[ManageProfileScreen] Calling API to save documents for user:', user.id);
-      const response = await apiService.updateProfile(user.id, {
-        documents: isPromoterOrVenue ? { general: updatedDocuments } : updatedDocuments
-      });
-      console.log('[ManageProfileScreen] API response:', response);
-
-      console.log('[ManageProfileScreen] Reloading profile data...');
-      await reloadProfileData();
-      console.log('[ManageProfileScreen] Profile data reloaded');
-    } catch (error) {
-      console.error('[ManageProfileScreen] Error saving document:', error);
-      appAlert(t('manage.saveDocumentFailed'));
-    }
-
-    setShowAddDocModal(false);
-    setNewDoc({ title: '', url: '' });
-    setEditingDoc(null);
+  // The add/edit modal for a document (`doc`) or a new one. Promoters and
+  // venues keep one flat list: no category ('' reads "Document").
+  const openDocModal = (category = '', doc = null) => {
+    setDocCategory(category);
+    setEditingDoc(doc);
+    setShowAddDocModal(true);
   };
 
   const handleDeleteDocument = async (category, docId) => {
@@ -468,27 +355,14 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
       return;
     }
 
-    let updatedDocuments;
-
-    if (isPromoterOrVenue) {
-      // Promoter/Venue: category is actually docId (flat array)
-      updatedDocuments = documents.filter(d => d.id !== category);
-    } else {
-      // Artist: categorized object
-      updatedDocuments = { ...documents };
-      updatedDocuments[category] = updatedDocuments[category].filter(d => d.id !== docId);
-    }
-
-    setDocuments(updatedDocuments);
-
-    // Save to backend
     try {
-      await apiService.updateProfile(user.id, {
-        documents: isPromoterOrVenue ? { general: updatedDocuments } : updatedDocuments
-      });
+      // Promoter/Venue: category is actually docId (flat array)
+      await paintDocuments(changeLibrary(user.id, isPromoterOrVenue, isPromoterOrVenue ? { removeId: category } : { category, removeId: docId }));
       await reloadProfileData();
     } catch (error) {
       console.error('Error deleting document:', error);
+      rereadDocuments();
+      appAlert(t('auth.somethingWentWrong'));
     }
   };
 
@@ -507,6 +381,8 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
     setActiveTab(tab);
     if (tab === 'documents') {
       console.log('[ManageProfileScreen] Switching to documents tab, fetching fresh data');
+      // The list itself only syncs on a profile switch: show the server's.
+      rereadDocuments();
       await reloadProfileData();
     }
   };
@@ -743,7 +619,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
                 </p>
               </div>
               <button
-                onClick={() => handleAddDocument()}
+                onClick={() => openDocModal()}
                 aria-label={t('manage.addDocument')}
                 style={{
                   background: 'transparent',
@@ -770,7 +646,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
                 <p style={{ marginBottom: '16px' }}>{t('manage.noDocumentsYet')}</p>
                 <button
                   className="btn btn-primary"
-                  onClick={() => handleAddDocument()}
+                  onClick={() => openDocModal()}
                 >
                   + {t('manage.addFirstDocument')}
                 </button>
@@ -813,7 +689,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
                       <button
                         className="btn btn-outline btn-sm"
-                        onClick={() => handleEditDocument(doc)}
+                        onClick={() => openDocModal('', doc)}
                       >
                         {t('manage.edit')}
                       </button>
@@ -843,7 +719,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
           <h3>{icon} {title}</h3>
           {documents[category].length > 0 && (
             <button
-              onClick={() => handleAddDocument(category)}
+              onClick={() => openDocModal(category)}
               aria-label={t('manage.addCategory', { title })}
               style={{
                 background: 'transparent',
@@ -870,7 +746,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
             )}
             <button
               className="btn btn-primary btn-small"
-              onClick={() => handleAddDocument(category)}
+              onClick={() => openDocModal(category)}
             >
               + {t('manage.add')}
             </button>
@@ -910,7 +786,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
                 <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
                   <button
                     className="btn btn-outline btn-sm"
-                    onClick={() => handleEditDocument(category, doc)}
+                    onClick={() => openDocModal(category, doc)}
                   >
                     {t('manage.edit')}
                   </button>
@@ -1041,90 +917,33 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
           )
           : <><PrivacyNote>{t('manage.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'insights' })}</>)}
         {activeTab === 'agency' && isAgent && <AgencySection data={agency} reload={reloadAgency} fallbackPhoto={user?.avatarLarge || user?.avatar} />}
-        {activeTab === 'documents' && <><PrivacyNote>{t('manage.privateDocuments')}</PrivacyNote>{renderDocumentsTab()}</>}
+        {activeTab === 'documents' && <><PrivacyNote>{t(user?.role === 'ARTIST' ? 'manage.privateDocumentsArtist' : 'manage.privateDocuments')}</PrivacyNote>{renderDocumentsTab()}</>}
       </div>
 
       {/* Add/Edit Document Modal */}
       <AddContractModal
         isOpen={showAddDocModal}
-        category={docCategory}
         categoryLabel={getCategoryLabel(docCategory)}
         initialTitle={editingDoc?.title || ''}
-        initialUrl={editingDoc?.url || ''}
-        initialType={editingDoc?.type || 'link'}
-        existingFileName={editingDoc?.file?.name || editingDoc?.title || ''}
         submitLabel={editingDoc ? t('manage.save') : t('manage.add')}
         submittingLabel={t('manage.saving')}
+        editing={!!editingDoc}
         onClose={() => {
           setShowAddDocModal(false);
-          setNewDoc({ title: '', url: '' });
           setEditingDoc(null);
         }}
         onSave={async (documentData) => {
-          let updatedDocuments;
-
-          if (isPromoterOrVenue) {
-            if (editingDoc) {
-              updatedDocuments = documents.map(d =>
-                d.id === editingDoc.id
-                  ? {
-                      ...editingDoc,
-                      title: documentData.title,
-                      url: documentData.url,
-                      type: documentData.type,
-                      addedDate: new Date().toISOString()
-                    }
-                  : d
-              );
-            } else {
-              updatedDocuments = [...documents, {
-                id: Date.now().toString(),
-                title: documentData.title,
-                url: documentData.url,
-                type: documentData.type,
-                addedDate: new Date().toISOString()
-              }];
-            }
-          } else {
-            updatedDocuments = { ...documents };
-            if (editingDoc) {
-              const index = updatedDocuments[docCategory].findIndex(d => d.id === editingDoc.id);
-              if (index !== -1) {
-                updatedDocuments[docCategory][index] = {
-                  ...editingDoc,
-                  title: documentData.title,
-                  url: documentData.url,
-                  type: documentData.type,
-                  addedDate: new Date().toISOString()
-                };
-              }
-            } else {
-              updatedDocuments[docCategory].push({
-                id: Date.now().toString(),
-                title: documentData.title,
-                url: documentData.url,
-                type: documentData.type,
-                addedDate: new Date().toISOString()
-              });
-            }
-          }
-
+          // The uploaded file joins the library, or takes the place of the
+          // document being edited; the server builds the entry. A refusal
+          // stays in the modal, with what was typed.
           try {
-            const documentsToSave = isPromoterOrVenue
-              ? { general: updatedDocuments }
-              : updatedDocuments;
-            await apiService.updateProfile(user.id, { documents: documentsToSave });
-            setDocuments(updatedDocuments);
-            await reloadProfileData();
-            appAlert(t('manage.documentAddedSuccess'));
+            await paintDocuments(changeLibrary(user.id, isPromoterOrVenue, libraryChangeFor(docCategory, editingDoc, documentData)));
           } catch (error) {
-            console.error('[ManageProfileScreen] Failed to save document:', error);
-            appAlert(t('manage.saveDocumentFailed'));
+            rereadDocuments();
+            throw new Error(libraryErrorText(error, t) || t('manage.saveDocumentFailed'));
           }
-
-          setShowAddDocModal(false);
-          setNewDoc({ title: '', url: '' });
-          setEditingDoc(null);
+          reloadProfileData();
+          appAlert(t(editingDoc ? 'manage.documentUpdated' : 'manage.documentAddedSuccess'));
         }}
       />
 

@@ -145,8 +145,26 @@ export const AppProvider = ({ children }) => {
   
   const [notifications, setNotifications] = useState([]);
 
+  // Reloads can overlap: the 60s poll that started BEFORE a like resolves
+  // AFTER the optimistic update and writes the old likedProfiles back, then
+  // the post-like reload lands — heart on, off, on. Only the newest reload
+  // may publish. A call is never dropped because another is in flight: the
+  // caller has just changed something and needs what the server says NOW,
+  // which the earlier request may have read too soon.
+  const reloadSeqRef = useRef(0);
+
   const updateUser = (userData) => {
     if (!userData) {
+      // Signed out (or the session expired): nothing of this account may
+      // survive into the next login — its graph, search results and
+      // threads would otherwise show on the next account's cards until its
+      // own load lands (or forever, when that load fails).
+      activeProfileIdRef.current = null;
+      reloadSeqRef.current += 1; // a reload still in flight must not put the account back
+      clearProfileGraph();
+      setGraphLoadedFor(null);
+      setSearchResults([]);
+      setMessages({});
       setUser(null);
       setUserProfiles([]);
       setProfileOnly(null);
@@ -246,13 +264,6 @@ export const AppProvider = ({ children }) => {
 
   // Helper function to reload profile data (call after likes/connections change)
   const lastReloadSignatureRef = useRef('');
-  // Reloads can overlap: the 60s poll that started BEFORE a like resolves
-  // AFTER the optimistic update and writes the old likedProfiles back, then
-  // the post-like reload lands — heart on, off, on. Only the newest reload
-  // may publish. A call is never dropped because another is in flight: the
-  // caller has just changed something and needs what the server says NOW,
-  // which the earlier request may have read too soon.
-  const reloadSeqRef = useRef(0);
   const reloadProfileData = async () => {
     const userId = user?.id;
     if (!user || !userId || profileOnlyRef.current === null) return;
@@ -554,13 +565,9 @@ export const AppProvider = ({ children }) => {
       return [];
     }
 
-    try {
-      const data = await apiService.getConversations(user.id);
-      return data.conversations || [];
-    } catch (error) {
-      console.error('Error getting conversations:', error);
-      return [];
-    }
+    // A failed load throws: returning [] here read as "no conversations".
+    const data = await apiService.getConversations(user.id);
+    return data.conversations || [];
   };
 
   const getMessageThread = async (otherProfileId) => {
@@ -654,22 +661,27 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  // Profiles with a like/unlike on its way: a second tap before the first
+  // answer would send another toggle and flip the heart back.
+  const likeInFlightRef = useRef(new Set());
   const toggleLike = async (profileId, likedProfile) => {
     if (!user || !user.id) {
       console.error('No active user profile');
       return;
     }
+    if (likeInFlightRef.current.has(profileId)) return;
+    likeInFlightRef.current.add(profileId);
 
-    // Optimistic UI update
+    // Optimistic UI update. Only this heart is touched, on the way in and on
+    // the way back: restoring a whole earlier Set undid a like on someone
+    // else that landed in between.
     const isCurrentlyLiked = likedProfiles.has(profileId);
-    const newLikedProfiles = new Set(likedProfiles);
-
-    if (isCurrentlyLiked) {
-      newLikedProfiles.delete(profileId);
-    } else {
-      newLikedProfiles.add(profileId);
-    }
-    setLikedProfiles(newLikedProfiles);
+    const setLiked = (on) => setLikedProfiles((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(profileId); else next.delete(profileId);
+      return next;
+    });
+    setLiked(!isCurrentlyLiked);
 
     try {
       // Call backend to toggle like
@@ -680,9 +692,11 @@ export const AppProvider = ({ children }) => {
     } catch (error) {
       console.error('Error toggling like:', error);
       // Revert optimistic update on error
-      setLikedProfiles(likedProfiles);
+      setLiked(isCurrentlyLiked);
       // Re-throw error so component handlers can show proper modal
       throw error;
+    } finally {
+      likeInFlightRef.current.delete(profileId);
     }
   };
 
