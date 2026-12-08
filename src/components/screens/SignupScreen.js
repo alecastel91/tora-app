@@ -1,40 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import apiService from '../../services/api';
-import { genresList, zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { authErrorText } from '../../utils/authErrors';
 import { appConfirm } from '../../utils/dialogs';
 
 const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) => {
   const { t } = useLanguage();
-  const [step, setStep] = useState(1); // 1: Basic info, 2: Profile details
   const [formData, setFormData] = useState({
-    // Step 1 - Account
     email: '',
     password: '',
     confirmPassword: '',
     marketingConsent: false,
-    // Step 2 - Profile
-    name: '',
-    role: 'ARTIST',
-    zone: '',
-    city: '',
-    country: '',
-    genres: []
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [customCity, setCustomCity] = useState('');
-  const [showCustomCityInput, setShowCustomCityInput] = useState(false);
   const [invitationCode, setInvitationCode] = useState(initialCode);
   const [invitationData, setInvitationData] = useState(null);
   const [validatingCode, setValidatingCode] = useState(false);
   const [codeError, setCodeError] = useState('');
   const [validatedCode, setValidatedCode] = useState('');
-  // A profile an agent built for this artist (invitation `draft`): any address
-  // works, and the artist may decline it instead.
+  // A profile an agent built for this artist (invitation `draft`): the artist
+  // may decline it instead. Every invitation that carries an address, a draft's
+  // included, is claimed only with that address (server: EMAIL_MISMATCH). A
+  // draft is approved only with an address, so the field is always locked.
   const draft = invitationData?.draft || null;
-  const emailLocked = !!(invitationData?.email && !draft);
+  const emailLocked = !!invitationData?.email;
   const [declined, setDeclined] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [declineError, setDeclineError] = useState('');
@@ -107,59 +97,6 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
     });
   };
 
-  const toggleGenre = (genre) => {
-    setFormData(prev => ({
-      ...prev,
-      genres: prev.genres.includes(genre)
-        ? prev.genres.filter(g => g !== genre)
-        : [...prev.genres, genre]
-    }));
-  };
-
-  // Cascading dropdown handlers
-  const handleZoneChange = (zone) => {
-    setFormData({
-      ...formData,
-      zone,
-      country: '', // Reset country when zone changes
-      city: ''     // Reset city when zone changes
-    });
-    setShowCustomCityInput(false);
-    setCustomCity('');
-  };
-
-  const handleCountryChange = (country) => {
-    setFormData({
-      ...formData,
-      country,
-      city: '' // Reset city when country changes
-    });
-    setShowCustomCityInput(false);
-    setCustomCity('');
-  };
-
-  const handleCityChange = (city) => {
-    if (city === 'Other') {
-      setShowCustomCityInput(true);
-      setFormData({ ...formData, city: customCity });
-    } else {
-      setShowCustomCityInput(false);
-      setCustomCity('');
-      setFormData({ ...formData, city });
-    }
-  };
-
-  const handleCustomCityChange = (value) => {
-    setCustomCity(value);
-    setFormData({ ...formData, city: value });
-  };
-
-  // Get available countries based on selected zone
-  const availableCountries = formData.zone ? countriesByZone[formData.zone] || [] : [];
-
-  // Get available cities based on selected country
-  const availableCities = formData.country ? citiesByCountry[formData.country] || [] : [];
-
   const handleNextStep = async (e) => {
     e.preventDefault();
     setError('');
@@ -175,70 +112,36 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       return;
     }
 
-    // The server refuses every signup without a code, so don't let Step 2 be
-    // filled in for nothing.
+    // The server refuses every signup without a code.
     if (!invitationCode.trim()) {
       setError(t('auth.invitationCodeRequired'));
       return;
     }
 
     // A code typed without leaving the field (Enter) has not been checked yet:
-    // check it now. With a code entered we never fall through to Step 2.
-    const invitation = invitationData
-      || (invitationCode.trim() ? await validateCode(invitationCode.trim()) : null);
-    if (invitationCode.trim() && !invitation) return;
+    // check it now (validateCode answers from memory for the code already
+    // checked, so a code changed since is never sent with the old invitation's
+    // locked address). The invitation's profile already exists: the account
+    // is created with it, no profile form.
+    const invitation = await validateCode(invitationCode.trim());
+    if (!invitation) return;
 
-    // If invitation code is present, skip Step 2 — profile already exists
-    if (invitation) {
-      setLoading(true);
-      try {
-        const signupData = {
-          email: formData.email,
-          password: formData.password,
-          invitationCode: invitationCode,
-          marketingConsent: formData.marketingConsent
-        };
-
-        const data = await apiService.signup(signupData);
-        onSignupSuccess(data);
-      } catch (err) {
-        setError(draft && err.response?.data?.code === 'EMAIL_TAKEN'
-          ? t('signup.draftEmailTaken')
-          : authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
-        setLoading(false);
-      }
-      return;
-    }
-
-    // No invitation — go to Step 2 for manual profile setup
-    setStep(2);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
     setLoading(true);
-
     try {
-      // Combine city and country into location string
-      const location = formData.city && formData.country
-        ? `${formData.city}, ${formData.country}`
-        : '';
-
-      // Remove temporary fields and add location
-      const { confirmPassword, zone, ...signupData } = formData;
-      signupData.location = location;
-      if (invitationCode) {
-        signupData.invitationCode = invitationCode;
-      }
+      const signupData = {
+        // The invited address (the field shows it locked); this render's formData may predate it.
+        email: invitation.email || formData.email,
+        password: formData.password,
+        invitationCode: invitationCode,
+        marketingConsent: formData.marketingConsent
+      };
 
       const data = await apiService.signup(signupData);
-
-      // Save user data and redirect
       onSignupSuccess(data);
     } catch (err) {
-      setError(authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
-    } finally {
+      setError(invitation.draft && err.response?.data?.code === 'EMAIL_TAKEN'
+        ? t('signup.draftEmailTaken')
+        : authErrorText(err, t, { fallbackKey: 'signup.failed', signup: true }));
       setLoading(false);
     }
   };
@@ -258,11 +161,9 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
             <p className="text-sm leading-relaxed text-white/70">{t('signup.draftDeclined')}</p>
             <button type="button" className="btn btn-outline btn-full mt-4" onClick={onSwitchToLogin}>{t('auth.backToLogin')}</button>
           </div>
-        ) : step === 1 ? (
-          // Step 1: Account Info
+        ) : (
           <form className="auth-form" onSubmit={handleNextStep}>
             <h2>{t('signup.activateTitle')}</h2>
-            {!invitationData && <div className="step-indicator">{t('addProfile.stepOf', { n: 1, m: 2 })}</div>}
 
             {error && (
               <div className="error-message">
@@ -297,8 +198,8 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
               {draft ? (
                 <div className="invitation-success">
                   {draft.agentName
-                    ? t('signup.draftReady', { agent: draft.agentName, artist: draft.artistName })
-                    : t('signup.draftReadyNoAgent', { artist: draft.artistName })}
+                    ? t('signup.draftReadyEmail', { agent: draft.agentName, artist: draft.artistName, email: invitationData.email })
+                    : t('signup.draftReadyNoAgentEmail', { artist: draft.artistName, email: invitationData.email })}
                   {draft.agentName && <small className="mt-1 block opacity-80">{t('signup.draftConsent', { agent: draft.agentName })}</small>}
                 </div>
               ) : invitationData && (
@@ -381,7 +282,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
               className="btn btn-primary btn-full"
               disabled={loading || declining}
             >
-              {loading ? t('signup.creatingAccount') : invitationData ? t('signup.createAccount') : t('signup.next')}
+              {loading ? t('signup.creatingAccount') : t('signup.createAccount')}
             </button>
 
             {draft && (
@@ -401,147 +302,6 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
                 onClick={onSwitchToLogin}
               >
                 {t('auth.logIn')}
-              </button>
-            </div>
-          </form>
-        ) : (
-          // Step 2: Profile Info
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <h2>{t('signup.completeProfile')}</h2>
-            <div className="step-indicator">{t('addProfile.stepOf', { n: 2, m: 2 })}</div>
-
-            {error && (
-              <div className="error-message">
-                {error}
-              </div>
-            )}
-
-            <div className="form-group">
-              <input
-                type="text"
-                name="name"
-                placeholder={t('signup.namePlaceholder')}
-                aria-label={t('signup.namePlaceholder')}
-                autoComplete="name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="form-input"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>{t('signup.iAmA')}</label>
-              <div className="role-selector">
-                {['ARTIST', 'VENUE', 'PROMOTER', 'AGENT'].map(role => (
-                  <button
-                    key={role}
-                    type="button"
-                    className={`role-option ${formData.role === role ? 'active' : ''}`}
-                    onClick={() => setFormData({ ...formData, role })}
-                  >
-                    {role}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Cascading Location Dropdowns */}
-            <div className="form-group">
-              <label>{t('editProfile.zone')}</label>
-              <select
-                value={formData.zone || ''}
-                onChange={(e) => handleZoneChange(e.target.value)}
-                required
-                className="form-input"
-              >
-                <option value="">{t('editProfile.selectZone')}</option>
-                {zones.map(zone => (
-                  <option key={zone} value={zone}>{zone}</option>
-                ))}
-              </select>
-            </div>
-
-            {formData.zone && (
-              <div className="form-group">
-                <label>{t('editProfile.country')}</label>
-                <select
-                  value={formData.country || ''}
-                  onChange={(e) => handleCountryChange(e.target.value)}
-                  required
-                  className="form-input"
-                >
-                  <option value="">{t('editProfile.selectCountry')}</option>
-                  {availableCountries.map(country => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {formData.country && (
-              <div className="form-group">
-                <label>{t('editProfile.city')}</label>
-                <select
-                  value={formData.city || ''}
-                  onChange={(e) => handleCityChange(e.target.value)}
-                  required
-                  className="form-input"
-                >
-                  <option value="">{t('editProfile.selectCity')}</option>
-                  {availableCities.map(city => (
-                    <option key={city} value={city}>{city}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {showCustomCityInput && (
-              <div className="form-group">
-                <label>{t('editProfile.enterCityName')}</label>
-                <input
-                  type="text"
-                  value={customCity}
-                  onChange={(e) => handleCustomCityChange(e.target.value)}
-                  placeholder={t('editProfile.enterCityPlaceholder')}
-                  aria-label={t('editProfile.enterCityName')}
-                  autoComplete="address-level2"
-                  required
-                  className="form-input"
-                />
-              </div>
-            )}
-
-            <div className="form-group">
-              <label>{t('signup.selectGenresOptional')}</label>
-              <div className="genre-selector">
-                {genresList.map(genre => (
-                  <button
-                    key={genre}
-                    type="button"
-                    className={`genre-chip ${formData.genres.includes(genre) ? 'active' : ''}`}
-                    onClick={() => toggleGenre(genre)}
-                  >
-                    {genre}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="form-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setStep(1)}
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading}
-              >
-                {loading ? t('signup.creatingAccount') : t('signup.signUp')}
               </button>
             </div>
           </form>

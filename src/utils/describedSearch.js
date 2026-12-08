@@ -1,4 +1,6 @@
 import { GEAR_ITEMS } from './venueRooms';
+import apiService from '../services/api';
+import { ensureAiConsent } from './aiConsent';
 
 /* Search by description (backend services/searchAsk): the pieces the phone
    Search screen and the desktop Search workspace share. A described search
@@ -26,6 +28,21 @@ export const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/**
+ * Read a description into filters. The first one asks once before the words
+ * go to Anthropic (utils/aiConsent); `onSend` runs once the member agreed,
+ * just before the request. → the api's { filters, unmatched }, or null when
+ * the member cancelled. Errors are the api's, thrown as they come.
+ */
+export async function askDescribed(text, { t, accountId, today = localToday(), onSend }) {
+  if (!(await ensureAiConsent('search', t, accountId))) return null;
+  onSend?.();
+  return apiService.askSearch(text, today);
+}
+
+/** Same filters (and extras), whatever the object identity: a late answer is only for the filters it was asked from. */
+export const sameFilters = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const brandName = (lower) => GEAR_ITEMS.find((i) => i.brand?.toLowerCase() === lower)?.brand
   || lower.replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase());

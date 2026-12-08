@@ -6,12 +6,17 @@
 // api.login throws a bare Error (no err.response), so its cases are read
 // from the server's text; every other call carries err.response.status.
 
-/** fetch never reached the server (browsers throw a TypeError: "Failed to fetch", "Load failed", "NetworkError…"). */
+/**
+ * fetch never reached the server (browsers throw a TypeError: "Failed to fetch",
+ * "Load failed", "NetworkError…"; older iOS WebKit names the cause, "The network
+ * connection was lost.", "The Internet connection appears to be offline.").
+ * Only the message tells it apart: an app bug in a try block is a TypeError too
+ * ("x is undefined"), and is not the connection.
+ */
 export const isNetworkError = (err) =>
   !err?.response && (
-    err instanceof TypeError
-    || (typeof navigator !== 'undefined' && navigator.onLine === false)
-    || /failed to fetch|load failed|network ?error|network request failed|timed? ?out|aborted/i.test(String(err?.message || ''))
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+    || /failed to fetch|load failed|network ?error|network request failed|network connection was lost|internet connection appears to be offline|could not connect to the server|timed? ?out|aborted/i.test(String(err?.message || ''))
   );
 
 // Signup's 400s say what is wrong with the code or the email (server:

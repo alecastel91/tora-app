@@ -22,3 +22,19 @@ test('their pending request points to Requests', () => {
   assert.equal(requestFailureText(serverError({ code: 'REQUEST_FROM_THEM' }), t), '[errors.requestFromThem]');
   assert.equal(requestFailureText(serverError({ code: 'OTHER' }), t), '[search.failedToSendRequest]');
 });
+
+test('only a fetch that never reached the server reads as the connection', () => {
+  for (const msg of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.', 'Network request failed', 'The network connection was lost.', 'The Internet connection appears to be offline.']) {
+    assert.equal(serverErrorText(new TypeError(msg), t, 'fallback'), '[auth.checkConnection]', msg);
+  }
+  // An app bug inside a try block is a TypeError too: the screen's own text, not "check your connection".
+  assert.equal(serverErrorText(new TypeError("Cannot read properties of undefined (reading 'id')"), t, 'fallback'), 'fallback');
+  assert.equal(serverErrorText(new TypeError('x.map is not a function'), t, 'fallback'), 'fallback');
+});
+
+test('invitation and profile refusals get their own sentence', () => {
+  assert.equal(serverErrorText(serverError({ code: 'ALREADY_MEMBER' }, 409), t, 'fallback'), '[errors.alreadyMember]');
+  assert.equal(serverErrorText(serverError({ code: 'INVITE_PENDING' }, 409), t, 'fallback'), '[errors.invitePending]');
+  assert.equal(serverErrorText(serverError({ code: 'APPLICATION_PENDING' }, 409), t, 'fallback'), '[errors.applicationPending]');
+  assert.equal(serverErrorText(serverError({ code: 'ROLE_TAKEN' }, 409), t, 'fallback'), '[errors.roleTaken]');
+});

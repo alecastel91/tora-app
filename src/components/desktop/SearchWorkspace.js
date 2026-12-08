@@ -18,7 +18,7 @@ import VerifiedBadge from '../common/VerifiedBadge';
 import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
-import { NO_EXTRAS, isDescription, localToday, extrasParams, extraChips, fitAnswer, askNotes } from '../../utils/describedSearch';
+import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
 import { serverErrorText } from '../../utils/errors';
 
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
@@ -96,18 +96,29 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     }
   }, [user?.id, query, filters, extras]);
 
+  const dropAsk = () => { askSeq.current += 1; setAsk(null); };
+  // The filters a described search was asked from: changed by the time it
+  // answers (a chip removed, the sheet applied), the late answer must not
+  // overwrite them. Read through a ref: the answer arrives after an await.
+  // The globe's place is not one the answer sets, so it stays out of this.
+  const filtersNow = useRef({ filters, extras });
+  filtersNow.current = { filters, extras };
   const typeQuery = (value) => {
-    if (ask) { askSeq.current += 1; setAsk(null); }
+    if (ask) dropAsk();
     setQuery(value);
   };
   // Enter on a sentence: read it into filters (a name searches as you type).
   const onQueryKey = async (e) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing || !isDescription(query.trim())) return;
     const n = ++askSeq.current;
-    setAsk({ busy: true });
+    const askedFrom = { filters, extras };
+    const stale = () => n !== askSeq.current;
+    const filtersChanged = () => !sameFilters(filtersNow.current, askedFrom);
     try {
-      const { filters: got, unmatched } = await apiService.askSearch(query.trim(), localToday());
-      if (n !== askSeq.current) return;
+      const answer = await askDescribed(query.trim(), { t, accountId: user?.userId || user?.id, onSend: () => setAsk({ busy: true }) });
+      if (stale() || !answer) return; // a newer ask or typing; or the AI notice cancelled
+      if (filtersChanged()) { setAsk(null); return; }
+      const { filters: got, unmatched } = answer;
       const { name, read, placeLocked, travelLocked } = fitAnswer(got, { premium, country: user?.country });
       if (travelLocked) appAlert(t('globe.travelLockedBody'));
       setFilters({
@@ -119,7 +130,8 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       setAsk({ unmatched: unmatched || [], placeLocked });
       showList();
     } catch (err) {
-      if (n !== askSeq.current) return;
+      if (stale()) return;
+      if (filtersChanged()) { setAsk(null); return; }
       setAsk({ error: t(err?.response?.data?.code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
     }
   };
@@ -174,7 +186,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     ...filters.genres.map((g) => ({ key: `g:${g}`, label: g, clear: () => setFilters((f) => ({ ...f, genres: f.genres.filter((x) => x !== g) })) })),
     ...(filters.city !== 'all' ? [{ key: 'city', label: filters.city, clear: () => setFilters((f) => ({ ...f, city: 'all' })) }]
       : filters.country !== 'all' ? [{ key: 'country', label: filters.country, clear: () => setFilters((f) => ({ ...f, country: 'all', city: 'all' })) }]
-      : filters.zone !== 'all' ? [{ key: 'zone', label: filters.zone, clear: () => setFilters(EMPTY) }] : []),
+      : filters.zone !== 'all' ? [{ key: 'zone', label: filters.zone, clear: () => setFilters((f) => ({ ...f, zone: 'all' })) }] : []),
     ...extraChips(extras, t).map((c) => ({
       ...c,
       clear: () => {
@@ -266,7 +278,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
                     {c.label}<span className="text-white/50">×</span>
                   </button>
                 ))}
-                <button onClick={() => { setFilters(EMPTY); setExtras(NO_EXTRAS); askSeq.current += 1; setAsk(null); }} className="cursor-pointer px-1.5 py-1 text-[11px] text-white/40 hover:text-white">{t('desktop.clear')}</button>
+                <button onClick={() => { setFilters(EMPTY); setExtras(NO_EXTRAS); dropAsk(); }} className="cursor-pointer px-1.5 py-1 text-[11px] text-white/40 hover:text-white">{t('desktop.clear')}</button>
               </div>
             )}
             {notes.map((n) => (

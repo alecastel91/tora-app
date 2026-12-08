@@ -1,4 +1,10 @@
 const en = {
+  aiConsent: {
+    title: "Before you continue",
+    continue: "Continue",
+    search: "Your sentence is sent to Anthropic's Claude, an AI service, to turn it into search filters. Nothing else from your profile is sent.",
+  },
+
   agentSeat: {
     perMonth: 'month',
     perYear: 'year',
@@ -1498,6 +1504,8 @@ const en = {
   signup: {
     draftReady: "{{agent}} created the artist profile {{artist}} for you. Choose your email and password to take it over.",
     draftReadyNoAgent: "The artist profile {{artist}} is waiting for you. Choose your email and password to take it over.",
+    draftReadyEmail: "{{agent}} created the artist profile {{artist}} for you. Sign up with {{email}} and choose a password to take it over.",
+    draftReadyNoAgentEmail: "The artist profile {{artist}} is waiting for you. Sign up with {{email}} and choose a password to take it over.",
     draftConsent: "Creating your account confirms that {{agent}} represents you.",
     draftNotMe: "Not you, or you don't want this profile? Decline it",
     draftDecline: "Decline",
@@ -1505,7 +1513,7 @@ const en = {
     draftDeclineFailed: "Could not decline right now. Try again.",
     draftDeclinedTitle: "Profile declined",
     draftDeclined: "The profile was deleted and the agent has been told. You can close this page.",
-    draftEmailTaken: "This address already has a TORA account. Use another address, or log in and ask your agent to send you a representation request.",
+    draftEmailTaken: "This address already has a TORA account. Log in with it (or reset its password from the login screen), then ask your agent to send you a representation request. Need help? Write to support@torahub.io.",
     invalidCode: 'Invalid code',
     failed: 'Could not create your account. Please try again.',
     emailTaken: 'An account already exists for this email. Log in instead, or reset your password.',
@@ -2729,7 +2737,7 @@ const en = {
         title: "Getting started",
         entries: [
           { q: "What is TORA?", a: "An invite-only network where the club music industry books itself. Members are artists, agents, promoters and venues — no fans, no press, no noise." },
-          { q: "Set up your profile first", a: "Add a photo, a short bio, your genres and your city, plus your links. Artists can embed SoundCloud or Spotify; venues add capacity, rooms, equipment and a photo gallery; promoters add past event images and flyers. A thin profile gets ignored. The checklist on your Profile tab, and the Getting started guide in Settings, walk you through it." },
+          { q: "Set up your profile first", a: "Add a photo, a short bio, your genres and your city, plus your links. Artists can embed SoundCloud or Spotify; venues add capacity, rooms, equipment and a photo gallery; promoters add past event images and flyers. A thin profile gets ignored. The checklist on your Profile tab walks you through it, and this guide (the icon at the top of the screen, on the web and in the iPhone app) answers the rest." },
           { q: "One account, up to four profiles", a: "An account can hold one profile per role: Artist, Agent, Promoter and Venue. Add or switch them from Switch Profile on the Profile tab. Each profile has its own connections, bookings, verification and monthly limits, while one plan covers every profile on the account." },
           { q: "Where things live", a: "News is the member feed. Search finds people. Tour holds your Calendar, Matches and Tour Kickstart. Bookings tracks every offer through to payment. Messages is your chats. Profile is you, with Manage for your private dashboard and documents. The bell, this guide and Settings sit at the top." },
         ],
@@ -2895,7 +2903,7 @@ const en = {
           { q: "Language and currency", a: "Both live in Settings. The app is available in eight languages. Preferred Currency sets how totals such as Insights revenue are shown to you; each booking keeps its own currency, and your billing currency is separate." },
           { q: "How do I install TORA as an app?", a: "On iPhone: open TORA in Safari or Chrome, tap Share, then Add to Home Screen. On Android: Chrome menu → Install app. TORA then runs full-screen from its own icon. In-app browsers (Google app, Instagram) cannot install — open TORA in a real browser first." },
           { q: "How do notifications work?", a: "Enable them from the card after login, or in Settings → Notifications. On iPhone they only work in the installed app. You can switch each category on or off — Likes, Messages, Connections, Bookings, TORA News. These control phone notifications only; the in-app bell always shows everything." },
-          { q: "Deleting your account", a: "Settings → Delete Account, then confirm with your password. Your account is deactivated at once and any subscription stops renewing. Log in again within 30 days to restore everything; after that it is permanently deleted. You cannot delete it while you have upcoming accepted bookings." },
+          { q: "Deleting your account", a: "Settings → Delete Account, then confirm with your password. Your account is deactivated at once. A plan paid on the web stops renewing; a plan bought in the iPhone app must be cancelled in the iPhone's App Store subscriptions (Settings). Log in again within 30 days to restore everything; after that it is permanently deleted. You cannot delete it while you have upcoming accepted bookings." },
           { q: "Getting help", a: "For how-to questions, the Assistant below answers instantly. For anything about your account — login, payments, verification stuck — email support@torahub.io, because only the team can fix those." },
         ],
       },
@@ -3289,6 +3297,10 @@ const en = {
     sameAccount: "An agent cannot represent an artist on the same account.",
     sameAccountProfile: "You can't like or send a request to another profile on your own account.",
     applicationPending: "You already have an application waiting for this role.",
+    alreadyMember: "This person is already a TORA member.",
+    invitePending: "This person already has a pending invitation.",
+    referralCap: "All your invitation slots are in use. A slot frees up when an invitation is redeemed or expires.",
+    roleTaken: "Your account already has a profile with this role.",
   },
 };
 

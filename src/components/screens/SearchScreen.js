@@ -23,7 +23,7 @@ import useProfileSuggestions from '../../hooks/useProfileSuggestions';
 import { isPremiumViewer } from '../../utils/subscription';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
-import { NO_EXTRAS, isDescription, localToday, extrasParams, extraChips, fitAnswer, askNotes } from '../../utils/describedSearch';
+import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
 import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
@@ -309,6 +309,12 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   // search, clearing) wins over its late answer.
   const askSeq = useRef(0);
   const dropAsk = () => { askSeq.current += 1; setAsk(null); };
+  // The filters a described search was asked from: changed by the time it
+  // answers (a chip removed, the sheet applied, globe ↔ list), the late answer
+  // must not overwrite them. Read through a ref: the answer arrives after an await.
+  const filtersNow = useRef(filters);
+  filtersNow.current = filters;
+  const askedFrom = useRef(null);
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
     dropAsk();
@@ -326,22 +332,29 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
   const runAsk = async (text) => {
     const seq = ++askSeq.current;
-    setAsk({ busy: true });
+    askedFrom.current = filters;
+    const stale = () => seq !== askSeq.current;
+    const filtersChanged = () => !sameFilters(filtersNow.current, askedFrom.current);
     try {
-      const { filters: got, unmatched } = await apiService.askSearch(text, localToday());
-      if (seq !== askSeq.current) return;
+      const answer = await askDescribed(text, { t, accountId: user?.userId || user?.id, onSend: () => setAsk({ busy: true }) });
+      if (stale()) return;
+      if (!answer) { dropAsk(); handleSearch(); return; } // cancelled the AI notice: a plain name search
+      if (filtersChanged()) { setAsk(null); return; }
+      const { filters: got, unmatched } = answer;
       const { name, read, placeLocked, travelLocked } = fitAnswer(got, { premium: hasGlobalSearch(), country: user?.country });
       if (travelLocked) setGlobeUpsell({ kind: 'travel' }); // who travels where is the Travelling view's premium data
       const next = { ...EMPTY_FILTERS, ...read };
       lastQuery.current = name; // the live search must not re-run the sentence
       setSearchQuery(name);
       setFilters(next);
+      filtersOnOpen.current = next; // the sheet still open: its X keeps the answer, not what it replaced
       setAsk({ unmatched: unmatched || [], placeLocked });
       setGlobeSelection(null);
       setViewMode('list');
       handleSearch(next, name);
     } catch (error) {
-      if (seq !== askSeq.current) return;
+      if (stale()) return;
+      if (filtersChanged()) { setAsk(null); return; }
       const code = error?.response?.data?.code;
       setAsk({ error: t(code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
       handleSearch(); // the words as a plain search, rather than nothing
@@ -349,6 +362,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
   // One removable chip per active filter: what a description was read into is
   // visible at a glance, including what only a description can set.
+  const openFilters = () => { filtersOnOpen.current = filters; setShowFilters(true); };
   const removeFilter = (patch) => {
     const next = { ...filters, ...patch };
     setFilters(next);
@@ -668,7 +682,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
                 className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
               />
               <button
-                onClick={() => { filtersOnOpen.current = filters; setShowFilters(true); }}
+                onClick={openFilters}
                 aria-label={t('search.filters')}
                 className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/80 backdrop-blur-md"
               >
@@ -711,7 +725,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
             className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
           />
           <button
-            onClick={() => { filtersOnOpen.current = filters; setShowFilters(true); }}
+            onClick={openFilters}
             aria-label={t('search.filters')}
             className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/80 backdrop-blur-md"
           >

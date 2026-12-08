@@ -94,6 +94,12 @@ const SERVER_ERROR_KEYS = {
   AGENT_PLAN_ACTIVE: 'errors.agentPlanActive',
   SAME_ACCOUNT_REPRESENTATION: 'errors.sameAccount',
   SAME_ACCOUNT: 'errors.sameAccountProfile',
+  // Invitations (server: routes/invitations.js) and a new profile's role.
+  ALREADY_MEMBER: 'errors.alreadyMember',
+  INVITE_PENDING: 'errors.invitePending',
+  REFERRAL_CAP: 'errors.referralCap',
+  APPLICATION_PENDING: 'errors.applicationPending',
+  ROLE_TAKEN: 'errors.roleTaken',
 };
 export function serverErrorText(error, t, fallback, { self = false } = {}) {
   if (isNetworkError(error)) return t('auth.checkConnection');

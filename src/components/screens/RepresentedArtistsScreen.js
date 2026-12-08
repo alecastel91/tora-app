@@ -42,7 +42,9 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   // A profile the agent builds for an artist not on TORA yet: {} creates one,
   // { artist } hands an existing one over.
   const [draftSheet, setDraftSheet] = useState(null);
-  const openCreateDraft = () => (usage.atLimit ? setShowUpgradeModal(true) : setDraftSheet({}));
+  // Building an artist profile needs the Agent plan itself (the server's same
+  // rule: any capped roster is refused), so without it the plan is shown instead.
+  const openCreateDraft = () => (usage.cap !== Infinity ? setShowUpgradeModal(true) : setDraftSheet({}));
   const refreshRoster = async () => {
     await reloadProfileData();
     setRefreshKey((k) => k + 1);

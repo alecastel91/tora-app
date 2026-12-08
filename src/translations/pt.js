@@ -1,4 +1,10 @@
 const pt = {
+  aiConsent: {
+    title: "Antes de continuar",
+    continue: "Continuar",
+    search: "Sua frase é enviada ao Claude, da Anthropic, um serviço de IA, para virar filtros de busca. Nada mais do seu perfil é enviado.",
+  },
+
   agentSeat: {
     perMonth: 'mês',
     perYear: 'ano',
@@ -1498,6 +1504,8 @@ const pt = {
   signup: {
     draftReady: "{{agent}} criou para você o perfil de artista {{artist}}. Escolha seu e-mail e sua senha para assumi-lo.",
     draftReadyNoAgent: "O perfil de artista {{artist}} está esperando por você. Escolha seu e-mail e sua senha para assumi-lo.",
+    draftReadyEmail: "{{agent}} criou para você o perfil de artista {{artist}}. Cadastre-se com {{email}} e escolha uma senha para assumi-lo.",
+    draftReadyNoAgentEmail: "O perfil de artista {{artist}} está esperando por você. Cadastre-se com {{email}} e escolha uma senha para assumi-lo.",
     draftConsent: "Ao criar sua conta, você confirma que {{agent}} representa você.",
     draftNotMe: "Não é você, ou não quer este perfil? Recuse",
     draftDecline: "Recusar",
@@ -1505,7 +1513,7 @@ const pt = {
     draftDeclineFailed: "Não foi possível recusar agora. Tente de novo.",
     draftDeclinedTitle: "Perfil recusado",
     draftDeclined: "O perfil foi excluído e o agente foi avisado. Você pode fechar esta página.",
-    draftEmailTaken: "Este endereço já tem uma conta no TORA. Use outro endereço, ou entre e peça ao seu agente para enviar um pedido de representação.",
+    draftEmailTaken: "Este endereço já tem uma conta no TORA. Entre com ele (ou redefina a senha na tela de login) e peça ao seu agente para enviar um pedido de representação. Precisa de ajuda? Escreva para support@torahub.io.",
     invalidCode: 'Código inválido',
     failed: 'Não foi possível criar sua conta. Tente novamente.',
     emailTaken: 'Já existe uma conta com este e-mail. Faça login ou redefina sua senha.',
@@ -2720,7 +2728,7 @@ const pt = {
         title: "Primeiros passos",
         entries: [
           { q: "O que é a TORA?", a: "Uma rede só para convidados onde a indústria da música de clube faz seus próprios bookings. Os membros são artistas, agentes, promotores e casas — sem fãs, sem imprensa, sem ruído." },
-          { q: "Primeiro, complete seu perfil", a: "Adicione uma foto, uma bio curta, seus gêneros e sua cidade, além dos seus links. Artistas podem incorporar SoundCloud ou Spotify; casas adicionam capacidade, salas, equipamentos e uma galeria de fotos; promotores, imagens e flyers de eventos passados. Um perfil vazio passa despercebido. A lista na aba Perfil e o Guia de início nas Configurações mostram o passo a passo." },
+          { q: "Primeiro, complete seu perfil", a: "Adicione uma foto, uma bio curta, seus gêneros e sua cidade, além dos seus links. Artistas podem incorporar SoundCloud ou Spotify; casas adicionam capacidade, salas, equipamentos e uma galeria de fotos; promotores, imagens e flyers de eventos passados. Um perfil vazio passa despercebido. A lista na aba Perfil mostra o passo a passo, e este guia (o ícone no topo da tela, na web e no app para iPhone) responde ao resto." },
           { q: "Uma conta, até quatro perfis", a: "Uma conta pode ter um perfil por função: Artista, Agente, Promotor e Casa. Adicione ou alterne entre eles em Mudar de perfil, na aba Perfil. Cada perfil tem suas próprias conexões, bookings, verificação e limites mensais, e um único plano cobre todos os perfis da conta." },
           { q: "Onde fica cada coisa", a: "Notícias é o feed dos membros. Pesquisar serve para encontrar pessoas. Tour reúne seu Calendário, as Correspondências e o Tour Kickstart. Bookings acompanha cada proposta até o pagamento. Mensagens são suas conversas. Perfil é você, com Gerenciar para seu painel privado e seus documentos. O sino, este guia e as Configurações ficam no topo." },
         ],
@@ -2886,7 +2894,7 @@ const pt = {
           { q: "Idioma e moeda", a: "Os dois ficam nas Configurações. O app está disponível em oito idiomas. Moeda preferida define como os totais, como a receita em Estatísticas, aparecem para você; cada booking mantém a própria moeda, e sua moeda de cobrança é outra coisa." },
           { q: "Como instalo a TORA como app?", a: "No iPhone: abra a TORA no Safari ou no Chrome, toque em Compartilhar e depois em Adicionar à Tela de Início. No Android: menu do Chrome → Instalar app. A TORA passa a abrir em tela cheia pelo próprio ícone. Navegadores dentro de apps (app do Google, Instagram) não conseguem instalar — abra a TORA antes em um navegador de verdade." },
           { q: "Como funcionam as notificações?", a: "Ative pelo cartão que aparece após o login ou em Configurações → Notificações. No iPhone, elas só funcionam no app instalado. Você pode ligar ou desligar cada categoria — Curtidas, Mensagens, Conexões, Bookings, TORA News. Isso controla só as notificações do celular; o sino dentro do app sempre mostra tudo." },
-          { q: "Excluir sua conta", a: "Configurações → Excluir conta, depois confirme com sua senha. A conta é desativada na hora e qualquer assinatura deixa de renovar. Entre de novo em até 30 dias para recuperar tudo; depois disso, ela é excluída de vez. Não é possível excluir enquanto você tiver bookings aceitos futuros." },
+          { q: "Excluir sua conta", a: "Configurações → Excluir conta, depois confirme com sua senha. A conta é desativada na hora. Um plano pago na web deixa de renovar; um plano comprado no app para iPhone deve ser cancelado nas assinaturas da App Store do iPhone (Ajustes). Entre de novo em até 30 dias para recuperar tudo; depois disso, ela é excluída de vez. Não é possível excluir enquanto você tiver bookings aceitos futuros." },
           { q: "Conseguir ajuda", a: "Para dúvidas de uso, o Assistente abaixo responde na hora. Para qualquer coisa sobre sua conta — acesso, pagamentos, verificação travada — escreva para support@torahub.io, porque só a equipe consegue resolver." },
         ],
       },
@@ -3280,6 +3288,10 @@ const pt = {
     sameAccount: "Um agente não pode representar um artista da mesma conta.",
     sameAccountProfile: 'Você não pode curtir nem enviar solicitações para outro perfil da sua própria conta.',
     applicationPending: "Você já tem uma candidatura aguardando para esta função.",
+    alreadyMember: "Essa pessoa já é membro do TORA.",
+    invitePending: "Essa pessoa já tem um convite pendente.",
+    referralCap: "Todas as suas vagas de convite estão em uso. Uma vaga é liberada quando um convite é usado ou expira.",
+    roleTaken: "Sua conta já tem um perfil com essa função.",
   },
 };
 

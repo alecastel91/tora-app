@@ -1,4 +1,10 @@
 const fr = {
+  aiConsent: {
+    title: "Avant de continuer",
+    continue: "Continuer",
+    search: "Votre phrase est envoyée à Claude d’Anthropic, un service d’IA, pour la transformer en filtres de recherche. Rien d’autre de votre profil n’est envoyé.",
+  },
+
   agentSeat: {
     perMonth: 'mois',
     perYear: 'an',
@@ -1498,6 +1504,8 @@ const fr = {
   signup: {
     draftReady: "{{agent}} a créé pour vous le profil d'artiste {{artist}}. Choisissez votre e-mail et votre mot de passe pour le reprendre.",
     draftReadyNoAgent: "Le profil d'artiste {{artist}} vous attend. Choisissez votre e-mail et votre mot de passe pour le reprendre.",
+    draftReadyEmail: "{{agent}} a créé pour vous le profil d'artiste {{artist}}. Inscrivez-vous avec {{email}} et choisissez un mot de passe pour le reprendre.",
+    draftReadyNoAgentEmail: "Le profil d'artiste {{artist}} vous attend. Inscrivez-vous avec {{email}} et choisissez un mot de passe pour le reprendre.",
     draftConsent: "En créant votre compte, vous confirmez que {{agent}} vous représente.",
     draftNotMe: "Ce n'est pas vous, ou vous ne voulez pas de ce profil ? Refusez-le",
     draftDecline: "Refuser",
@@ -1505,7 +1513,7 @@ const fr = {
     draftDeclineFailed: "Impossible de refuser pour le moment. Réessayez.",
     draftDeclinedTitle: "Profil refusé",
     draftDeclined: "Le profil a été supprimé et l'agent a été prévenu. Vous pouvez fermer cette page.",
-    draftEmailTaken: "Cette adresse a déjà un compte TORA. Utilisez une autre adresse, ou connectez-vous et demandez à votre agent de vous envoyer une demande de représentation.",
+    draftEmailTaken: "Cette adresse a déjà un compte TORA. Connectez-vous avec elle (ou réinitialisez le mot de passe depuis l’écran de connexion), puis demandez à votre agent de vous envoyer une demande de représentation. Besoin d’aide ? Écrivez à support@torahub.io.",
     invalidCode: 'Code invalide',
     failed: 'Impossible de créer votre compte. Réessayez.',
     emailTaken: 'Un compte existe déjà pour cet e-mail. Connectez-vous ou réinitialisez votre mot de passe.',
@@ -2720,7 +2728,7 @@ const fr = {
         title: "Premiers pas",
         entries: [
           { q: "Qu’est-ce que TORA ?", a: "Un réseau sur invitation où l’industrie de la musique club se booke elle-même. Les membres sont des artistes, des agents, des promoteurs et des lieux — pas de fans, pas de presse, pas de bruit." },
-          { q: "Complétez d’abord votre profil", a: "Ajoutez une photo, une courte bio, vos genres, votre ville et vos liens. Les artistes peuvent intégrer SoundCloud ou Spotify ; les lieux ajoutent capacité, salles, équipement et galerie photo ; les promoteurs, des photos et flyers d’événements passés. Un profil trop maigre passe inaperçu. La liste de l’onglet Profil et le Guide de démarrage dans les Paramètres vous accompagnent étape par étape." },
+          { q: "Complétez d’abord votre profil", a: "Ajoutez une photo, une courte bio, vos genres, votre ville et vos liens. Les artistes peuvent intégrer SoundCloud ou Spotify ; les lieux ajoutent capacité, salles, équipement et galerie photo ; les promoteurs, des photos et flyers d’événements passés. Un profil trop maigre passe inaperçu. La liste de l’onglet Profil vous accompagne étape par étape, et ce guide (l’icône en haut de l’écran, sur le web comme dans l’app iPhone) répond au reste." },
           { q: "Un compte, jusqu’à quatre profils", a: "Un compte peut avoir un profil par rôle : Artiste, Agent, Promoteur et Lieu. Ajoutez-les ou passez de l’un à l’autre via Changer de profil dans l’onglet Profil. Chaque profil a ses propres connexions, bookings, vérification et limites mensuelles, et une seule offre couvre tous les profils du compte." },
           { q: "Où trouver quoi", a: "Actus est le fil des membres. Recherche sert à trouver des gens. Tournée réunit votre Calendrier, les Correspondances et Tour Kickstart. Bookings suit chaque offre jusqu’au paiement. Messages, ce sont vos conversations. Profil, c’est vous, avec Gérer pour votre tableau de bord privé et vos documents. La cloche, ce guide et les Paramètres sont en haut." },
         ],
@@ -2886,7 +2894,7 @@ const fr = {
           { q: "Langue et devise", a: "Les deux se trouvent dans les Paramètres. L’application est disponible en huit langues. Devise préférée détermine comment les totaux, comme les revenus dans Statistiques, vous sont affichés ; chaque booking garde sa propre devise, et votre devise de facturation est distincte." },
           { q: "Comment installer TORA comme une application ?", a: "Sur iPhone : ouvrez TORA dans Safari ou Chrome, touchez Partager, puis Sur l’écran d’accueil. Sur Android : menu Chrome → Installer l’application. TORA s’ouvre alors en plein écran depuis sa propre icône. Les navigateurs intégrés (appli Google, Instagram) ne peuvent pas l’installer — ouvrez d’abord TORA dans un vrai navigateur." },
           { q: "Comment fonctionnent les notifications ?", a: "Activez-les depuis la carte affichée après la connexion, ou dans Paramètres → Notifications. Sur iPhone, elles ne fonctionnent que dans l’application installée. Vous pouvez activer ou couper chaque catégorie — Likes, Messages, Connexions, Bookings, TORA News. Cela ne concerne que les notifications du téléphone ; la cloche de l’application affiche toujours tout." },
-          { q: "Supprimer votre compte", a: "Paramètres → Supprimer le compte, puis confirmez avec votre mot de passe. Le compte est désactivé immédiatement et tout abonnement cesse de se renouveler. Reconnectez-vous dans les 30 jours pour tout récupérer ; ensuite, il est supprimé définitivement. Impossible de le supprimer tant que vous avez des bookings acceptés à venir." },
+          { q: "Supprimer votre compte", a: "Paramètres → Supprimer le compte, puis confirmez avec votre mot de passe. Le compte est désactivé immédiatement. Un forfait payé sur le web cesse de se renouveler ; un forfait acheté dans l’app iPhone se résilie dans les abonnements App Store de l’iPhone (Réglages). Reconnectez-vous dans les 30 jours pour tout récupérer ; ensuite, il est supprimé définitivement. Impossible de le supprimer tant que vous avez des bookings acceptés à venir." },
           { q: "Obtenir de l’aide", a: "Pour les questions d’utilisation, l’Assistant ci-dessous répond tout de suite. Pour tout ce qui concerne votre compte — connexion, paiements, vérification bloquée — écrivez à support@torahub.io, car seule l’équipe peut le régler." },
         ],
       },
@@ -3280,6 +3288,10 @@ const fr = {
     sameAccount: "Un agent ne peut pas représenter un artiste du même compte.",
     sameAccountProfile: 'Vous ne pouvez pas aimer un autre profil de votre propre compte ni lui envoyer de demande.',
     applicationPending: "Vous avez déjà une candidature en attente pour ce rôle.",
+    alreadyMember: "Cette personne est déjà membre de TORA.",
+    invitePending: "Cette personne a déjà une invitation en attente.",
+    referralCap: "Toutes vos places d’invitation sont utilisées. Une place se libère quand une invitation est utilisée ou expire.",
+    roleTaken: "Votre compte a déjà un profil avec ce rôle.",
   },
 };
 

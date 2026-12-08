@@ -1,3 +1,5 @@
+import { effectiveTier } from './subscription';
+
 // Agent roster rules — frontend mirror of tora-backend/src/utils/agentTiers.js.
 // The Agent plan (one flat price, see utils/money AGENT_PRICES) covers
 // unlimited artists. Without it, AGENT_FREE_ARTISTS artists stay ACTIVE and
@@ -9,14 +11,15 @@ export const AGENT_FREE_ARTISTS = 1;
 // Mirrors prisma BillingInterval enum.
 export const BILLING_INTERVAL = { MONTHLY: 'MONTHLY', YEARLY: 'YEARLY' };
 
-const PAID = ['MONTHLY', 'YEARLY'];
-const notExpired = (p) => !p?.subscriptionEndDate || new Date(p.subscriptionEndDate) > new Date();
-
 // `agentSeats` is a legacy column name, now the plan marker: 1 = the account
 // pays the Agent plan, 0 = it pays a member plan (which never unlocks an agent
 // roster), null = no Stripe plan (complimentary tiers count as the Agent plan).
+// The tier is read as the server's getCurrentTier does (utils/subscription
+// effectiveTier: lapsed = FREE, the official TORA account = YEARLY).
+// subscription.js imports this file too: safe, both are function declarations
+// called at run time, never while the modules load.
 export function isPaidAgent(profile) {
-  return PAID.includes(profile?.subscriptionTier) && notExpired(profile) && profile?.agentSeats !== 0;
+  return ['MONTHLY', 'YEARLY'].includes(effectiveTier(profile)) && profile?.agentSeats !== 0;
 }
 
 export const rosterEntryIds = (profile) => (Array.isArray(profile?.representingArtists) ? profile.representingArtists : [])

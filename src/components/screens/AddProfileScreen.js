@@ -152,8 +152,10 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
 
       setSubmitted(true);
     } catch (err) {
-      // 409 = an application for this role is already waiting (server: routes/invitations.js).
-      // ROLE_TAKEN (also a 409): the account already has this role.
+      // 409 APPLICATION_PENDING: an application for this role is already waiting
+      // (server: routes/invitations.js; a 409 without a code from an older server
+      // means the same). ROLE_TAKEN (also a 409): the account already has this
+      // role. Both codes are mapped in serverErrorText.
       setError(err.response?.status === 409 && !err.response.data?.code
         ? t('errors.applicationPending')
         : serverErrorText(err, t, t(err.response ? 'addProfile.submitFailed' : 'auth.somethingWentWrong')));
