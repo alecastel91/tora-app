@@ -1391,17 +1391,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     if (!confirmed) return;
 
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/tours/${tour.id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete tour');
-      }
+      await apiService.deleteTour(tour.id);
 
       // Remove tour from myTours state
       setMyTours(prevTours => prevTours.filter(t => t.id !== tour.id));
@@ -2010,7 +2000,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                         <button className="btn btn-outline" onClick={() => handleEditTour(tour)}>{t('tour.editTour')}</button>
                       </div>
                       <div className="tour-quiet">
-                        {tour.status === 'ACTIVE' && (
+                        {/* A finished tour (server `ended`) has nothing left to close. */}
+                        {tour.status === 'ACTIVE' && !tour.ended && (
                           <button type="button" disabled={tourActionBusy === tour.id} onClick={() => handleToggleTourOffers(tour)}>
                             {tourActionBusy === tour.id
                               ? '...'

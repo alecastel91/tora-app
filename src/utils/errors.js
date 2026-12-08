@@ -112,13 +112,38 @@ const SERVER_ERROR_KEYS = {
   TOO_MANY_PENDING: 'errors.tooManyPending',
   AGENT_PLAN_ACTIVE: 'errors.agentPlanActive',
   SAME_ACCOUNT_REPRESENTATION: 'errors.sameAccount',
+  // Booking steps another tab or the other side already took (server: routes/deals.js, contracts.js).
+  CONTRACT_SIGNED: 'errors.contractSigned',
+  ALREADY_COMPLETED: 'errors.alreadyCompleted',
+  ALREADY_SETTLED: 'errors.alreadySettled',
+  ALREADY_CANCELLED: 'errors.alreadyCancelled',
+  VENUE_CONSENT_PENDING: 'errors.venueConsentPending',
+  TOUR_DATE_OUT_OF_RANGE: 'errors.tourDateOutOfRange',
+  EVENT_NOT_YET_PASSED: 'errors.eventNotYetPassed',
   // Invitations (server: routes/invitations.js) and a new profile's role.
   ALREADY_MEMBER: 'errors.alreadyMember',
   INVITE_PENDING: 'errors.invitePending',
   REFERRAL_CAP: 'errors.referralCap',
   APPLICATION_PENDING: 'errors.applicationPending',
   ROLE_TAKEN: 'errors.roleTaken',
+  // Calendar imports (server: routes/calendar.js).
+  CALENDAR_IMPORT_DUPLICATE: 'errors.calendarImportDuplicate',
+  CALENDAR_IMPORT_LIMIT: 'errors.calendarImportLimit',
+  CALENDAR_SYNC_TOO_SOON: 'errors.calendarSyncTooSoon',
 };
+
+// Why an imported calendar could not be read (server: services/calendarFeed
+// fetchErrorCode; imports[].lastErrorCode, or `reason` on a refused connect).
+const CALENDAR_IMPORT_ERROR_KEYS = {
+  CALENDAR_FETCH_TIMEOUT: 'calendarSync.errTimeout',
+  CALENDAR_FETCH_UNREACHABLE: 'calendarSync.errUnreachable',
+  CALENDAR_FETCH_STATUS: 'calendarSync.errStatus',
+  CALENDAR_FETCH_TOO_LARGE: 'calendarSync.errTooLarge',
+  CALENDAR_FETCH_NOT_ICS: 'calendarSync.errNotIcs',
+  CALENDAR_FETCH_UNSAFE: 'calendarSync.errUnsafe',
+};
+/** The i18n key for an import read failure code; an unknown or missing one is the general sentence. */
+export const calendarImportErrorKey = (code) => CALENDAR_IMPORT_ERROR_KEYS[code] || 'calendarSync.errFailed';
 export function serverErrorText(error, t, fallback, { self = false } = {}) {
   if (isNetworkError(error)) return t('auth.checkConnection');
   const data = error?.response?.data;
@@ -126,6 +151,7 @@ export function serverErrorText(error, t, fallback, { self = false } = {}) {
   // `scope` (day | month) comes through the server's fail(); a missing one reads as "later".
   if (code === 'AI_READ_LIMIT') return t(data?.scope === 'day' ? 'errors.aiReadLimitDay' : 'errors.aiReadLimit');
   if (SERVER_ERROR_KEYS[code]) return t(SERVER_ERROR_KEYS[code]);
+  if (code === 'CALENDAR_IMPORT_UNREADABLE') return t('calendarSync.lastError', { error: t(calendarImportErrorKey(data?.reason)) });
   return agentPlanErrorText(error, t, { self }) || requestRefusalText(error, t) || fallback;
 }
 

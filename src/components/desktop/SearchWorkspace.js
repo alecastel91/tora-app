@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
-import { isPremiumViewer } from '../../utils/subscription';
+import { isPremiumViewer, searchTierNameKey } from '../../utils/subscription';
 import { zones, countriesByZone, citiesByCountry, genresList } from '../../data/profiles';
 import { ROLES, roleLabel } from '../../utils/roles';
 import { appAlert } from '../../utils/dialogs';
@@ -19,6 +19,7 @@ import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
+import { parseQuickSearch, mergeList } from '../../utils/quickSearch';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { likeFailure } from '../../utils/errors';
 import LimitReachedModal from '../common/LimitReachedModal';
@@ -112,8 +113,20 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     setQuery(value);
   };
   // Enter on a sentence: read it into filters (a name searches as you type).
+  // Enter on "techno dj": genre and role words become chips on the spot (no
+  // AI, no quota) and what is left stays in the box as the text search.
   const onQueryKey = async (e) => {
-    if (!isSubmitEnter(e) || !isDescription(query.trim())) return;
+    if (!isSubmitEnter(e)) return;
+    if (!isDescription(query.trim())) {
+      const quick = parseQuickSearch(query);
+      if (!quick) return;
+      dropAsk();
+      setFilters((f) => ({ ...f, roles: mergeList(f.roles, quick.roles), genres: mergeList(f.genres, quick.genres) }));
+      setSheetKey((k) => k + 1);
+      setQuery(quick.text);
+      showList();
+      return;
+    }
     const n = ++askSeq.current;
     const askedFrom = { filters, extras };
     const stale = () => n !== askSeq.current;
@@ -161,7 +174,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     // Same gate as SearchScreen: FREE members browse their own country only.
     const hasLocation = v.zone !== 'all' || v.country !== 'all' || v.city !== 'all';
     if (!premium && hasLocation) {
-      const tierName = user?.subscriptionTier === 'TRIAL' ? t('search.trialTierName') : t('search.freeTierName');
+      const tierName = t(searchTierNameKey(user));
       appAlert(t('search.locationFiltersAlert', { tierName, city: user?.country || user?.city }));
       // Stop here: applying the rest would run a search the member did not
       // ask for. The sheet stays open to change the place.

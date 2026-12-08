@@ -168,29 +168,6 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
   const [managingArtist, setManagingArtist] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Helper function to calculate trial days/hours remaining
-  const getTrialTimeRemaining = () => {
-    if (!user || user.subscriptionTier !== 'TRIAL' || !user.trialEndDate) {
-      return null;
-    }
-
-    const now = new Date();
-    const endDate = new Date(user.trialEndDate);
-    const diffTime = endDate - now;
-
-    if (diffTime <= 0) return { expired: true };
-
-    const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    // Show hours if less than 24h remaining, otherwise show days
-    if (diffHours < 24) {
-      return { hours: diffHours, days: null };
-    } else {
-      return { hours: null, days: diffDays };
-    }
-  };
-
   // Embed URLs derived from the profile links (shared rules in utils/mediaLinks).
   const embeds = profileEmbeds(user);
   const player = usePlayer();
@@ -474,7 +451,6 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
           likedProfilesList={likedProfilesList}
           likerProfilesList={likerProfilesList}
           connectionsList={connectionsList}
-          trialInfo={getTrialTimeRemaining()}
           fileInputRef={fileInputRef}
           onPickAvatar={(e) => (e && e.target && e.target.files ? handleImageUpload(e) : fileInputRef.current?.click())}
           onEdit={() => openEditAt(null)}
@@ -521,62 +497,6 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
         {user?.role === 'AGENT' && <AgencyBadge profileId={user?.id} align="left" onOpenProfile={(p) => { closeSubScreens(); setViewingArtistProfile(p); }} />}
       </PosterHero>
 
-      {/* Trial Banner */}
-      {(() => {
-        const trialInfo = getTrialTimeRemaining();
-        if (!trialInfo) return null;
-
-        if (trialInfo.expired) {
-          return (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 mb-6 text-left">
-              <div className="flex items-center gap-3 flex-1">
-                <span className="shrink-0 text-amber-400">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                    <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                  </svg>
-                </span>
-                <div>
-                  <strong className="block text-sm font-semibold text-amber-300">{t('profile.trialExpired')}</strong>
-                  <p className="text-xs text-white/50 mt-0.5">{t('profile.trialExpiredDesc')}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => onOpenPremium && onOpenPremium()}
-                className="shrink-0 px-4 py-2 rounded-lg bg-infrared text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap hover:bg-infrared-dim transition-colors"
-              >
-                {t('search.upgradeNow')}
-              </button>
-            </div>
-          );
-        }
-
-        return (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4 mb-6 text-left">
-            <div className="flex items-center gap-3 flex-1">
-              <span className="shrink-0 text-emerald-400">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z" />
-                </svg>
-              </span>
-              <div>
-                <strong className="block text-sm font-semibold text-emerald-300">{t('profile.trialActive')}</strong>
-                <p className="text-xs text-white/50 mt-0.5">
-                  {trialInfo.days
-                    ? t(trialInfo.days === 1 ? 'profile.dayRemaining' : 'profile.daysRemaining', { n: trialInfo.days })
-                    : t(trialInfo.hours === 1 ? 'profile.hourRemaining' : 'profile.hoursRemaining', { n: trialInfo.hours })}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => onOpenPremium && onOpenPremium()}
-              className="shrink-0 px-4 py-2 rounded-lg border border-white/15 text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap hover:border-infrared/50 hover:text-infrared transition-colors"
-            >
-              {t('search.upgrade')}
-            </button>
-          </div>
-        );
-      })()}
 
       <div className="poster-stats">
         <button type="button" onClick={() => setShowLikesList(true)} className="poster-stat">

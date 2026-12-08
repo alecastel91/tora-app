@@ -80,3 +80,9 @@ test('an agent gets no line on a deal they do not lead', () => {
   const led = { ...direct, bookedArtistId: 'A', agentId: 'G' };
   assert.equal(bookingStatusLine(led, agent, t).text, 'bookings.line.waitingPayment|name=CIRCUIT');
 });
+
+test('an amount awaiting confirmation is rounded and grouped, never a float tail', () => {
+  const deal = { ...base, status: 'ACCEPTED', contract: { status: 'FULLY_SIGNED' }, currentFee: 5000,
+    payment: { depositHistory: [{ amount: 200.1, confirmedAt: null }, { amount: 0.1, confirmedAt: null }, { amount: 1000, confirmedAt: null }], currency: 'EUR' } };
+  assert.equal(bookingStatusLine(deal, artist, t).text, `bookings.line.confirmPayment|name=CIRCUIT,amount=${(1200.2).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} EUR`);
+});

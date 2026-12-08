@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serverErrorText, requestFailureText, likeLimitOf } from './errors.js';
+import { serverErrorText, requestFailureText, likeLimitOf, calendarImportErrorKey } from './errors.js';
 
 const t = (key) => `[${key}]`;
 const serverError = (data, status = 400) => Object.assign(new Error(data.error || 'English from the server'), { response: { status, data } });
 
 test('a known server code gets its own translated sentence', () => {
   assert.equal(serverErrorText(serverError({ code: 'TOUR_CLOSED_TO_OFFERS' }), t, 'fallback'), '[errors.tourClosedToOffers]');
+  assert.equal(serverErrorText(serverError({ code: 'ALREADY_SETTLED' }), t, 'fallback'), '[errors.alreadySettled]');
+  assert.equal(serverErrorText(serverError({ code: 'TOUR_DATE_OUT_OF_RANGE' }), t, 'fallback'), '[errors.tourDateOutOfRange]');
   assert.equal(serverErrorText(serverError({ code: 'AI_READ_LIMIT', scope: 'day' }), t, 'fallback'), '[errors.aiReadLimitDay]');
   assert.equal(serverErrorText(serverError({ code: 'AI_READ_LIMIT' }), t, 'fallback'), '[errors.aiReadLimit]');
   assert.equal(serverErrorText(serverError({ code: 'AGENT_ROSTER_CAP' }), t, 'fallback', { self: true }), '[agentPlan.freeRule]');
@@ -53,4 +55,16 @@ test('a cooldown without a date is the plain fallback, a network failure says so
 test('a cooldown with its date gets the cooldown sentence', () => {
   const tl = (key) => (key === 'dateFormat.locale' ? 'en-US' : `[${key}]`);
   assert.equal(requestFailureText(serverError({ code: 'REQUEST_COOLDOWN', retryAt: '2027-03-01T00:00:00Z' }), tl), '[search.requestCooldown]');
+});
+
+test('calendar import refusals and read failures are translated, never the server English', () => {
+  assert.equal(serverErrorText(serverError({ code: 'CALENDAR_IMPORT_DUPLICATE' }, 409), t, 'fallback'), '[errors.calendarImportDuplicate]');
+  assert.equal(serverErrorText(serverError({ code: 'CALENDAR_IMPORT_LIMIT' }), t, 'fallback'), '[errors.calendarImportLimit]');
+  assert.equal(serverErrorText(serverError({ code: 'CALENDAR_SYNC_TOO_SOON' }, 429), t, 'fallback'), '[errors.calendarSyncTooSoon]');
+  assert.equal(serverErrorText(serverError({ code: 'CALENDAR_IMPORT_UNREADABLE', reason: 'CALENDAR_FETCH_NOT_ICS' }), t, 'fallback'), '[calendarSync.lastError]');
+  assert.equal(calendarImportErrorKey('CALENDAR_FETCH_TIMEOUT'), 'calendarSync.errTimeout');
+  assert.equal(calendarImportErrorKey('CALENDAR_FETCH_UNSAFE'), 'calendarSync.errUnsafe');
+  // An unknown code (or an import read before codes existed) is the general sentence.
+  assert.equal(calendarImportErrorKey('SOMETHING_NEW'), 'calendarSync.errFailed');
+  assert.equal(calendarImportErrorKey(undefined), 'calendarSync.errFailed');
 });

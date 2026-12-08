@@ -28,7 +28,7 @@ import { ArtistMediaTop, ArtistMediaBottom, PlayLine, NightsList, MiniPlayer, us
    Structure mirrors the profile page people see of you (ProfilePage), with
    the difference that this one is a workbench: the identity band carries the
    things you DO (edit, manage, roster, switch profile), the main column
-   carries what needs you (trial, verification, checklist) above your work,
+   carries what needs you (verification, checklist) above your work,
    and the side column holds your links. Switching profile lives in the
    sidebar chip and the band's Switch button. */
 
@@ -53,7 +53,7 @@ const Action = ({ icon, label, onClick, dot, primary }) => (
 
 const OwnProfilePage = ({
   user, userProfiles, defaultProfileId, embeds, ownBadges, rosterArtists, artistActionsMap, ownHasActions,
-  representedByProfiles, networkSections, likedProfilesList, likerProfilesList, connectionsList, trialInfo,
+  representedByProfiles, networkSections, likedProfilesList, likerProfilesList, connectionsList,
   fileInputRef, onPickAvatar, onPositionPhoto, onEdit, onEditAt, onManage, onRoster, onFindAgent, onOpenSwitcher, onAddProfile, onSwitchProfile,
   onOpenLikes, onOpenLikers, onOpenConnections, onOpenAchievements, onOpenPremium, onVerify, onOpenProfile, onManageArtist,
 }) => {
@@ -116,20 +116,6 @@ const OwnProfilePage = ({
         {/* ---- main: what needs you, then your work ---- */}
         <main className="flex min-w-0 flex-col gap-6">
           {<PublicPageCard compact profile={user} onVerify={onVerify} onEdit={onEdit} />}
-
-          {trialInfo && (
-            <div className={`flex items-center justify-between gap-3 rounded-xl border p-4 ${trialInfo.expired ? 'border-amber-500/30 bg-amber-500/[0.06]' : 'border-emerald-500/30 bg-emerald-500/[0.06]'}`}>
-              <div>
-                <strong className={`block text-[13.5px] font-semibold ${trialInfo.expired ? 'text-amber-300' : 'text-emerald-300'}`}>{trialInfo.expired ? t('profile.trialExpired') : t('profile.trialActive')}</strong>
-                <p className="m-0 mt-0.5 text-[12px] text-white/50">
-                  {trialInfo.expired ? t('profile.trialExpiredDesc')
-                    : trialInfo.days ? t(trialInfo.days === 1 ? 'profile.dayRemaining' : 'profile.daysRemaining', { n: trialInfo.days })
-                    : t(trialInfo.hours === 1 ? 'profile.hourRemaining' : 'profile.hoursRemaining', { n: trialInfo.hours })}
-                </p>
-              </div>
-              <button onClick={() => onOpenPremium && onOpenPremium()} className="btn btn-primary">{trialInfo.expired ? t('search.upgradeNow') : t('search.upgrade')}</button>
-            </div>
-          )}
 
           {unverified && (
             <button type="button" onClick={onVerify} className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-infrared/30 bg-infrared/[0.06] p-4 text-left">

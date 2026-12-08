@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import useBusyAction from '../../hooks/useBusyAction';
+import { ensureCalendarAiConsent } from '../../utils/aiConsent';
+import { calendarImportErrorKey } from '../../utils/errors';
+import { appConfirm } from '../../utils/dialogs';
 
 /**
  * Imported calendars, on the "Calendar link & sync" page: paste the private
@@ -20,6 +23,22 @@ const CalendarImportsCard = ({ profileId, settings, onChanged }) => {
   const data = settings.data;
   if (!profileId || !data) return null;
 
+  // On a plan with recognition, Claude reads the events once connected: the
+  // account agrees first (once). Cancel still connects, and nothing is sent.
+  const connect = () => run(async () => {
+    // A failed record still connects: recognition simply asks again next time.
+    if (data.yearly && !data.aiConsent) await ensureCalendarAiConsent(profileId, t, 'aiConsent.calendarImport').catch(() => false);
+    await apiService.addCalendarImport(profileId, url.trim(), label.trim());
+    setUrl(''); setLabel('');
+  }, { toast: 'calendarSync.connected' });
+
+  // Consent given: say so, and let the account take it back (asked again on the next recognition).
+  const stopAi = async () => {
+    if (busy) return;
+    if (!(await appConfirm(t('calendarSync.aiStopConfirm'), { confirmLabel: t('calendarSync.aiStop') }))) return;
+    run(() => apiService.revokeCalendarAiConsent(profileId), { toast: 'calendarSync.aiStopped' });
+  };
+
   return (
     <div className="calendar-imports-card">
       {data.imports.length > 0 && (
@@ -30,7 +49,7 @@ const CalendarImportsCard = ({ profileId, settings, onChanged }) => {
                 <strong>{i.label || t('calendarSync.unnamed')}</strong>
                 <small>
                   {i.lastError
-                    ? <span className="text-infrared">{t('calendarSync.lastError', { error: i.lastError })}</span>
+                    ? <span className="text-infrared">{t('calendarSync.lastError', { error: t(calendarImportErrorKey(i.lastErrorCode)) })}</span>
                     : t('calendarSync.lastSync', { n: i.eventCount, when: i.lastSyncAt ? new Date(i.lastSyncAt).toLocaleString(t('dateFormat.locale')) : '—' })}
                 </small>
               </div>
@@ -44,11 +63,19 @@ const CalendarImportsCard = ({ profileId, settings, onChanged }) => {
           <input type="url" className="form-input" placeholder={t('calendarSync.urlPlaceholder')} value={url} onChange={(e) => setUrl(e.target.value)} />
           <div className="flex gap-2">
             <input type="text" className="form-input flex-1" placeholder={t('calendarSync.labelPlaceholder')} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} />
-            <button className="btn btn-primary" disabled={busy || !/^(https?|webcal):\/\/\S+/i.test(url.trim())} onClick={() => run(async () => { await apiService.addCalendarImport(profileId, url.trim(), label.trim()); setUrl(''); setLabel(''); }, { toast: 'calendarSync.connected' })}>
+            <button className="btn btn-primary" disabled={busy || !/^(https?|webcal):\/\/\S+/i.test(url.trim())} onClick={connect}>
               {busy ? '…' : t('calendarSync.connect')}
             </button>
           </div>
         </div>
+      )}
+      {data.yearly && data.aiConsent && (
+        <p className="m-0 mt-2 text-xs leading-relaxed text-white/50">
+          {t('calendarSync.aiOn')}{' '}
+          <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-white underline disabled:opacity-50" disabled={busy} onClick={stopAi}>
+            {t('calendarSync.aiStop')}
+          </button>
+        </p>
       )}
       {data.imports.length > 0 && (
         <button className="btn btn-outline btn-sm mt-2" disabled={busy} onClick={() => run(() => apiService.syncCalendarImports(profileId), { toast: 'calendarSync.refreshed' })}>{t('calendarSync.refresh')}</button>

@@ -119,6 +119,9 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
   // Active tours for artist profiles (Tour Kickstart entry point, roadmap 6a)
   const [artistTours, setArtistTours] = useState([]);
   const [showTourOffer, setShowTourOffer] = useState(false);
+  // The tour an offer is made from (its card's Make an offer), else null.
+  const [offerTour, setOfferTour] = useState(null);
+  const openOffer = (tour = null) => { setOfferTour(tour?.id ? tour : null); setShowTourOffer(true); };
   const posterPageRef = useRef(null);
   const [listModal, setListModal] = useState(null); // 'likes' | 'connections'
   const [listData, setListData] = useState({});
@@ -466,7 +469,8 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
             <ul className="mx-auto mt-3 mb-4 max-w-sm list-none p-0 text-left text-[13px] leading-relaxed text-white/55">
               {BLOCK_EFFECT_KEYS.map((k) => <li key={k} className="mb-1">· {t(`safety.${k}`)}</li>)}
             </ul>
-            <div className="safety-footer">
+            {/* Unblock, and Report: a block must not stop the person being reported (App Review 1.2). */}
+            <SafetyMenu variant="footer" profile={profile} reportOnly>
               <button
                 type="button"
                 className="safety-footer-action"
@@ -474,7 +478,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
               >
                 {t('safety.unblock')}
               </button>
-            </div>
+            </SafetyMenu>
           </div>
         </div>
       </div>
@@ -557,7 +561,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
           onOpenList={setListModal}
           onOpenNested={setNestedProfile}
           onToggleTourInterest={handleToggleTourInterest}
-          onTourOffer={() => setShowTourOffer(true)}
+          onTourOffer={openOffer}
           onOpenTourKickstart={(tour) => {
             sessionStorage.setItem('tora:tour-kickstart-intent', '1');
             if (tour?.id) sessionStorage.setItem('tora:tour-kickstart-tour', tour.id);
@@ -587,7 +591,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
               onLike={handleLike}
               onMessage={handleMessage}
               onConnect={handleConnect}
-              onOffer={() => setShowTourOffer(true)}
+              onOffer={() => openOffer()}
             />
           )}
         >
@@ -738,7 +742,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
                         <button
                           type="button"
                           className="btn btn-primary btn-small"
-                          onClick={(e) => { e.stopPropagation(); setShowTourOffer(true); }}
+                          onClick={(e) => { e.stopPropagation(); openOffer(tour); }}
                         >
                           {t('tour.makeAnOffer')}
                         </button>
@@ -982,6 +986,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
         isOpen={showTourOffer}
         onClose={() => setShowTourOffer(false)}
         recipientProfile={profile}
+        tour={offerTour}
         onSuccess={() => {
           setShowTourOffer(false);
           onNavigateToMessages && onNavigateToMessages();

@@ -418,6 +418,11 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
         artistId: formData.selectedArtistId || undefined,
         artistName: formData.selectedArtistName || undefined,
         eventVenueId: formData.eventVenueId || undefined,
+        // Made from a tour: the server checks the tour is this artist's and
+        // still taking offers (409 TOUR_CLOSED_TO_OFFERS otherwise). Only sent
+        // when the offer is for the tour's own artist.
+        tourId: tour?.id && (formData.selectedArtistId || recipientProfile?.id) === (tour.artistId || tour.artist?.id || recipientProfile?.id)
+          ? tour.id : undefined,
         // Event logistics
         eventCapacity: formData.eventCapacity ? parseInt(formData.eventCapacity, 10) : undefined,
         eventRoomsCount: formData.eventRoomsCount ? parseInt(formData.eventRoomsCount, 10) : undefined,

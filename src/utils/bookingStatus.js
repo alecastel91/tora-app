@@ -1,6 +1,6 @@
 import { isArtistSideForDeal } from './contractSigner.js';
 import { summarizeDealPayment } from './paymentSummary.js';
-import { OFF_STATUSES } from './dealStatus.js';
+import { OFF_STATUSES, formatFee } from './dealStatus.js';
 import { DOC_CATEGORY_KEYS, categoryStatus } from './documentCategories.js';
 
 /**
@@ -47,8 +47,9 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
   const name = (artistSide ? deal.venue?.name : deal.artist?.name) || t('bookings.theOtherParty');
   const line = (key, mine, vars = {}) => ({ text: t(`bookings.line.${key}`, { name, ...vars }), mine, key });
   const summary = summarizeDealPayment(deal);
-  const amountOf = (n) => `${n} ${summary.currency || deal.currency || ''}`.trim();
-  const awaiting = summary.totalMarked - summary.totalConfirmed;
+  const amountOf = (n) => `${formatFee(n)} ${summary.currency || deal.currency || ''}`.trim();
+  // Already rounded to the currency (a raw difference prints 200.20000000000002).
+  const awaiting = summary.pendingConfirmation;
 
   if (OFF_STATUSES.includes(deal.status)) {
     // Money moved on a dead booking: the owed side has to close the question

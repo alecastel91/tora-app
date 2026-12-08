@@ -657,6 +657,21 @@ class ApiService {
     const response = await fetch(`${API_URL}/calendar/${profileId}/events/${eventId}`, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(body) });
     return this.handleResponse(response);
   }
+  /** The account agrees that Claude reads its imported calendar events (asked once, server-side). */
+  async recordCalendarAiConsent(profileId) {
+    const response = await fetch(`${API_URL}/calendar/${profileId}/ai-consent`, { method: 'POST', headers: this.getHeaders() });
+    return this.handleResponse(response);
+  }
+  /** The account withdraws that consent: recognition stops reading its events until it agrees again. */
+  async revokeCalendarAiConsent(profileId) {
+    const response = await fetch(`${API_URL}/calendar/${profileId}/ai-consent`, { method: 'DELETE', headers: this.getHeaders() });
+    return this.handleResponse(response);
+  }
+  /** Open / close days by change ({ add, remove } day lists), applied to the stored set → { availableDates }. */
+  async changeAvailableDates(profileId, { add = [], remove = [] }) {
+    const response = await fetch(`${API_URL}/profiles/${profileId}/available-dates`, { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify({ add, remove }) });
+    return this.handleResponse(response);
+  }
   /** The owner's imported events touching [from, to] (YYYY-MM-DD, inclusive). */
   async getCalendarEvents(profileId, from, to) {
     const response = await fetch(`${API_URL}/calendar/${profileId}/events?from=${from}&to=${to}`, { headers: this.getHeaders() });
@@ -1249,6 +1264,23 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // Signup: what an invitation code holds (no session). An unknown, used or
+  // expired code answers 404 { valid: false }, a burst of guesses 429.
+  async validateInvitation(code) {
+    const response = await fetch(`${API_URL}/invitations/validate/${encodeURIComponent(code)}`);
+    return this.handleResponse(response);
+  }
+
+  // A member applies for another role on their account (Add a profile).
+  async applyForProfile(body) {
+    const response = await fetch(`${API_URL}/invitations/apply`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(body)
+    });
+    return this.handleResponse(response);
+  }
+
   // The artist turns down the profile an agent built for them (no session).
   async declineInvitation(code) {
     const response = await fetch(`${API_URL}/invitations/decline/${encodeURIComponent(code)}`, { method: 'POST' });
@@ -1383,11 +1415,13 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async sendMessage(from, to, text, connectionRequestId = null) {
+  // kind: optional structured meaning the backend whitelists
+  // ('contractModification'); text stays the sender's own words.
+  async sendMessage(from, to, text, connectionRequestId = null, kind = null) {
     const response = await fetch(`${API_URL}/messages/send`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ from, to, text, connectionRequestId })
+      body: JSON.stringify({ from, to, text, connectionRequestId, ...(kind ? { kind } : {}) })
     });
 
     return this.handleResponse(response);
@@ -1806,6 +1840,14 @@ class ApiService {
       body: JSON.stringify(tourData)
     });
 
+    return this.handleResponse(response);
+  }
+
+  async deleteTour(tourId) {
+    const response = await fetch(`${API_URL}/tours/${tourId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
     return this.handleResponse(response);
   }
 

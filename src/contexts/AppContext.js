@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import { subscribeToInbox } from '../services/realtime';
-import { mockUsers, mockConversations, mockExploreFeed } from '../services/mockData';
 import apiService from '../services/api';
 import { showToast } from '../utils/toast';
 
@@ -136,10 +135,6 @@ export const AppProvider = ({ children }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, profileOnly]); // Re-load when the active profile changes, or access opens
 
-  const [searchResults, setSearchResults] = useState([]);
-  const [conversations] = useState(mockConversations);
-  const [exploreFeed] = useState(mockExploreFeed);
-
   // Messages will be populated as users interact
   const [messages, setMessages] = useState({});
   
@@ -163,7 +158,6 @@ export const AppProvider = ({ children }) => {
       reloadSeqRef.current += 1; // a reload still in flight must not put the account back
       clearProfileGraph();
       setGraphLoadedFor(null);
-      setSearchResults([]);
       setMessages({});
       setUser(null);
       setUserProfiles([]);
@@ -181,8 +175,6 @@ export const AppProvider = ({ children }) => {
     }
     // Case 2: userData has a profiles property (object with profiles array)
     else if (userData.profiles && Array.isArray(userData.profiles)) {
-      console.log('🔍 [AppContext updateUser] Setting profiles from object - count:', userData.profiles.length);
-      console.log('🔍 [AppContext updateUser] Profiles:', userData.profiles.map(p => p.name));
       setUserProfiles(userData.profiles);
       // Set the first profile as active or find the active one
       const activeProfile = rememberedProfile(userData.profiles) || userData.profiles.find(p => p.isActive) || userData.profiles[0];
@@ -190,9 +182,6 @@ export const AppProvider = ({ children }) => {
     }
     // Case 3: Single profile object
     else {
-      console.log('🔍 [AppContext updateUser] Setting SINGLE profile:', userData.name || userData);
-      console.log('🔍 [AppContext updateUser] Profile data:', userData);
-      console.log('🔍 [AppContext updateUser] Profile id:', userData.id);
       // Single profile update - update within existing profiles array
       const profileId = userData.id;
 
@@ -207,12 +196,10 @@ export const AppProvider = ({ children }) => {
         // Update existing profile in the array
         const updatedProfiles = [...userProfiles];
         updatedProfiles[existingIndex] = userData;
-        console.log('🔍 [AppContext updateUser] Updated profile in array at index', existingIndex);
         setUserProfiles(updatedProfiles);
         setUser(userData);
       } else {
         // New profile (from signup/login) - add to array
-        console.log('🔍 [AppContext updateUser] Adding new profile to array');
         setUser(userData);
         setUserProfiles([...userProfiles, userData]);
       }
@@ -513,52 +500,6 @@ export const AppProvider = ({ children }) => {
     );
   };
 
-  // Get filtered profiles based on account type and location
-  const getLocationFilteredProfiles = (profiles, searchLocation = null) => {
-    if (!user) return profiles;
-
-    // Premium users can see all profiles globally
-    const hasPremium = ['TRIAL', 'MONTHLY', 'YEARLY'].includes(accountSubscriptionTier);
-    if (hasPremium) {
-      return searchLocation 
-        ? profiles.filter(p => p.city.toLowerCase().includes(searchLocation.toLowerCase()) || 
-                              p.country.toLowerCase().includes(searchLocation.toLowerCase()))
-        : profiles;
-    }
-
-    // Basic users only see local profiles (same city)
-    return profiles.filter(p => p.city === user.city);
-  };
-
-  const searchUsers = (query, filters) => {
-    let results = mockUsers;
-    
-    if (query) {
-      results = results.filter(u => 
-        u.name.toLowerCase().includes(query.toLowerCase()) ||
-        u.role.toLowerCase().includes(query.toLowerCase())
-      );
-    }
-
-    if (filters.role && filters.role !== 'all') {
-      results = results.filter(u => u.role === filters.role);
-    }
-
-    if (filters.location) {
-      results = results.filter(u => 
-        u.location.toLowerCase().includes(filters.location.toLowerCase())
-      );
-    }
-
-    if (filters.genres && filters.genres.length > 0) {
-      results = results.filter(u => 
-        filters.genres.some(genre => u.genres?.includes(genre))
-      );
-    }
-
-    setSearchResults(results);
-  };
-
   const getConversations = async () => {
     if (!user || !user.id) {
       console.error('No active user profile');
@@ -774,42 +715,49 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const value = {
-    user,
-    graphLoadedFor,
+  // Actions read the latest render's state through this ref, so their
+  // identities stay stable for the provider's whole life: the context value
+  // below only changes when the state it carries does, and consumers stop
+  // re-rendering on unrelated provider renders.
+  const actionsRef = useRef(null);
+  actionsRef.current = {
     updateUser,
-    userProfiles,
     switchProfile,
     addProfile,
     deleteProfile,
     reloadProfileData,
     getCalendarMatches,
-    getLocationFilteredProfiles,
-    searchResults,
-    searchUsers,
-    conversations,
-    exploreFeed,
-    messages,
     getConversations,
     getMessageThread,
     sendMessage,
-    notifications,
     addNotification,
     clearNotifications,
     markNotificationsRead,
+    toggleLike,
+    sendConnectionRequest,
+    acceptRequest,
+    declineRequest,
+    removeConnection,
+  };
+  const actions = useMemo(() => Object.fromEntries(
+    Object.keys(actionsRef.current).map((name) => [name, (...args) => actionsRef.current[name](...args)])
+  ), []);
+
+  const value = useMemo(() => ({
+    ...actions,
+    user,
+    graphLoadedFor,
+    userProfiles,
+    messages,
+    notifications,
     likedProfiles,
     likedProfilesData, // OPTIMIZED: Full profile objects
-    toggleLike,
     sentRequests,
     receivedRequests,
     connectedUsers,
     connectedUsersData, // OPTIMIZED: Full profile objects
     likerProfilesData, // OPTIMIZED: Full profile objects for likers
     connectionRequests: sentRequests, // Backward compatibility
-    sendConnectionRequest,
-    acceptRequest,
-    declineRequest,
-    removeConnection,
     preferredCurrency,
     setPreferredCurrency,
     accountSubscriptionTier,
@@ -820,7 +768,12 @@ export const AppProvider = ({ children }) => {
     refreshAccountUser: refreshAccountUserCallback,
     billingCurrency,
     setBillingCurrency
-  };
+  }), [
+    actions, user, graphLoadedFor, userProfiles, messages, notifications,
+    likedProfiles, likedProfilesData, sentRequests, receivedRequests,
+    connectedUsers, connectedUsersData, likerProfilesData, preferredCurrency,
+    accountSubscriptionTier, profileOnly, refreshAccountUserCallback, billingCurrency,
+  ]);
 
   return (
     <AppContext.Provider value={value}>

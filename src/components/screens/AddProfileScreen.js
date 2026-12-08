@@ -5,9 +5,8 @@ import { roleLabel, ROLES } from '../../utils/roles';
 import CitySearch from '../common/CitySearch';
 import { useAppContext } from '../../contexts/AppContext';
 import { serverErrorText } from '../../utils/errors';
+import { FlowHeader, StepHeader, GenreGrid, HandleInput, OutcomeIcon, NextSteps, StepActions, stepLabelClass as labelClass, missingStyle } from '../common/StepFlow';
 import apiService from '../../services/api';
-
-const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 const TOTAL_STEPS = 5;
 
@@ -81,7 +80,6 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
     }
   };
   const missingNow = attempted ? missingFields() : [];
-  const missingStyle = { border: '1px solid rgba(255, 51, 102, 0.65)' };
 
   // --- Genre toggle ---
   const toggleGenre = (genre) => {
@@ -121,7 +119,6 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem('token');
       const body = {
         role,
         profileName,
@@ -138,17 +135,8 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         venueCapacity: venueCapacity || undefined,
       };
 
-      const response = await fetch(`${API_URL}/invitations/apply`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(body),
-      });
-
       // Shared error handling: verification gate, dead session, beta report context.
-      await apiService.handleResponse(response);
+      await apiService.applyForProfile(body);
 
       setSubmitted(true);
     } catch (err) {
@@ -168,23 +156,10 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
   if (submitted) {
     return (
       <div className="screen active edit-profile-screen">
-        <div className="edit-profile-header">
-          <button className="back-btn" onClick={onClose}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M19 12H5M12 19l-7-7 7-7"/>
-            </svg>
-          </button>
-          <h1>{t('addProfile.title')}</h1>
-          <div style={{ width: '24px' }}></div>
-        </div>
+        <FlowHeader title={t('addProfile.title')} onBack={onClose} />
         <div className="edit-profile-content">
           <div className="flex flex-col items-center text-center px-5 py-10">
-            {/* Animated check icon */}
-            <div className="w-24 h-24 rounded-full bg-infrared/10 ring-1 ring-infrared/30 flex items-center justify-center mb-7">
-              <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
-                <path d="M10 24L18 32L38 12" stroke="var(--primary-pink)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
+            <OutcomeIcon />
 
             <h2 className="m-0 mb-3 text-[19px] font-semibold text-white font-space-grotesk uppercase tracking-[0.08em]">
               {t('addProfile.applicationSubmitted')}
@@ -194,16 +169,13 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
               {t('addProfile.submittedBefore')} <strong className="text-infrared">{roleLabel(role, t)}</strong> {t('addProfile.submittedAfter')}
             </p>
 
-            {/* What happens next */}
-            <div className="w-full max-w-[340px] rounded-2xl border border-white/10 bg-[#0a0a0e] p-4 text-left mb-8">
-              <p className="m-0 mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40 font-tech">
-                {t('addProfile.whatHappensNext')}
-              </p>
-              <div className="flex flex-col gap-2.5 text-[13px] leading-relaxed text-white/50">
-                <p className="m-0"><span className="text-infrared font-semibold">1. {t('addProfile.stepReview')}</span> — {t('addProfile.stepReviewDesc')}</p>
-                <p className="m-0"><span className="text-infrared font-semibold">2. {t('addProfile.stepApproval')}</span> — {t('addProfile.stepApprovalDesc')}</p>
-              </div>
-            </div>
+            <NextSteps
+              title={t('addProfile.whatHappensNext')}
+              items={[
+                [t('addProfile.stepReview'), t('addProfile.stepReviewDesc')],
+                [t('addProfile.stepApproval'), t('addProfile.stepApprovalDesc')],
+              ]}
+            />
 
             <button className="btn btn-primary w-full max-w-[280px]" onClick={onClose}>
               {t('common.done')}
@@ -295,24 +267,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         return (
           <div className="form-group">
             <label className={labelClass}>{t('addProfile.selectGenresOptional')}</label>
-            <div className="grid grid-cols-2 gap-2">
-              {genresList.map(genre => {
-                const isSelected = genres.includes(genre);
-                return (
-                  <button
-                    key={genre}
-                    type="button"
-                    onClick={() => toggleGenre(genre)}
-                    className={`rounded-full border px-3 py-2.5 text-[12px] font-medium text-center transition-colors
-                                ${isSelected
-                                  ? 'border-infrared/60 bg-infrared/10 text-infrared'
-                                  : 'border-white/10 bg-[#0a0a0e] text-white/60 hover:border-white/25'}`}
-                  >
-                    {genre}
-                  </button>
-                );
-              })}
-            </div>
+            <GenreGrid selected={genres} onToggle={toggleGenre} />
           </div>
         );
 
@@ -321,25 +276,12 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
           <>
             <div className="form-group">
               <label className={labelClass}>{t('editProfile.instagram')} *</label>
-              <div style={{ position: 'relative' }}>
-                <span style={{
-                  position: 'absolute',
-                  left: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#fff',
-                  fontSize: '14px',
-                  zIndex: 1,
-                }}>@</span>
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ paddingLeft: '28px', ...(missingNow.length && !instagram.trim() ? missingStyle : {}) }}
-                  placeholder={t('addProfile.usernamePlaceholder')}
-                  value={instagram}
-                  onChange={(e) => setInstagram(e.target.value)}
-                />
-              </div>
+              <HandleInput
+                value={instagram}
+                onChange={setInstagram}
+                placeholder={t('addProfile.usernamePlaceholder')}
+                missing={missingNow.length > 0 && !instagram.trim()}
+              />
             </div>
 
             {/* Artist-specific */}
@@ -460,33 +402,9 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
 
   return (
     <div className="screen active edit-profile-screen">
-      <div className="edit-profile-header">
-        <button className="back-btn" onClick={onClose}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
-          </svg>
-        </button>
-        <h1>{t('addProfile.title')}</h1>
-        <div style={{ width: '24px' }}></div>
-      </div>
+      <FlowHeader title={t('addProfile.title')} onBack={onClose} />
       <div className="edit-profile-content">
-        {/* Step header */}
-        <div className="mb-4">
-          <p className="m-0 text-[10px] uppercase tracking-[0.2em] text-white/40 font-tech">
-            {t('addProfile.stepOf', { n: step, m: TOTAL_STEPS })}
-          </p>
-          <h2 className="m-0 mt-1 text-[20px] font-semibold text-white font-space-grotesk tracking-[-0.01em]">
-            {stepTitles[step]}
-          </h2>
-        </div>
-
-        {/* Progress line */}
-        <div className="w-full h-[3px] rounded-full bg-white/10 overflow-hidden mb-6">
-          <div
-            className="h-full rounded-full bg-infrared transition-[width] duration-300"
-            style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
-          />
-        </div>
+        <StepHeader t={t} step={step} total={TOTAL_STEPS} title={stepTitles[step]} />
 
         {/* Missing required fields (after a blocked Next/Submit) */}
         {missingNow.length > 0 && (
@@ -508,55 +426,15 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         </div>
 
         {/* Navigation buttons */}
-        <div className="form-actions" style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: '12px',
-          marginTop: '24px',
-        }}>
-          {step === 1 ? (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onClose}
-            >
-              {t('editProfile.cancel')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={goBack}
-            >
-              {t('addProfile.back')}
-            </button>
-          )}
-
-          {step < TOTAL_STEPS ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={goNext}
-            >
-              {t('signup.next')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleSubmit}
-              disabled={loading}
-            >
-              {loading ? t('addProfile.submitting') : t('addProfile.submitApplication')}
-            </button>
-          )}
-        </div>
+        <StepActions
+          back={step === 1 ? { label: t('editProfile.cancel'), onClick: onClose } : { label: t('addProfile.back'), onClick: goBack }}
+          next={step < TOTAL_STEPS
+            ? { label: t('signup.next'), onClick: goNext }
+            : { label: loading ? t('addProfile.submitting') : t('addProfile.submitApplication'), onClick: handleSubmit, disabled: loading }}
+        />
       </div>
     </div>
   );
 };
-
-// Shared label class (Obsidian Neon micro-label)
-const labelClass = 'block text-[10px] font-semibold uppercase tracking-[0.15em] text-white/40 font-tech mb-2';
 
 export default AddProfileScreen;

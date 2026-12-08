@@ -20,10 +20,11 @@ import CitySearch from '../common/CitySearch';
 import LimitReachedModal from '../common/LimitReachedModal';
 import ProfileMiniGrid from '../common/ProfileMiniGrid';
 import useProfileSuggestions from '../../hooks/useProfileSuggestions';
-import { isPremiumViewer } from '../../utils/subscription';
+import { isPremiumViewer, searchTierNameKey } from '../../utils/subscription';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
-import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
+import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters, isNearElsewhere } from '../../utils/describedSearch';
+import { parseQuickSearch, mergeList } from '../../utils/quickSearch';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
@@ -218,7 +219,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       const hasLocationFilters = f.zones.length > 0 || f.countries.length > 0 || f.cities.length > 0;
 
       if (hasLocationFilters) {
-        const tierName = user?.subscriptionTier === 'TRIAL' ? t('search.trialTierName') : t('search.freeTierName');
+        const tierName = t(searchTierNameKey(user));
         // Show alert and clear location filters
         appAlert(t('search.locationFiltersAlert', { tierName, city: user.country || user.city }));
 
@@ -327,8 +328,24 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   const onQueryKey = (e) => { if (isSubmitEnter(e)) submitQuery(); };
   const submitQuery = () => {
     const text = searchQuery.trim();
-    if (!isDescription(text)) { dropAsk(); handleSearch(); return; }
+    if (!isDescription(text)) {
+      dropAsk();
+      const quick = parseQuickSearch(text);
+      if (quick) runQuick(quick); else handleSearch();
+      return;
+    }
     runAsk(text);
+  };
+  // "techno dj": genre and role words become chips on the spot (no AI, no
+  // quota); what is left stays in the box as the text search.
+  const runQuick = ({ roles, genres, text }) => {
+    const next = { ...filters, roles: mergeList(filters.roles, roles), genres: mergeList(filters.genres, genres) };
+    lastQuery.current = text; // the live search must not re-run the words
+    setSearchQuery(text);
+    setFilters(next);
+    setGlobeSelection(null);
+    setViewMode('list');
+    handleSearch(next, text);
   };
   const runAsk = async (text) => {
     const seq = ++askSeq.current;
@@ -378,7 +395,10 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     ...LIST_KEYS.slice(1).flatMap((k) => filters[k].map(listChip(k, (v) => v))),
     ...extraChips(filters, t, { zones: [], countries: [], cities: [] }),
   ];
-  const notes = askNotes(ask, t, user?.country || user?.city || '');
+  // A FREE member's own "Near a city" pick abroad: the server keeps search to
+  // their country, so say so instead of showing an unexplained empty list.
+  const nearLocked = !hasGlobalSearch() && isNearElsewhere(filters.near, user?.country);
+  const notes = askNotes(nearLocked ? { ...ask, placeLocked: true } : ask, t, user?.country || user?.city || '');
   const setNear = (patch) => setFilters((f) => {
     const next = { ...(f.near || { radiusKm: DEFAULT_NEAR_KM }), ...patch };
     return { ...f, near: next.city ? next : null };

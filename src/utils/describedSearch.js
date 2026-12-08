@@ -90,6 +90,9 @@ export const extraChips = (x, t, placeKeys = {}) => [
   },
 ].filter(Boolean);
 
+/** A "near a city" place outside the member's country (FREE search can't reach it). */
+export const isNearElsewhere = (near, country) => !!near && near.country !== country;
+
 /**
  * A described search's answer, made fit for this member: FREE members search
  * their own country (a place elsewhere is set aside, and the note says so),
@@ -99,7 +102,7 @@ export function fitAnswer(got, { premium, country }) {
   const { search: name = '', ...read } = got;
   if (premium) return { name, read, placeLocked: false, travelLocked: false };
   const travelLocked = !!read.travel;
-  const nearElsewhere = read.near && read.near.country !== country;
+  const nearElsewhere = isNearElsewhere(read.near, country);
   const placeLocked = !!(read.zones?.length || read.countries?.length || read.cities?.length || nearElsewhere);
   return {
     name,

@@ -18,7 +18,7 @@ import Modal from './components/common/Modal';
 import AgentPlanCard from './components/common/AgentPlanCard';
 import AgentTierCard from './components/common/AgentTierCard';
 import ExtrasShop from './components/common/ExtrasShop';
-import { accountPlan, likeAllowance, connectionAllowance, planLabel, runningPlanTier, giftToKeep } from './utils/subscription';
+import { accountPlan, likeAllowance, connectionAllowance, planLabel, runningPlanTier, giftToKeep, effectiveTier } from './utils/subscription';
 import { extrasFor, extrasNote } from './utils/extras';
 import { consumeStripeReturnOnce } from './utils/stripeReturn';
 import { formatDay } from './utils/dates';
@@ -781,6 +781,9 @@ function App() {
         passwordChangeData.currentPassword,
         passwordChangeData.newPassword
       );
+      // The server dropped every push target of the account (a lost phone
+      // must go quiet); this browser carries on, so re-attach it.
+      rebindPush();
 
       setPasswordChangeSuccess(true);
       setTimeout(() => {
@@ -953,7 +956,8 @@ function App() {
       if (!section) return;
       let tries = 0;
       const seek = () => {
-        const el = document.querySelector(`.${section}-section`);
+        // The last match: a section the desktop rail also shows comes first in the DOM.
+        const el = [...document.querySelectorAll(`.${section}-section`)].pop();
         if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         else if (tries++ < 20) setTimeout(seek, 100);
       };
@@ -1248,7 +1252,10 @@ function App() {
 
               {(() => {
                 const planKind = accountPlan(userProfiles, accountUser).kind;
-                const tier = user?.subscriptionTier || 'FREE';
+                // The 48h trial no longer exists: an ended legacy TRIAL reads as
+                // Free; one the server still honours (no end date) keeps its name,
+                // so the label matches the gates it opens.
+                const tier = user?.subscriptionTier === 'TRIAL' ? effectiveTier(user) : (user?.subscriptionTier || 'FREE');
                 // From /billing/status only, never guessed: Manage billing
                 // with a Stripe customer (invoices and card, also without a
                 // running plan); cancel or resume on a live subscription. A
@@ -1352,33 +1359,6 @@ function App() {
                 }
                 return renewsAt ? <p className="billing-status-line">{t('premium.subRenewsOn', { date: day(renewsAt) })}</p> : null;
               })()}
-
-              {/* Trial Countdown */}
-              {user?.subscriptionTier === 'TRIAL' && user?.trialEndDate && (
-                <div className="trial-countdown-settings">
-                  <div className="trial-countdown-icon">⏱️</div>
-                  <div className="trial-countdown-text">
-                    <strong>{t('settingsExtra.trialPeriod')}</strong>
-                    <p>
-                      {(() => {
-                        const now = new Date();
-                        const endDate = new Date(user.trialEndDate);
-                        const diffTime = endDate - now;
-                        if (diffTime <= 0) return t('settingsExtra.trialExpired');
-
-                        const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
-                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-                        if (diffHours < 24) {
-                          return `${diffHours} ${diffHours === 1 ? 'hour' : 'hours'} remaining`;
-                        } else {
-                          return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} remaining`;
-                        }
-                      })()}
-                    </p>
-                  </div>
-                </div>
-              )}
 
               {/* Usage Stats (per-profile) */}
               <div className="usage-stats">

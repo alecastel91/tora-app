@@ -18,6 +18,7 @@ import TravelPermitPanel from '../common/TravelPermitPanel';
 import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
+import { getDealDisplayStatus, DEAL_DISPLAY_STATUSES } from '../../utils/dealDisplayStatus';
 import { summarizeDealPayment, dealDeadlines } from '../../utils/paymentSummary';
 import { readAmount, roundAmount } from '../../utils/currencies';
 import { capacityLabel } from '../../utils/venueRooms';
@@ -44,45 +45,10 @@ function validatePaymentProof(file, t) {
   return null;
 }
 
-// Display status derived from the workflow state. Skipped steps do NOT
-// promote the label (only voluntary completion does). Actions UI keeps
-// advancing independently — gated by the per-step "resolved" checks.
-// Display statuses in booking-flow order — the status filter lists them
-// as they come; the two dead ends sit last and only ever apply to the
-// Cancelled tab.
-const DEAL_DISPLAY_STATUSES = ['PENDING', 'NEGOTIATING', 'ACCEPTED', 'CONTRACT SIGNED', 'DOCS SHARED', 'PAID', 'COMPLETED', 'DECLINED', 'CANCELLED'];
 const statusesForTab = (tab) => DEAL_DISPLAY_STATUSES.filter((st) => OFF_STATUSES.includes(st) === (tab === 'declined'));
 
 // Consent-only and venue-redacted cards carry no booking to show: no page.
 const hasBookingPage = (deal, viewer) => !isConsentOnlyFor(deal, viewer) && !deal.redactedForVenue;
-
-const getDealDisplayStatus = (deal) => {
-  // Pre-acceptance statuses pass through unchanged.
-  if (deal.status === 'PENDING' || deal.status === 'NEGOTIATING' || deal.status === 'DECLINED') {
-    return deal.status;
-  }
-  // The two real end states. These are now recorded rather than inferred —
-  // COMPLETED used to be guessed here from "fully paid and confirmed",
-  // which disagreed with what badges counted, so a booking could read as
-  // finished on this card while counting as unfinished everywhere else.
-  if (deal.status === 'CANCELLED') return 'CANCELLED';
-  if (deal.status === 'COMPLETED') return 'COMPLETED';
-  const payment = deal.payment || {};
-  // Rounded to the currency before comparing: 100.10 + 200.20 must reach 300.30.
-  const fee = Number(deal.currentFee) || 0;
-  const confirmedDeposits = roundAmount((Array.isArray(payment.depositHistory) ? payment.depositHistory : [])
-    .reduce((s, e) => s + (e.confirmedAt ? (Number(e.amount) || 0) : 0), 0), payment.currency || deal.currency);
-  const fullyPaidAndConfirmed = !!payment.fullPaymentProof?.confirmedAt || (fee > 0 && confirmedDeposits >= fee);
-  // Paid in full but not yet closed by hand: the money is settled, the
-  // booking is not. It reads as PAID rather than borrowing COMPLETED.
-  if (fullyPaidAndConfirmed) return 'PAID';
-  const docs = deal.sharedDocuments || {};
-  const anyDocActivelyShared = DOC_CATEGORIES.some((c) => docs[c.key]?.documentId);
-  if (anyDocActivelyShared) return 'DOCS SHARED';
-  const contractActuallySigned = deal.contract?.status === 'FULLY_SIGNED' && !deal.contract?.skipped;
-  if (contractActuallySigned) return 'CONTRACT SIGNED';
-  return 'ACCEPTED';
-};
 
 // focusDealId — desktop v3 inspector mode (components/desktop/BookingsBoard):
 // `undefined` (the default) is the full screen as always; null/an id renders
@@ -1151,7 +1117,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                 {deal.payment && (() => {
                   const summary = summarizeDealPayment(deal);
                   const { history, fullPaymentMarked, fullPaymentConfirmed } = summary;
-                  const onArtistSide = isArtistSideForDeal(deal, currentUser);
+                  // On an agent-led booking the agent confirms, not the artist.
+                  const onArtistSide = isArtistSideForDeal(deal, currentUser) && !isArtistViaAgent(deal, currentUser);
                   const unconfirmedDeposit = onArtistSide && history.some(e => !e.confirmedAt);
                   const unconfirmedFull = onArtistSide && fullPaymentMarked && !fullPaymentConfirmed;
                   if (!unconfirmedDeposit && !unconfirmedFull) return null;
@@ -1613,7 +1580,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           {deal.status === 'CANCELLED' && (() => {
             const settlement = deal.payment?.settlement;
             const summary = summarizeDealPayment(deal);
-            const isOwedSide = isArtistSideForDeal(deal, currentUser);
+            // On an agent-led booking the agent holds these buttons; the
+            // artist reads the status (same rule as bookingStatusLine).
+            const isOwedSide = isArtistSideForDeal(deal, currentUser) && !isArtistViaAgent(deal, currentUser);
             const isBookerSide = deal.venue.id === currentUser.id;
             // A fee was agreed or money moved: something for the two of them to settle.
             const hasMoneyQuestion = summary.hasAnyPayment || summary.totalFee > 0;
@@ -1628,7 +1597,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
 
                 {hasMoneyQuestion && (() => {
                   // Money marked by the payer but not yet acknowledged.
-                  const awaiting = Math.max(0, summary.totalMarked - summary.totalConfirmed);
+                  const awaiting = summary.pendingConfirmation;
                   const canConfirm = isOwedSide && awaiting > 0;
 
                   return (
@@ -2511,7 +2480,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
         const summary = summarizeDealPayment(depositHistoryDeal);
         const { history, currency, totalFee, totalMarked, totalConfirmed, fullPaymentAmount } = summary;
         const fullProof = depositHistoryDeal.payment?.fullPaymentProof;
-        const onArtistSide = isArtistSideForDeal(depositHistoryDeal, currentUser);
+        // On an agent-led booking the agent confirms; the artist only reads.
+        const onArtistSide = isArtistSideForDeal(depositHistoryDeal, currentUser) && !isArtistViaAgent(depositHistoryDeal, currentUser);
 
         const renderRow = ({ label, amount, date, confirmedAt, proof, proofUrl, canConfirm, onConfirm, onViewProof }) => (
           <div style={{
@@ -2689,5 +2659,5 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
 
 // Keep-mounted tabs re-render on every App state change; memo keeps
 // hidden tabs cheap when their props are unchanged.
-export { getDealDisplayStatus, DEAL_DISPLAY_STATUSES };
+export { getDealDisplayStatus, DEAL_DISPLAY_STATUSES } from '../../utils/dealDisplayStatus';
 export default React.memo(BookingsScreen);

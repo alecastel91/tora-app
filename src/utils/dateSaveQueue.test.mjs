@@ -1,0 +1,88 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createDateSaveQueue } from './dateSaveQueue.js';
+
+const sorted = (set) => [...set].sort();
+const A = '2027-01-10';
+const B = '2027-01-11';
+const C = '2027-01-12';
+
+test('a tap sends only its change; no change sends nothing', () => {
+  const q = createDateSaveQueue([C]);
+  assert.deepEqual(q.begin(new Set([C, A])).delta, { add: [A], remove: [] });
+  assert.equal(q.begin(new Set([C, A])), null);
+});
+
+test('add A then add B, A fails: A is reverted, B kept', () => {
+  const q = createDateSaveQueue([]);
+  const a = q.begin(new Set([A]));
+  const b = q.begin(new Set([A, B]));
+  assert.deepEqual(b.delta, { add: [B], remove: [] });
+  const shown = q.fail(a, new Set([A, B]));
+  assert.deepEqual(sorted(shown), [B]);
+  assert.deepEqual(sorted(q.saved), [B]);
+  // B then succeeds with the server holding only B.
+  assert.deepEqual(sorted(q.succeed(b, [B], shown)), [B]);
+});
+
+test('an older answer landing after a newer one is skipped', () => {
+  const q = createDateSaveQueue([]);
+  const a = q.begin(new Set([A]));
+  const b = q.begin(new Set([A, B]));
+  assert.deepEqual(sorted(q.succeed(b, [A, B], new Set([A, B]))), [A, B]);
+  assert.equal(q.succeed(a, [A], new Set([A, B])), null);
+  assert.deepEqual(sorted(q.saved), [A, B]);
+});
+
+test('remove then re-add the same day, the remove fails: the day stays open', () => {
+  const q = createDateSaveQueue([A]);
+  const rm = q.begin(new Set());
+  assert.deepEqual(rm.delta, { add: [], remove: [A] });
+  const re = q.begin(new Set([A]));
+  assert.deepEqual(re.delta, { add: [A], remove: [] });
+  // The re-add is still in flight, so undoing the remove leaves A alone.
+  assert.deepEqual(sorted(q.fail(rm, new Set([A]))), [A]);
+  assert.deepEqual(sorted(q.succeed(re, [A], new Set([A]))), [A]);
+});
+
+test('a failed remove with nothing later reopens the day', () => {
+  const q = createDateSaveQueue([A, B]);
+  const rm = q.begin(new Set([B]));
+  assert.deepEqual(sorted(q.fail(rm, new Set([B]))), [A, B]);
+  assert.deepEqual(sorted(q.saved), [A, B]);
+});
+
+test('success takes the server set, with in-flight saves and unsaved taps on top', () => {
+  const q = createDateSaveQueue([C]);
+  const a = q.begin(new Set([C, A]));
+  q.begin(new Set([C, A, B])); // B in flight
+  // The member also closed C locally, not saved yet; the server holds a day
+  // of its own (2027-02-01) on top of ours.
+  const selected = new Set([A, B]);
+  const shown = q.succeed(a, [A, C, '2027-02-01'], selected);
+  // Server set + B (in flight) - C (unsaved tap) = A, B, 2027-02-01.
+  assert.deepEqual(sorted(shown), [A, B, '2027-02-01']);
+  // The saved set does not take the unsaved tap: C stays saved-open, B too.
+  assert.deepEqual(sorted(q.saved), [A, B, C, '2027-02-01']);
+});
+
+test('success drops a day the server closed meanwhile', () => {
+  const q = createDateSaveQueue([A, C]);
+  const b = q.begin(new Set([A, B, C]));
+  // An imported calendar closed C on the server while B was saving.
+  assert.deepEqual(sorted(q.succeed(b, [A, B], new Set([A, B, C]))), [A, B]);
+});
+
+test('seed resets the baseline', () => {
+  const q = createDateSaveQueue([A]);
+  q.seed([B]);
+  assert.deepEqual(q.begin(new Set([B, C])).delta, { add: [C], remove: [] });
+});
+
+test('reset (profile switch) drops the previous calendar\'s saves in flight', () => {
+  const q = createDateSaveQueue([A]);
+  q.begin(new Set([A, B])); // B in flight for the old profile
+  q.reset([C]);
+  // B is no longer "decided later": a fresh answer shows only the server's set.
+  assert.deepEqual(sorted(q.succeed(q.begin(new Set([C, A])), [C, A], new Set([C, A]))), [A, C]);
+});

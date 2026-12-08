@@ -87,6 +87,38 @@ export function renderNotificationText(notif, t, locale) {
       return rd.place && rd.summary ? tr('TRAVEL_RULE_CHANGED', { place: rd.place, summary: rd.summary }) : text;
     case 'TRAVEL_REMINDER':
       return rd.place ? tr('TRAVEL_REMINDER', { place: rd.place, event: rd.event || rd.place }) : text;
-    default: return text; // free-text types (REPRESENTATION_REQUEST, PAYMENT_*, TEXT, …)
+    // Booking steps. Older rows carry only the English text: the event and
+    // the kind are read back from it, else the text stays as stored.
+    case 'CONTRACT_SIGNED': return withName('CONTRACT_SIGNED');
+    case 'CONTRACT_FULLY_SIGNED': {
+      const event = rd.eventName || text.match(/^Contract fully signed for (.+)$/)?.[1];
+      return event ? tr('CONTRACT_FULLY_SIGNED', { event }) : text;
+    }
+    case 'PAYMENT_RECEIVED': {
+      const kind = rd.kind || (/^Full payment/.test(text) ? 'full' : /^Deposit payment/.test(text) ? 'deposit' : null);
+      const event = rd.eventName || text.match(/ received for (.+)$/)?.[1];
+      return kind && event ? tr(kind === 'full' ? 'PAYMENT_RECEIVED_FULL' : 'PAYMENT_RECEIVED_DEPOSIT', { event }) : text;
+    }
+    case 'PAYMENT_SETTLED': {
+      const outcome = rd.outcome || text.match(/was marked as (settled|waived)$/)?.[1];
+      return outcome && rd.eventName ? tr(outcome === 'waived' ? 'PAYMENT_WAIVED' : 'PAYMENT_SETTLED', { event: rd.eventName }) : text;
+    }
+    case 'VENUE_EVENT_CONFIRMED':
+    case 'VENUE_EVENT_DECLINED':
+      return rd.date ? withName(type, { date: formatEventDate(rd.date, locale) }) : text;
+    case 'TOUR_INTEREST_INVITE':
+      if (!rd.artistName || !rd.place) return text;
+      return tr(rd.forArtist ? 'TOUR_INTEREST_INVITE_FOR_ARTIST' : 'TOUR_INTEREST_INVITE', { name: rd.artistName, place: rd.place });
+    case 'REPRESENTATION_REQUEST': {
+      const toArtist = rd.direction ? rd.direction === 'agentToArtist' : /represent you as an agent$/.test(text);
+      const toAgent = rd.direction ? rd.direction === 'artistToAgent' : /wants to be represented by you$/.test(text);
+      return toArtist ? withName('REPRESENTATION_REQUEST') : toAgent ? withName('REPRESENTATION_REQUEST_ARTIST') : text;
+    }
+    case 'REFERRAL_REWARD': {
+      const amount = rd.amount || text.match(/ a (.+) credit was applied/)?.[1];
+      if (rd.kind === 'month' || /free month of Premium/.test(text)) return tr('REFERRAL_REWARD_MONTH');
+      return amount ? tr('REFERRAL_REWARD_CREDIT', { amount }) : text;
+    }
+    default: return text; // free-text types (TEXT, …)
   }
 }

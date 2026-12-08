@@ -27,13 +27,23 @@ import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { performanceTypeLabel } from '../../utils/dealStatus';
-import { isNotConnected, serverErrorText } from '../../utils/errors';
+import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
 
 // Hoisted out of renderTranslateAffordance so we don't rebuild these objects
 // for every text bubble on every render.
+// Chat messages sent with "Request modification" on a contract card. Older
+// ones carry this English prefix in their text (stripped when shown).
+const LEGACY_CONTRACT_MOD_PREFIX = 'Contract Modification Request: ';
+const CONTRACT_MOD_LABEL_STYLE = {
+  margin: '0 0 4px',
+  fontSize: '11px',
+  fontWeight: 600,
+  color: 'rgba(255,193,7,1)',
+};
+
 const TRANSLATED_TEXT_STYLE = {
   marginTop: '6px',
   paddingTop: '6px',
@@ -85,7 +95,7 @@ const catLabel = (key, t) => t(`chat.${key}`);
 const isCounterOfferMessage = (m) => !!m?.text && m.text.startsWith('Counter-Offer:');
 
 const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealHandled, initialDraft = null }) => {
-  const { user: currentUser, sendMessage, connectedUsers, reloadProfileData, preferredCurrency } = useAppContext();
+  const { user: currentUser, connectedUsers, reloadProfileData, preferredCurrency } = useAppContext();
   const { t, language } = useLanguage();
   // Per-message translation state, keyed by message id:
   //   { text, showing, loading }  — translated text, whether it's currently
@@ -178,19 +188,21 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     // Trust the local "opened in this session" flag
     // first so the trackContractView race can't strand
     // a user who just clicked Open seconds ago.
+    // The deal also says in which capacity the viewer signs (an agent signs
+    // on behalf of the artist), as on the booking page.
     let initiallyViewed = locallyViewedDealIds.has(msg.dealId);
-    if (!initiallyViewed) {
-      try {
-        const deal = await apiService.getDeal(msg.dealId, currentUser.id);
-        const viewedBy = deal?.contract?.viewedBy || [];
-        initiallyViewed = viewedBy.some((v) => v.profile === currentUser.id);
-      } catch (_) { /* default to false */ }
-    }
+    let deal = null;
+    try {
+      deal = await apiService.getDeal(msg.dealId, currentUser.id);
+      const viewedBy = deal?.contract?.viewedBy || [];
+      initiallyViewed = initiallyViewed || viewedBy.some((v) => v.profile === currentUser.id);
+    } catch (_) { /* default to not viewed, no capacity line */ }
     setSelectedContractData({
       dealId: msg.dealId,
       contractUrl: msg.documentAttachment.url,
       senderName: user.name,
       initiallyViewed,
+      deal,
     });
     setShowSignContractModal(true);
   };
@@ -283,9 +295,13 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
   // Function to fetch messages (can be called externally)
   // isPoll: when true, skip loading spinner and only update state if messages actually changed
-  const transformThreadMessage = (msg) => ({
+  const transformThreadMessage = (msg) => {
+    // A contract modification request: since 2026-12 the raw comment with
+    // data.kind; older ones carry the English prefix in the text itself.
+    const legacyMod = typeof msg.text === 'string' && msg.text.startsWith(LEGACY_CONTRACT_MOD_PREFIX);
+    return {
     id: msg.id,
-    text: msg.text,
+    text: legacyMod ? msg.text.slice(LEGACY_CONTRACT_MOD_PREFIX.length) : msg.text,
     timestamp: msg.createdAt,
     isMe: msg.from.id === currentUser.id,
     isSystem: msg.isSystemMessage || false,
@@ -293,10 +309,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     deal: msg.deal || null,
     // Held-offer consent flags surfaced by the thread endpoint (promoter-only):
     // data.pendingVenueConfirmation / data.venueDeclined. See offerMessageMeta.js.
-    data: msg.data || null,
+    data: legacyMod ? { ...(msg.data || {}), kind: 'contractModification' } : (msg.data || null),
     connectionRequestId: msg.connectionRequest ? (msg.connectionRequest.id || msg.connectionRequest) : null,
     documentAttachment: msg.documentAttachment || null
-  });
+    };
+  };
 
   // Translate a text message into the viewer's app language. Result is cached
   // in local state keyed by message id, so re-showing after "Show original"
@@ -805,7 +822,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error accepting offer:', error);
-      appAlert(serverErrorText(error, t, t('chat.failedToAcceptOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToAcceptOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -832,7 +850,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error declining offer:', error);
-      appAlert(serverErrorText(error, t, t('chat.failedToDeclineOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToDeclineOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -968,7 +987,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error accepting counter-offer:', error);
-      appAlert(serverErrorText(error, t, t('chat.failedToAcceptCounterOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToAcceptCounterOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -994,7 +1014,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error declining counter-offer:', error);
-      appAlert(serverErrorText(error, t, t('chat.failedToDeclineCounterOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToDeclineCounterOffer')));
     } finally {
       setActionBusy(false);
     }
@@ -1354,8 +1375,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
             <span className="chat-location">{user.location}</span>
           </div>
         </div>
-        {/* Report + block (App Review 1.2); blocking closes the thread. */}
-        {!frozen && !partnerGone && <SafetyMenu profile={user} className="chat-header-menu" onBlocked={onClose} />}
+        {/* Report + block (App Review 1.2); blocking closes the thread. After a
+            block (frozen) or when the partner is out of reach, Report stays:
+            abuse must remain reportable, nothing else is offered. */}
+        {!user?.isDeleted && !user?.deleted && (
+          <SafetyMenu profile={user} className="chat-header-menu" onBlocked={onClose} reportOnly={frozen || partnerGone} />
+        )}
       </div>
 
       {/* Banner for deleted profiles */}
@@ -1663,8 +1688,9 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             const comment = prompt(t('chat.modificationPromptDetails'));
                             if (comment && comment.trim()) {
                               try {
-                                // Send modification request as a chat message
-                                const saved = await sendMessage(user.id, `Contract Modification Request: ${comment}`);
+                                // Sent as the raw comment + a structured kind; each
+                                // reader sees the label in their own language.
+                                const saved = (await apiService.sendMessage(currentUser.id, user.id, comment.trim(), null, 'contractModification'))?.message;
                                 if (!saved) throw new Error(t('chat.failedToSendModificationRequest'));
                                 appAlert(t('chat.modificationRequestSentTo', { name: user.name }));
                                 // Refresh messages to show the new request
@@ -2217,6 +2243,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                 {(!msg.isMe && index === 0) || (index > 0 && userMessages[index - 1].isMe !== msg.isMe) ? (
                   <div className="message-group">
                     <div className="message-bubble">
+                      {msg.data?.kind === 'contractModification' && <p style={CONTRACT_MOD_LABEL_STYLE}>{t('chat.contractModificationRequest')}</p>}
                       <p>{msg.text}</p>
                       {renderTranslateAffordance(msg)}
                       {renderSendState(msg)}
@@ -2224,6 +2251,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   </div>
                 ) : (
                   <div className="message-bubble">
+                    {msg.data?.kind === 'contractModification' && <p style={CONTRACT_MOD_LABEL_STYLE}>{t('chat.contractModificationRequest')}</p>}
                     <p>{msg.text}</p>
                     {renderTranslateAffordance(msg)}
                     {renderSendState(msg)}
@@ -3413,6 +3441,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           contractUrl={selectedContractData.contractUrl}
           dealId={selectedContractData.dealId}
           senderName={selectedContractData.senderName}
+          signerCapacity={deriveSignerCapacity(selectedContractData.deal, currentUser)}
+          signerLabel={signerCapacityLabel(selectedContractData.deal, currentUser)}
           initiallyViewed={!!selectedContractData.initiallyViewed}
           viewConfirmedSignal={viewConfirmedSignal}
           onContractViewed={async () => {

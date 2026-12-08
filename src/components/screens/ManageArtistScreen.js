@@ -21,7 +21,7 @@ import { getAuthedBackendUrl, instagramUrl, isBackendFileUrl, raProfileUrl, safe
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { isDormantArtist } from '../../utils/agentTiers';
 import { agentPlanErrorText } from '../../utils/errors';
-import ArtistDraftSheet from '../common/ArtistDraftSheet';
+import ArtistDraftScreen from './ArtistDraftScreen';
 
 const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
   const { user, preferredCurrency, reloadProfileData } = useAppContext();
@@ -706,6 +706,23 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
     );
   }
 
+  // The draft's steps and invitation: a full screen, like Add profile.
+  if (draftInviteOpen) {
+    return (
+      <ArtistDraftScreen
+        agentProfileId={user.id}
+        artist={{ profileId: artistProfileId, name: artistProfile?.name || artist.name }}
+        onGone={() => setDraftGone(true)}
+        onClose={() => {
+          setDraftInviteOpen(false);
+          // What the steps saved (photo, bio, city…) shows here, and on the roster.
+          loadArtist().catch(() => {});
+          reloadProfileData();
+        }}
+      />
+    );
+  }
+
   return (
     <div className={`screen active manage-artist-screen${nativeDesktop ? ' d3-manage' : ''}`}>
       <div className="manage-artist-header">
@@ -735,14 +752,6 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           <p className="m-0 min-w-0 text-xs leading-relaxed text-white/60">{t('drafts.banner', { name: artistProfile?.name || artist.name })}</p>
           <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => setDraftInviteOpen(true)}>{t('drafts.invite')}</button>
         </div>
-      )}
-      {draftInviteOpen && (
-        <ArtistDraftSheet
-          agentProfileId={user.id}
-          artist={{ profileId: artistProfileId, name: artistProfile?.name || artist.name }}
-          onGone={() => setDraftGone(true)}
-          onClose={() => setDraftInviteOpen(false)}
-        />
       )}
 
       {/* Tab Navigation */}

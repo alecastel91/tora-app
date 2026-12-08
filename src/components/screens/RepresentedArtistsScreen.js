@@ -7,7 +7,7 @@ import ViewProfileScreen from './ViewProfileScreen';
 import ManageArtistScreen from './ManageArtistScreen';
 import SearchArtistsModal from '../common/SearchArtistsModal';
 import AgentUpgradeModal from '../common/AgentUpgradeModal';
-import ArtistDraftSheet from '../common/ArtistDraftSheet';
+import ArtistDraftScreen from './ArtistDraftScreen';
 import { dummyProfiles } from '../../data/profiles';
 import apiService from '../../services/api';
 import { rosterUsage, isDormantArtist } from '../../utils/agentTiers';
@@ -40,7 +40,7 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
   const usage = rosterUsage(user);
   const [switchingId, setSwitchingId] = useState(null);
   // A profile the agent builds for an artist not on TORA yet: {} creates one,
-  // { artist } hands an existing one over.
+  // { artist } continues or hands over an existing one.
   const [draftSheet, setDraftSheet] = useState(null);
   // Building an artist profile needs the Agent plan itself (the server's same
   // rule: any capped roster is refused), so without it the plan is shown instead.
@@ -212,6 +212,22 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
     );
   }
 
+  // An artist profile being built or handed over: a full screen, like Add profile.
+  if (draftSheet) {
+    return (
+      <ArtistDraftScreen
+        agentProfileId={user.id}
+        artist={draftSheet.artist || null}
+        onCreated={refreshRoster}
+        onManage={handleManageArtist}
+        onRosterFull={() => setShowUpgradeModal(true)}
+        onGone={refreshRoster}
+        // Name, photo and city may have changed: the roster cards follow.
+        onClose={() => { setDraftSheet(null); refreshRoster(); }}
+      />
+    );
+  }
+
   // Show viewing profile if selected and data is loaded
   if (viewingProfile && fullProfileData) {
     return (
@@ -379,18 +395,6 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
         )}
 
       </div>
-
-      {draftSheet && (
-        <ArtistDraftSheet
-          agentProfileId={user.id}
-          artist={draftSheet.artist || null}
-          onCreated={refreshRoster}
-          onManage={handleManageArtist}
-          onRosterFull={() => setShowUpgradeModal(true)}
-          onGone={refreshRoster}
-          onClose={() => setDraftSheet(null)}
-        />
-      )}
 
       <AgentUpgradeModal
         isOpen={showUpgradeModal}

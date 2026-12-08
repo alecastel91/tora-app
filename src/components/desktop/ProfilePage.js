@@ -96,7 +96,7 @@ const ProfilePage = ({
                   onLike={onLike}
                   onMessage={onMessage}
                   onConnect={onConnect}
-                  onOffer={onTourOffer}
+                  onOffer={() => onTourOffer()}
                 />
                 {isConnected && (
                   <button onClick={onRemove} className="cursor-pointer bg-transparent text-[11px] text-white/60 hover:text-white">{t('viewProfile.removeConnection')}</button>
@@ -215,7 +215,7 @@ const ProfilePage = ({
                           <button type="button" className={`btn btn-small ${tour.myInterest ? 'btn-liked' : 'btn-outline'}`} onClick={(e) => { e.stopPropagation(); onToggleTourInterest(tour); }}>
                             <HeartIcon filled={!!tour.myInterest} />
                           </button>
-                          <button type="button" className="btn btn-primary btn-small" onClick={(e) => { e.stopPropagation(); onTourOffer(); }}>{t('tour.makeAnOffer')}</button>
+                          <button type="button" className="btn btn-primary btn-small" onClick={(e) => { e.stopPropagation(); onTourOffer(tour); }}>{t('tour.makeAnOffer')}</button>
                         </div>}
                       </div>
                     );

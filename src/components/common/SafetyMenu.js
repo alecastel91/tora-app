@@ -16,9 +16,11 @@ import { confirmBlock } from '../../utils/blockActions';
  *                    looked for.
  *
  * Blocking always acts on the PERSON behind `profile`, never one profile of
- * theirs. Reporting a post is ReportDialog directly — see NewsScreen.
+ * theirs. `reportOnly`: after a block the person stays reportable (App Review
+ * 1.2), so only Report is offered. `children` (footer only) lead the row,
+ * e.g. the Unblock action on a blocked profile. Reporting a post is ReportDialog directly — see NewsScreen.
  */
-const SafetyMenu = ({ profile, variant = 'menu', onBlocked, className = '' }) => {
+const SafetyMenu = ({ profile, variant = 'menu', onBlocked, className = '', reportOnly = false, children = null }) => {
   const { t } = useLanguage();
   const { user } = useAppContext();
   const [open, setOpen] = useState(false);
@@ -43,12 +45,15 @@ const SafetyMenu = ({ profile, variant = 'menu', onBlocked, className = '' }) =>
     <div ref={wrapRef} className={`${variant === 'footer' ? 'safety-footer' : 'safety-menu'} ${className}`}>
       {variant === 'footer' ? (
         <>
+          {children}
           <button type="button" className="safety-footer-action" onClick={() => setReporting(true)}>
             {t('safety.reportProfile')}
           </button>
-          <button type="button" className="safety-footer-action is-danger" onClick={block}>
-            {t('safety.blockMember', { name: profile.name })}
-          </button>
+          {!reportOnly && (
+            <button type="button" className="safety-footer-action is-danger" onClick={block}>
+              {t('safety.blockMember', { name: profile.name })}
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -70,9 +75,11 @@ const SafetyMenu = ({ profile, variant = 'menu', onBlocked, className = '' }) =>
               <button type="button" role="menuitem" onClick={() => { setOpen(false); setReporting(true); }}>
                 {t('safety.reportProfile')}
               </button>
-              <button type="button" role="menuitem" className="is-danger" onClick={block}>
-                {t('safety.blockMember', { name: profile.name })}
-              </button>
+              {!reportOnly && (
+                <button type="button" role="menuitem" className="is-danger" onClick={block}>
+                  {t('safety.blockMember', { name: profile.name })}
+                </button>
+              )}
             </div>
           )}
         </>

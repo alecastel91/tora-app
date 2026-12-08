@@ -19,6 +19,8 @@ import useCalendarSettings from '../../hooks/useCalendarSettings';
 import useExternalEvents, { announceEventsChanged } from '../../hooks/useExternalEvents';
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { serverErrorText } from '../../utils/errors';
+import { ensureCalendarAiConsent } from '../../utils/aiConsent';
+import { createDateSaveQueue } from '../../utils/dateSaveQueue';
 
 /**
  * Own availability + travel schedule. With `targetProfile` (an agent editing a
@@ -36,6 +38,12 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const [target, setTarget] = useState(targetProfile);
   const profile = targetProfile ? target : user;
   const applyUpdate = (p) => (targetProfile ? setTarget((cur) => ({ ...cur, ...p, id: cur.id })) : updateUser(p));
+  // The profile as of the latest render: an answer that lands after an await
+  // merges into it, never into the row captured before (other fields may
+  // have changed meanwhile and would be put back).
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const applyLatest = (fields) => applyUpdate({ ...profileRef.current, ...fields });
   // Calendar privacy: tightening to CONNECTED_ONLY is the Yearly perk;
   // relaxing back to EVERYONE stays available at any tier so a lapsed
   // subscriber is never trapped with a hidden calendar (backend agrees).
@@ -59,13 +67,25 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     }
   };
   const [selectedDates, setSelectedDates] = useState(new Set(profile?.availableDates || []));
+  // Per-tap delta saving of the open dates (see utils/dateSaveQueue).
+  const [saveQueue] = useState(() => createDateSaveQueue(profile?.availableDates));
+  const saveChainRef = useRef(Promise.resolve());
+  // A burst of failed saves (network down) alerts once: again only after a
+  // save succeeds or the queue has drained.
+  const saveBurstRef = useRef({ pending: 0, alerted: false });
+  const selectedRef = useRef(selectedDates);
+  selectedRef.current = selectedDates;
+  const seedDates = (list, { reset = false } = {}) => {
+    if (reset) saveQueue.reset(list); else saveQueue.seed(list);
+    setSelectedDates(new Set(list || []));
+  };
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [schedules, setSchedules] = useState(profile?.travelSchedule || []);
   // Embedded in the keep-mounted Tour tab, this screen outlives a profile
   // switch: reseed from the new profile or a tap would write the previous
   // profile's date set onto it.
   React.useEffect(() => {
-    setSelectedDates(new Set(profile?.availableDates || []));
+    seedDates(profile?.availableDates, { reset: true });
     setSchedules(profile?.travelSchedule || []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -120,14 +140,13 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         setSchedules(freshProfile.travelSchedule || []);
 
         // Update available dates from backend
-        setSelectedDates(new Set(freshProfile.availableDates || []));
+        seedDates(freshProfile.availableDates);
 
         // Keep the owner in sync. A target profile (agent editing an artist)
         // starts as { id, name, role } — it needs the whole fresh row so the
         // visibility toggle and tier checks read the artist, not nothing.
-        applyUpdate(targetProfile
-          ? { ...profile, ...freshProfile, id: profile.id }
-          : { ...profile, travelSchedule: freshProfile.travelSchedule || [], availableDates: freshProfile.availableDates || [] });
+        if (targetProfile) applyLatest({ ...freshProfile, id: profileId });
+        else applyLatest({ travelSchedule: freshProfile.travelSchedule || [], availableDates: freshProfile.availableDates || [] });
 
         console.log('[CalendarScreen] Calendar data refreshed successfully');
       } catch (error) {
@@ -208,13 +227,21 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const recogniseNow = async () => {
     if (recognising) return;
     setRecognising(true);
-    try { await apiService.classifyCalendar(ownerId); eventsChanged(); } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); } finally { setRecognising(false); }
+    try {
+      // Claude reads what the rules cannot: the account agrees once, first.
+      if (!review?.aiConsent) {
+        if (!(await ensureCalendarAiConsent(ownerId, t))) return;
+        calendarSettings.reload();
+      }
+      await apiService.classifyCalendar(ownerId);
+      eventsChanged();
+    } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); } finally { setRecognising(false); }
   };
   // A decision came back with the target profile's new dates and trips: if
   // that is the calendar on screen, mirror it at once (and into the context).
   const onReviewDecided = ({ target }) => {
     if (target && profile?.id === target.id) {
-      setSelectedDates(new Set(target.availableDates || []));
+      seedDates(target.availableDates);
       setSchedules(target.travelSchedule || []);
       applyUpdate({ ...profile, availableDates: target.availableDates || [], travelSchedule: target.travelSchedule || [] });
     }
@@ -272,89 +299,65 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   };
 
   const handleClose = () => {
-    console.log('[CalendarScreen] Closing with schedules:', schedules);
-    console.log('[CalendarScreen] User object:', profile);
-
-    // Get profile ID - try multiple possible fields
     const profileId = profile?.id;
-
     if (!profileId) {
       console.error('[CalendarScreen] Cannot save - Profile ID is missing. User object:', profile);
-      // Still close the screen even if we can't save
       onClose();
       return;
     }
-
-    console.log('[CalendarScreen] Using profileId:', profileId);
-
     // Update context immediately with current state before closing
-    const updatedUserData = {
-      ...profile,
-      availableDates: Array.from(selectedDates),
-      travelSchedule: schedules
-    };
-
-    console.log('[CalendarScreen] Updating context with:', updatedUserData);
-    applyUpdate(updatedUserData);
-
-    // Close immediately
+    applyUpdate({ ...profile, availableDates: Array.from(selectedDates), travelSchedule: schedules });
     onClose();
-
-    // Save to backend in background (don't await)
-    const saveData = async () => {
-      try {
-        console.log('[CalendarScreen] Saving to backend, profileId:', profileId, 'data:', {
-          availableDates: Array.from(selectedDates),
-          travelSchedule: schedules
-        });
-
-        // Save available dates and schedules to backend
-        const result = await apiService.updateProfile(profileId, {
-          availableDates: Array.from(selectedDates),
-          travelSchedule: schedules
-        });
-        console.log('[CalendarScreen] Backend save successful:', result);
-      } catch (error) {
-        console.error('[CalendarScreen] Failed to save calendar data:', error);
-      }
-    };
-
-    saveData();
+    // Save in the background (don't await). The open dates go as a change
+    // (each tap already saved its own); the travel schedule as a whole.
+    saveDatesToBackend(selectedDates);
+    apiService.updateProfile(profileId, { travelSchedule: schedules })
+      .catch((error) => console.error('[CalendarScreen] Failed to save calendar data:', error));
   };
 
-  // Save dates to backend
+  // Save the open dates as a change against the last save (PATCH
+  // available-dates, applied by the server under a row lock).
+  const showDates = (next) => {
+    setSelectedDates(next);
+    applyLatest({ availableDates: Array.from(next) });
+  };
   const saveDatesToBackend = async (dates) => {
-    try {
-      const profileId = profile?.id;
-
-      if (!profileId) {
-        console.error('[CalendarScreen] Cannot save available dates - Profile ID is missing, profile:', profile);
-        return;
-      }
-
-      console.log('[CalendarScreen] Saving available dates to backend, profileId:', profileId, 'dates:', Array.from(dates));
-
-      // Update context immediately
-      const updatedUserData = {
-        ...profile,
-        availableDates: Array.from(dates)
-      };
-      applyUpdate(updatedUserData);
-      console.log('[CalendarScreen] Context updated');
-
-      // Save to backend using apiService (same as handleClose does at line 175)
-      console.log('[CalendarScreen] Calling apiService.updateProfile...');
-
-      const result = await apiService.updateProfile(profileId, {
-        availableDates: Array.from(dates)
-      });
-
-      console.log('[CalendarScreen] API response:', result);
-      console.log('[CalendarScreen] Available dates saved successfully to backend');
-    } catch (error) {
-      console.error('[CalendarScreen] Failed to save available dates:', error);
-      console.error('[CalendarScreen] Error details:', error.message, error.stack);
+    const profileId = profile?.id;
+    if (!profileId) {
+      console.error('[CalendarScreen] Cannot save available dates - Profile ID is missing, profile:', profile);
+      return;
     }
+    applyLatest({ availableDates: Array.from(dates) });
+    const entry = saveQueue.begin(dates);
+    if (!entry) return;
+    // One request at a time, in tap order: two in flight may reach the
+    // server's row lock in either order, and "open A" landing after "close A"
+    // would leave A open on the server while the screen shows it closed.
+    const send = async () => {
+      try {
+        const { availableDates } = await apiService.changeAvailableDates(profileId, entry.delta);
+        // The member switched profile meanwhile: this answer is the previous calendar's.
+        if (profileRef.current?.id !== profileId) return;
+        saveBurstRef.current.alerted = false;
+        const next = saveQueue.succeed(entry, availableDates, selectedRef.current);
+        if (next) showDates(next);
+      } catch (error) {
+        console.error('[CalendarScreen] Failed to save available dates:', error);
+        if (profileRef.current?.id !== profileId) return;
+        showDates(saveQueue.fail(entry, selectedRef.current));
+        if (!saveBurstRef.current.alerted) {
+          saveBurstRef.current.alerted = true;
+          appAlert(serverErrorText(error, t, t('calendar.datesSaveFailed')));
+        }
+      } finally {
+        const burst = saveBurstRef.current;
+        burst.pending -= 1;
+        if (!burst.pending) burst.alerted = false;
+      }
+    };
+    saveBurstRef.current.pending += 1;
+    saveChainRef.current = saveChainRef.current.then(send);
+    await saveChainRef.current;
   };
 
   // Handle mouse/touch down on a date (start potential drag).

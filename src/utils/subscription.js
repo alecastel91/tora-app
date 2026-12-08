@@ -34,7 +34,18 @@ export function effectiveTier(profile) {
   return tier;
 }
 
-/** A tier's display name in the app language (never the raw FREE/MONTHLY). */
+/**
+ * Which name the search lock note gives the member's plan. The 48h trial no
+ * longer exists, so a legacy TRIAL row is named like Free (the gates above
+ * still honour it; only the wording is gone).
+ */
+export const searchTierNameKey = () => 'search.freeTierName';
+
+/**
+ * A tier's display name in the app language (never the raw FREE/MONTHLY).
+ * Pass the tier the server enforces: a legacy TRIAL it still honours keeps
+ * its name (an ended one arrives as FREE), so the label matches the gates.
+ */
 export const planLabel = (t, tier) => t(`premium.${({ MONTHLY: 'monthly', YEARLY: 'yearly', TRIAL: 'trial' })[tier] || 'free'}`);
 
 /** A plan the account pays for: on the web (Stripe) or on the iPhone (App Store). */
@@ -103,11 +114,9 @@ export function isPremiumViewer(user) {
   if (!user) return false;
   // Agents unlock via a paid member subscription (MONTHLY/YEARLY).
   if (user.role === 'AGENT' && isPaidAgent(user)) return true;
-  const tier = user.subscriptionTier || 'FREE';
-  if (tier === 'TRIAL') {
-    return !user.trialEndDate || new Date(user.trialEndDate) > new Date();
-  }
-  return tier === 'MONTHLY' || tier === 'YEARLY';
+  // effectiveTier: an ended trial or plan reads as FREE, as on the server,
+  // even when the app has been open since before it ended.
+  return ['TRIAL', 'MONTHLY', 'YEARLY'].includes(effectiveTier(user));
 }
 
 /**
@@ -119,7 +128,7 @@ export function isPremiumViewer(user) {
 export function isYearlyViewer(user) {
   if (!user) return false;
   if (user.role === 'AGENT' && isPaidAgent(user)) return true;
-  return user.subscriptionTier === 'YEARLY';
+  return effectiveTier(user) === 'YEARLY';
 }
 
 /**

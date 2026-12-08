@@ -73,14 +73,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
   const checkCode = async (trimmed, current) => {
     setCodeError('');
     try {
-      const API_URL = import.meta.env.VITE_API_URL || '/api';
-      const response = await fetch(`${API_URL}/invitations/validate/${encodeURIComponent(trimmed)}`);
-      if (!current()) return null;
-      if (response.status === 429) {
-        setCodeError(t('auth.tooManyAttempts'));
-        return null;
-      }
-      const data = await response.json();
+      const data = await apiService.validateInvitation(trimmed);
       if (!current()) return null;
       // A draft without an address is one signup refuses (EMAIL_MISMATCH):
       // never offer it, nor print "Sign up with null" (the server answers
@@ -97,7 +90,15 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       setInvitationData(null);
       setCodeError(t('signup.invalidCode')); // the server only ever says "Invalid invitation code"
     } catch (err) {
-      if (current()) setCodeError(t('signup.couldNotValidate'));
+      if (!current()) return null;
+      const status = err.response?.status;
+      if (status === 429) setCodeError(t('auth.tooManyAttempts'));
+      else if (status && status < 500) {
+        // A refusal (404 { valid: false }) means the code is no good; a
+        // server fault (5xx) only means it could not be checked.
+        setInvitationData(null);
+        setCodeError(t('signup.invalidCode'));
+      } else setCodeError(t('signup.couldNotValidate'));
     }
     return null;
   };

@@ -67,7 +67,7 @@ const InviteFriendsSection = () => {
   if (IS_BETA) {
     const ui = betaUi(language);
     return (
-      <div className="settings-section">
+      <div className="settings-section referrals-section">
         <h3>{t('referrals.title')}</h3>
         <p className="m-0 py-2 text-sm leading-relaxed text-white/50">
           {ui.inviteUnavailable}
@@ -77,7 +77,7 @@ const InviteFriendsSection = () => {
   }
 
   return (
-    <div className="settings-section">
+    <div className="settings-section referrals-section">
       <h3>{t('referrals.title')}</h3>
 
       {!isVerified && (

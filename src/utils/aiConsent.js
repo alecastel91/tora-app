@@ -2,6 +2,7 @@
 // what goes where and ask once (the phone's App Store 5.1.2 notice, mirrored).
 // Remembered per account on this browser; Cancel asks again next time.
 import { appConfirm } from './dialogs';
+import apiService from '../services/api';
 
 const key = (feature, accountId) => `tora:ai-consent:${feature}:${accountId || ''}`;
 
@@ -21,4 +22,18 @@ export function ensureAiConsent(feature, t, accountId) {
       .finally(() => { delete asking[k]; });
   }
   return asking[k];
+}
+
+/**
+ * Calendar recognition keeps its consent on the server, per account (the
+ * phone asks the same account once): ask, and record a Continue there.
+ * `messageKey` = the notice text (the import's says Cancel still connects).
+ * true when agreed; false when cancelled. A failed record throws.
+ */
+export async function ensureCalendarAiConsent(profileId, t, messageKey = 'aiConsent.calendar') {
+  try { document.activeElement?.blur?.(); } catch { /* no DOM */ }
+  const ok = await appConfirm(t(messageKey), { title: t('aiConsent.title'), confirmLabel: t('aiConsent.continue') });
+  if (!ok) return false;
+  await apiService.recordCalendarAiConsent(profileId);
+  return true;
 }
