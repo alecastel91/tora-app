@@ -2,7 +2,7 @@ import AgencyTeamSheet, { AgencySearchCard } from '../common/AgencyTeamSheet';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText } from '../../utils/errors';
+import { isVerificationGate, requestFailureText, serverErrorText } from '../../utils/errors';
 import { zones, countriesByZone, citiesByCountry, genresList } from '../../data/profiles';
 import { HeartIcon, FilterIcon, SlashCircleIcon, SearchIcon, GlobeIcon, ListIcon } from '../../utils/icons';
 import LikeConnectTip from '../common/LikeConnectTip';
@@ -314,7 +314,6 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   // must not overwrite them. Read through a ref: the answer arrives after an await.
   const filtersNow = useRef(filters);
   filtersNow.current = filters;
-  const askedFrom = useRef(null);
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
     dropAsk();
@@ -325,6 +324,8 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
 
   // Enter: a name searches as typed; a description is read into filters first.
+  // Enter that confirms a Japanese/Chinese/Korean word is not a search.
+  const onQueryKey = (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitQuery(); };
   const submitQuery = () => {
     const text = searchQuery.trim();
     if (!isDescription(text)) { dropAsk(); handleSearch(); return; }
@@ -332,9 +333,9 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
   const runAsk = async (text) => {
     const seq = ++askSeq.current;
-    askedFrom.current = filters;
+    const askedFrom = filters;
     const stale = () => seq !== askSeq.current;
-    const filtersChanged = () => !sameFilters(filtersNow.current, askedFrom.current);
+    const filtersChanged = () => !sameFilters(filtersNow.current, askedFrom);
     try {
       const answer = await askDescribed(text, { t, accountId: user?.userId || user?.id, onSend: () => setAsk({ busy: true }) });
       if (stale()) return;
@@ -442,7 +443,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       } else if (!isVerificationGate(error)) {
         // The gate opens the verification screen by itself; a generic
         // "try again" on top of it would be both redundant and untrue.
-        appAlert(t('search.failedToLike'));
+        appAlert(serverErrorText(error, t, t('search.failedToLike')));
       }
     }
   };
@@ -678,7 +679,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
                 maxLength={200}
                 value={searchQuery}
                 onChange={(e) => onQueryChange(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && submitQuery()}
+                onKeyDown={onQueryKey}
                 className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
               />
               <button
@@ -721,7 +722,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
             maxLength={200}
             value={searchQuery}
             onChange={(e) => onQueryChange(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submitQuery()}
+            onKeyDown={onQueryKey}
             className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
           />
           <button

@@ -74,10 +74,10 @@ function requestRefusalText(error, t) {
   return null;
 }
 
-// A failed connection request: the refusal reason above, else the screen's
-// own "try again" (fallbackKey).
+// A failed connection request (or pitch): the refusal reason above, any other
+// known refusal (e.g. SAME_ACCOUNT), else the screen's own "try again" (fallbackKey).
 export function requestFailureText(error, t, fallbackKey = 'search.failedToSendRequest') {
-  return requestRefusalText(error, t) || t(fallbackKey);
+  return requestRefusalText(error, t) || serverErrorText(error, t, t(fallbackKey));
 }
 
 // Any failed call, in the member's language. api.js always sets err.message

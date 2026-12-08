@@ -48,6 +48,8 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   const [ask, setAsk] = useState(null); // { busy } | { unmatched, placeLocked } | { error } | null
   const askSeq = useRef(0); // anything newer wins over a late answer
   const [showFilters, setShowFilters] = useState(false);
+  // Bumped when a described search replaces the filters, so an open drawer re-reads them.
+  const [sheetKey, setSheetKey] = useState(0);
   const [results, setResults] = useState([]);
   const [agencies, setAgencies] = useState([]);
   const [openAgencyId, setOpenAgencyId] = useState(null);
@@ -126,6 +128,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
         zone: read.zones?.[0] || 'all', country: read.countries?.[0] || 'all', city: read.cities?.[0] || 'all',
       });
       setExtras({ ...NO_EXTRAS, near: read.near, minCapacity: read.minCapacity, maxCapacity: read.maxCapacity, gear: read.gear || [], travel: read.travel });
+      setSheetKey((k) => k + 1);
       setQuery(name);
       setAsk({ unmatched: unmatched || [], placeLocked });
       showList();
@@ -380,6 +383,10 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       {showFilters && (
         <OverlayPortal>
           <FilterSheet
+            // The drawer edits a copy of the filters: a described search
+            // answering while it is open must show here, or Apply would put
+            // the replaced filters back under the answer's extras.
+            key={sheetKey}
             values={filters}
             clearedValues={EMPTY}
             sections={sections}

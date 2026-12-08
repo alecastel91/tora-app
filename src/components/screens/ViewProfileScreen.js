@@ -8,7 +8,7 @@ import { BLOCK_EFFECT_KEYS } from '../../utils/safety';
 import { confirmUnblock } from '../../utils/blockActions';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText } from '../../utils/errors';
+import { isVerificationGate, requestFailureText, serverErrorText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import { BookingsIcon, GlobeIcon, LinkIcon, HeartIcon } from '../../utils/icons';
 import ConnectionChoiceModal from '../common/ConnectionChoiceModal';
@@ -358,7 +358,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
         setLikeLimitData({ limit, tier });
         setShowLikeLimitModal(true);
       } else {
-        if (!isVerificationGate(error)) appAlert(t('search.failedToLike'));
+        if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('search.failedToLike')));
       }
     }
   };
