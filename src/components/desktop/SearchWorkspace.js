@@ -19,7 +19,9 @@ import OverlayPortal from '../common/OverlayPortal';
 import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
-import { serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
+import { likeFailure } from '../../utils/errors';
+import LimitReachedModal from '../common/LimitReachedModal';
 
 const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
 
@@ -111,7 +113,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   };
   // Enter on a sentence: read it into filters (a name searches as you type).
   const onQueryKey = async (e) => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !isDescription(query.trim())) return;
+    if (!isSubmitEnter(e) || !isDescription(query.trim())) return;
     const n = ++askSeq.current;
     const askedFrom = { filters, extras };
     const stale = () => n !== askSeq.current;
@@ -206,8 +208,14 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   // The filter drawer sits over the profile that opens behind it.
   const onOpenProfile = (p) => { setShowFilters(false); openProfile(p); };
 
+  // Out of likes: the same limit sheet as the phone; the verification gate
+  // opens its own screen, so no alert on top of it.
+  const [likeLimit, setLikeLimit] = useState(null);
   const like = async (p) => {
-    try { await toggleLike(p.id, p); } catch (e) { appAlert(serverErrorText(e, t, t('common.error'))); }
+    try { await toggleLike(p.id, p); } catch (e) {
+      const text = likeFailure(e, t, setLikeLimit);
+      if (text) appAlert(text);
+    }
   };
 
   // The preview follows the clicked row; until then (or once it is filtered
@@ -379,6 +387,10 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
         </div>
         )}
       </div>
+
+      {likeLimit && (
+        <LimitReachedModal type="likes" data={likeLimit} onClose={() => setLikeLimit(null)} onOpenPremium={onOpenPremium} />
+      )}
 
       {showFilters && (
         <OverlayPortal>

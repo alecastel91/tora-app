@@ -28,6 +28,7 @@ import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { performanceTypeLabel } from '../../utils/dealStatus';
 import { isNotConnected, serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { setLength } from '../../utils/setLength';
 
@@ -680,7 +681,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   };
 
   const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (isSubmitEnter(e) && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }

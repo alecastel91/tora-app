@@ -6,6 +6,7 @@ import { appAlert } from '../../utils/dialogs';
 import { PUBLIC_PAGE_CHANGED, publicPageUrl } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
 import { serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
 
 /* Edit Profile editors for the artist-page lists and the public page.
    One rule for every list: paste one link, the server fills in title and
@@ -86,7 +87,7 @@ const PasteLink = ({ profileId, kind, placeholder, disabled, onPreview }) => {
           disabled={disabled}
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          onKeyDown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); add(); } }}
         />
         <button type="button" className="btn btn-outline shrink-0" disabled={disabled || busy || !value.trim()} onClick={add}>
           {busy ? t('artistPage.readingLink') : t('artistPage.add')}

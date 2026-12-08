@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serverErrorText, requestFailureText } from './errors.js';
+import { serverErrorText, requestFailureText, likeLimitOf } from './errors.js';
 
 const t = (key) => `[${key}]`;
 const serverError = (data, status = 400) => Object.assign(new Error(data.error || 'English from the server'), { response: { status, data } });
@@ -37,4 +37,20 @@ test('invitation and profile refusals get their own sentence', () => {
   assert.equal(serverErrorText(serverError({ code: 'INVITE_PENDING' }, 409), t, 'fallback'), '[errors.invitePending]');
   assert.equal(serverErrorText(serverError({ code: 'APPLICATION_PENDING' }, 409), t, 'fallback'), '[errors.applicationPending]');
   assert.equal(serverErrorText(serverError({ code: 'ROLE_TAKEN' }, 409), t, 'fallback'), '[errors.roleTaken]');
+});
+
+test('the daily like limit is read from the 403, nothing else is', () => {
+  assert.deepEqual(likeLimitOf(serverError({ error: 'Daily like limit reached', limit: 2, tier: 'FREE' }, 403)), { limit: 2, tier: 'FREE' });
+  assert.equal(likeLimitOf(serverError({ error: 'Daily like limit reached' }, 400)), null);
+  assert.equal(likeLimitOf(serverError({ code: 'VERIFICATION_REQUIRED' }, 403)), null);
+});
+
+test('a cooldown without a date is the plain fallback, a network failure says so', () => {
+  assert.equal(requestFailureText(serverError({ code: 'REQUEST_COOLDOWN' }), t), '[search.failedToSendRequest]'); // no date: the plain fallback
+  assert.equal(requestFailureText(new TypeError('Failed to fetch'), t), '[auth.checkConnection]');
+});
+
+test('a cooldown with its date gets the cooldown sentence', () => {
+  const tl = (key) => (key === 'dateFormat.locale' ? 'en-US' : `[${key}]`);
+  assert.equal(requestFailureText(serverError({ code: 'REQUEST_COOLDOWN', retryAt: '2027-03-01T00:00:00Z' }), tl), '[search.requestCooldown]');
 });

@@ -26,6 +26,25 @@ export function connectionLimitOf(error) {
     : null;
 }
 
+// Out of today's likes (server: POST /connections/like, 403): the details
+// LimitReachedModal shows, else null.
+export function likeLimitOf(error) {
+  const data = error?.response?.data;
+  return error?.response?.status === 403 && data?.error === 'Daily like limit reached'
+    ? { limit: data.limit, tier: data.tier }
+    : null;
+}
+
+// A failed like: out of today's likes → onLimit(details) opens the limit sheet;
+// the verification gate opens its own screen. Either way null (no alert on
+// top); otherwise the alert text.
+export function likeFailure(error, t, onLimit) {
+  const reached = likeLimitOf(error);
+  if (reached) { onLimit(reached); return null; }
+  if (isVerificationGate(error)) return null;
+  return serverErrorText(error, t, t('search.failedToLike'));
+}
+
 // A Fill with Claude plan limit (server: utils/fillAllowance.js) → { scope: 'free'|'day'|'month', limit }, else null.
 export function fillLimitOf(error) {
   const data = error?.response?.data;
@@ -74,10 +93,10 @@ function requestRefusalText(error, t) {
   return null;
 }
 
-// A failed connection request (or pitch): the refusal reason above, any other
-// known refusal (e.g. SAME_ACCOUNT), else the screen's own "try again" (fallbackKey).
+// A failed connection request (or pitch): serverErrorText with the request
+// screen's "try again" as the default fallback key.
 export function requestFailureText(error, t, fallbackKey = 'search.failedToSendRequest') {
-  return requestRefusalText(error, t) || serverErrorText(error, t, t(fallbackKey));
+  return serverErrorText(error, t, t(fallbackKey));
 }
 
 // Any failed call, in the member's language. api.js always sets err.message
@@ -93,7 +112,6 @@ const SERVER_ERROR_KEYS = {
   TOO_MANY_PENDING: 'errors.tooManyPending',
   AGENT_PLAN_ACTIVE: 'errors.agentPlanActive',
   SAME_ACCOUNT_REPRESENTATION: 'errors.sameAccount',
-  SAME_ACCOUNT: 'errors.sameAccountProfile',
   // Invitations (server: routes/invitations.js) and a new profile's role.
   ALREADY_MEMBER: 'errors.alreadyMember',
   INVITE_PENDING: 'errors.invitePending',

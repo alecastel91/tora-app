@@ -10,6 +10,7 @@ import { isVerificationGate, serverErrorText } from '../../utils/errors';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { HeartIcon, MessageIcon, PlaneIcon, HandshakeIcon, ImageIcon, CloseIcon } from '../../utils/icons';
 import { downscaleImageToDataUrl } from '../../utils/image';
+import { isSubmitEnter } from '../../utils/keyboard';
 
 const ROLE_LABEL_KEY = { ARTIST: 'editProfile.artist', AGENT: 'editProfile.agent', PROMOTER: 'editProfile.promoter', VENUE: 'editProfile.venue' };
 
@@ -149,7 +150,7 @@ const InlineEditor = ({ initial, multiline, maxLength, allowEmpty = false, onSav
   };
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); onCancel(); return; }
-    if (!multiline && e.key === 'Enter' && !e.nativeEvent?.isComposing) { e.preventDefault(); save(); }
+    if (!multiline && isSubmitEnter(e)) { e.preventDefault(); save(); }
   };
   const Field = multiline ? 'textarea' : 'input';
   return (
@@ -693,7 +694,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
                     type="text"
                     value={commentDrafts[post.id] || ''}
                     onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent?.isComposing) submitComment(post); }}
+                    onKeyDown={(e) => { if (isSubmitEnter(e)) submitComment(post); }}
                     placeholder={t('news.commentPlaceholder')}
                     maxLength={600}
                     className="form-input min-w-0 flex-1 !py-2 text-xs"

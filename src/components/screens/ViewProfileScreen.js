@@ -8,7 +8,7 @@ import { BLOCK_EFFECT_KEYS } from '../../utils/safety';
 import { confirmUnblock } from '../../utils/blockActions';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText, serverErrorText } from '../../utils/errors';
+import { isVerificationGate, likeFailure, requestFailureText } from '../../utils/errors';
 import { useAppContext } from '../../contexts/AppContext';
 import { BookingsIcon, GlobeIcon, LinkIcon, HeartIcon } from '../../utils/icons';
 import ConnectionChoiceModal from '../common/ConnectionChoiceModal';
@@ -190,7 +190,6 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
   const [message, setMessage] = useState('');
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [showConnectionChoice, setShowConnectionChoice] = useState(false);
-  const [showLikeLimitModal, setShowLikeLimitModal] = useState(false);
   const [likeLimitData, setLikeLimitData] = useState(null);
   const [showConnectionLimitModal, setShowConnectionLimitModal] = useState(false);
   const [connectionLimitData, setConnectionLimitData] = useState(null);
@@ -350,16 +349,8 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
     } catch (error) {
       console.error('Error toggling like:', error);
 
-      // Check if error is due to like limit
-      if (error.response?.status === 403 && error.response?.data?.error === 'Daily like limit reached') {
-        const { limit, tier } = error.response.data;
-
-        // Show like limit modal
-        setLikeLimitData({ limit, tier });
-        setShowLikeLimitModal(true);
-      } else {
-        if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('search.failedToLike')));
-      }
+      const text = likeFailure(error, t, setLikeLimitData);
+      if (text) appAlert(text);
     }
   };
 
@@ -1064,11 +1055,11 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
       )}
 
       {/* Like Limit Modal */}
-      {showLikeLimitModal && likeLimitData && (
+      {likeLimitData && (
         <LimitReachedModal
           type="likes"
           data={likeLimitData}
-          onClose={() => setShowLikeLimitModal(false)}
+          onClose={() => setLikeLimitData(null)}
           onOpenPremium={onOpenPremium}
         />
       )}

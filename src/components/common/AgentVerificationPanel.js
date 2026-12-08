@@ -5,6 +5,7 @@ import apiService from '../../services/api';
 import { getAvatarClass } from '../../utils/roles';
 import { requiredEmailDomain } from '../../utils/emailDomain';
 import { serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
 
 /**
  * How an agency verifies. Instagram is not offered here: a handle costs a
@@ -237,7 +238,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
                   placeholder={t('verify.vouchSearchPlaceholder')}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') searchArtists(); }}
+                  onKeyDown={(e) => { if (isSubmitEnter(e)) searchArtists(); }}
                 />
                 <button type="button" className="btn btn-outline" disabled={busy || !query.trim()} onClick={searchArtists}>
                   {busy ? '...' : t('verify.vouchSearchAction')}

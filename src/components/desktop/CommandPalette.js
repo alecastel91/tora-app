@@ -5,6 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import OverlayPortal from '../common/OverlayPortal';
 import { roleLabel } from '../../utils/roles';
+import { isSubmitEnter } from '../../utils/keyboard';
 import { Avatar } from './primitives';
 
 /* ⌘K / Ctrl+K: jump to a page or a profile from anywhere. Desktop v3 only
@@ -74,7 +75,7 @@ const CommandPalette = ({ pages, onGo, onOpenProfile }) => {
   const onInputKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
-    else if (e.key === 'Enter') { e.preventDefault(); run(items[cursor]); }
+    else if (isSubmitEnter(e)) { e.preventDefault(); run(items[cursor]); }
   };
 
   if (!open) {

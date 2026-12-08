@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { authErrorText } from '../../utils/authErrors';
@@ -45,30 +45,47 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
     }
   };
 
+  // The check in flight ({ code, promise }): a blur and the Create account
+  // click that caused it share one request, and an older code's late answer
+  // never lands over a newer one.
+  const checking = useRef(null);
   const validateCode = async (code) => {
     // Already checked: the server allows a few checks an hour, so a blur on the
     // field must not spend one (and lose a valid invitation to a 429).
     const trimmed = code?.trim() || '';
     if (invitationData && trimmed === validatedCode) return invitationData;
+    if (checking.current?.code === trimmed) return checking.current.promise;
     if (trimmed.length < 5) {
+      checking.current = null; // an older check still out answers nobody
+      setValidatingCode(false);
       setInvitationData(null);
       // Too short to be a code: say so, or Create account would do nothing at all.
       setCodeError(trimmed ? t('signup.invalidCode') : '');
       return null;
     }
     setValidatingCode(true);
+    const mine = { code: trimmed };
+    mine.promise = checkCode(trimmed, () => checking.current === mine)
+      .finally(() => { if (checking.current === mine) { checking.current = null; setValidatingCode(false); } });
+    checking.current = mine;
+    return mine.promise;
+  };
+  const checkCode = async (trimmed, current) => {
     setCodeError('');
     try {
       const API_URL = import.meta.env.VITE_API_URL || '/api';
       const response = await fetch(`${API_URL}/invitations/validate/${encodeURIComponent(trimmed)}`);
+      if (!current()) return null;
       if (response.status === 429) {
         setCodeError(t('auth.tooManyAttempts'));
         return null;
       }
       const data = await response.json();
+      if (!current()) return null;
       // A draft without an address is one signup refuses (EMAIL_MISMATCH):
-      // never offer it, nor print "Sign up with null".
-      if (data.valid) {
+      // never offer it, nor print "Sign up with null" (the server answers
+      // invalid for it too).
+      if (data.valid && !(data.draft && !data.email)) {
         setInvitationData(data);
         setValidatedCode(trimmed);
         setFormData(prev => ({
@@ -80,9 +97,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
       setInvitationData(null);
       setCodeError(t('signup.invalidCode')); // the server only ever says "Invalid invitation code"
     } catch (err) {
-      setCodeError(t('signup.couldNotValidate'));
-    } finally {
-      setValidatingCode(false);
+      if (current()) setCodeError(t('signup.couldNotValidate'));
     }
     return null;
   };

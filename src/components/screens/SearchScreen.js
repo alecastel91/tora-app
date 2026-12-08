@@ -2,7 +2,7 @@ import AgencyTeamSheet, { AgencySearchCard } from '../common/AgencyTeamSheet';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import OverlayPortal from '../common/OverlayPortal';
 import { appAlert } from '../../utils/dialogs';
-import { isVerificationGate, requestFailureText, serverErrorText } from '../../utils/errors';
+import { isVerificationGate, likeFailure, requestFailureText } from '../../utils/errors';
 import { zones, countriesByZone, citiesByCountry, genresList } from '../../data/profiles';
 import { HeartIcon, FilterIcon, SlashCircleIcon, SearchIcon, GlobeIcon, ListIcon } from '../../utils/icons';
 import LikeConnectTip from '../common/LikeConnectTip';
@@ -24,6 +24,7 @@ import { isPremiumViewer } from '../../utils/subscription';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
+import { isSubmitEnter } from '../../utils/keyboard';
 import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
@@ -72,7 +73,6 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   const [profilesLoaded, setProfilesLoaded] = useState(false); // Track if profiles loaded
   // The last browse or search failed: Retry, never "no results".
   const [loadFailed, setLoadFailed] = useState(false);
-  const [showLikeLimitModal, setShowLikeLimitModal] = useState(false);
   const [likeLimitData, setLikeLimitData] = useState(null);
   const [showConnectionLimitModal, setShowConnectionLimitModal] = useState(false);
   const [connectionLimitData, setConnectionLimitData] = useState(null);
@@ -324,8 +324,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
 
   // Enter: a name searches as typed; a description is read into filters first.
-  // Enter that confirms a Japanese/Chinese/Korean word is not a search.
-  const onQueryKey = (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitQuery(); };
+  const onQueryKey = (e) => { if (isSubmitEnter(e)) submitQuery(); };
   const submitQuery = () => {
     const text = searchQuery.trim();
     if (!isDescription(text)) { dropAsk(); handleSearch(); return; }
@@ -432,19 +431,8 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         message: error.message
       });
 
-      // Check if error is due to like limit
-      if (error.response?.status === 403 && error.response?.data?.error === 'Daily like limit reached') {
-        const { limit, tier } = error.response.data;
-
-        console.log('Like limit reached! Opening modal with:', { limit, tier });
-        // Show like limit modal
-        setLikeLimitData({ limit, tier });
-        setShowLikeLimitModal(true);
-      } else if (!isVerificationGate(error)) {
-        // The gate opens the verification screen by itself; a generic
-        // "try again" on top of it would be both redundant and untrue.
-        appAlert(serverErrorText(error, t, t('search.failedToLike')));
-      }
+      const text = likeFailure(error, t, setLikeLimitData);
+      if (text) appAlert(text);
     }
   };
 
@@ -1117,11 +1105,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       )}
 
       {/* Like Limit Modal */}
-      {showLikeLimitModal && likeLimitData && (
+      {likeLimitData && (
         <LimitReachedModal
           type="likes"
           data={likeLimitData}
-          onClose={() => setShowLikeLimitModal(false)}
+          onClose={() => setLikeLimitData(null)}
           onOpenPremium={onOpenPremium}
         />
       )}

@@ -20,6 +20,7 @@ import { TRAVEL_ENABLED } from '../../utils/travelFlag';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { FocusIcon } from '../common/PhotoFocusModal';
 import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
@@ -721,7 +722,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
                 maxLength={40}
                 value={otherGenre}
                 onChange={(e) => setOtherGenre(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOtherGenre(); } }}
+                onKeyDown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); addOtherGenre(); } }}
                 placeholder={t('editProfile.otherGenre')}
               />
               <button type="button" className="btn btn-outline btn-sm shrink-0" onClick={addOtherGenre} disabled={!otherGenre.trim()}>+ {t('artistPage.add')}</button>

@@ -3,6 +3,7 @@ import OverlayPortal from './OverlayPortal';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
+import { isSubmitEnter } from '../../utils/keyboard';
 
 /**
  * TORA Assistant — floating concierge chat. Answers "how do I…" questions
@@ -124,7 +125,7 @@ const AssistantChat = () => {
                 value={input}
                 disabled={busy || limitHit || unavailable}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+                onKeyDown={(e) => { if (isSubmitEnter(e)) send(); }}
               />
               <button className="btn btn-primary btn-small" disabled={busy || limitHit || unavailable || !input.trim()} onClick={send}>
                 {t('assistant.send')}

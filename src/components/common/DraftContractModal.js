@@ -8,6 +8,7 @@ import usePdfPreview from '../../hooks/usePdfPreview';
 import { TemplatePicker, usableTemplates } from './TemplatesSection';
 import DocModal, { previewPaneVisible } from './DocModal';
 import { serverErrorText } from '../../utils/errors';
+import { isSubmitEnter } from '../../utils/keyboard';
 
 /**
  * Draft a contract for an accepted booking from one of the member's
@@ -219,7 +220,7 @@ const DraftContractForm = ({ isOpen, deal, currentUser, onClose, onReady }) => {
               {yearly && <div className="invoice-field mt-2">
                 <label className="form-label">{t('contracts.askForChange')}</label>
                 <div className="flex gap-2">
-                  <input type="text" className="form-input flex-1" placeholder={t('contracts.askPlaceholder')} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') applyInstruction(); }} />
+                  <input type="text" className="form-input flex-1" placeholder={t('contracts.askPlaceholder')} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={(e) => { if (isSubmitEnter(e)) applyInstruction(); }} />
                   <button type="button" className="btn btn-outline" disabled={busy || !instruction.trim()} onClick={applyInstruction}>{busy ? '…' : t('contracts.apply')}</button>
                 </div>
               </div>}
