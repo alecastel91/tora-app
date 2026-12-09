@@ -646,11 +646,10 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
               <input className="form-input"
                 type="date"
                 name="date"
-                  value={formData.date}
+                value={formData.date}
                 min={tourFrom || undefined}
                 max={tourTo || undefined}
                 onChange={(e) => handleChange('date', e.target.value)}
-                className="form-input"
                 required
               />
               {tour && tourFrom && (

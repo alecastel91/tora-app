@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
-import { PUBLIC_PAGE_CHANGED, publicPageUrl } from './PublicPageCard';
+import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
 import { serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
@@ -371,7 +371,10 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
 
         {error && <p className="m-0 text-[12px] text-role-venue/90">{error}</p>}
 
-        {state.enabled && state.slug && (
+        {state.enabled && state.slug && !PUBLIC_SITE_REACHABLE && (
+          <p className="m-0 text-[12px] text-white/50">{t('artistPage.betaNoPublicSite')}</p>
+        )}
+        {state.enabled && state.slug && PUBLIC_SITE_REACHABLE && (
           <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-infrared no-underline hover:underline">
             {t('artistPage.seeWhatPeopleSee')} ↗
           </a>

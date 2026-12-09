@@ -48,7 +48,7 @@ class ApiService {
       let errorData = {};
       try {
         errorData = await response.json();
-      } catch (e) {
+      } catch {
         // If parsing fails, use status text
         errorData = { error: response.statusText || 'Something went wrong' };
       }
@@ -224,7 +224,11 @@ class ApiService {
 
   // PROFILE ENDPOINTS (we'll add these to backend next)
   async searchProfiles(filters = {}) {
-    const queryParams = new URLSearchParams(filters).toString();
+    // URLSearchParams writes a missing value as the text "undefined" (e.g.
+    // activeProfileId before the profile has loaded), which the server can't read.
+    const queryParams = new URLSearchParams(
+      Object.entries(filters).filter(([, v]) => v !== undefined && v !== null)
+    ).toString();
     // Use the authenticated search endpoint that enforces location-based restrictions
     const response = await fetch(`${API_URL}/profiles/search?${queryParams}`, {
       method: 'GET',

@@ -641,24 +641,39 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const sendConnectionRequest = async (profileId, message) => {
+  // A second tap while the first send is still travelling (or after it landed
+  // but before the button redraws) is the same request, not a failure: it
+  // joins the send in flight, and a server "already sent" reads as done.
+  // ("Already connected" still throws: the callers' "request sent" would be wrong.)
+  const connectInFlightRef = useRef(new Map());
+  const sendConnectionRequest = (profileId, message) => {
     if (!user || !user.id) {
       console.error('No active user profile');
-      return;
+      return Promise.resolve();
     }
+    const key = `${user.id}:${profileId}`;
+    const inFlight = connectInFlightRef.current.get(key);
+    if (inFlight) return inFlight;
 
-    try {
-      // Send connection request to backend. The request also likes the
-      // profile (server side); say so when that like arms a travel alert.
-      const sent = await apiService.sendConnectionRequest(user.id, profileId, message);
-      if (sent?.liked) announceTravelAlert(sent.liked, true);
-
+    const send = (async () => {
+      try {
+        // The request also likes the profile (server side); say so when that
+        // like arms a travel alert.
+        const sent = await apiService.sendConnectionRequest(user.id, profileId, message);
+        if (sent?.liked) announceTravelAlert(sent.liked, true);
+      } catch (error) {
+        if (error?.code !== 'ALREADY_SENT') {
+          console.error('Error sending connection request:', error);
+          throw error;
+        }
+      } finally {
+        connectInFlightRef.current.delete(key);
+      }
       // Reload profile data to get updated sent requests
       await reloadProfileData();
-    } catch (error) {
-      console.error('Error sending connection request:', error);
-      throw error;
-    }
+    })();
+    connectInFlightRef.current.set(key, send);
+    return send;
   };
 
   const acceptRequest = async (requestId) => {

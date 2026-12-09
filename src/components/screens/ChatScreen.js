@@ -44,6 +44,16 @@ const CONTRACT_MOD_LABEL_STYLE = {
   color: 'rgba(255,193,7,1)',
 };
 
+const CONTRACT_MOD_LINK_STYLE = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  font: 'inherit',
+  color: 'inherit',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+};
+
 const TRANSLATED_TEXT_STYLE = {
   marginTop: '6px',
   paddingTop: '6px',
@@ -93,6 +103,11 @@ const latestTerms = (deal) => {
 const catLabel = (key, t) => t(`chat.${key}`);
 
 const isCounterOfferMessage = (m) => !!m?.text && m.text.startsWith('Counter-Offer:');
+// The offer / accept / decline card. Every other booking event (receipt
+// confirmed, contract step reopened, hand-over to the agent, …) is a plain
+// system line: as a card it was labelled "sent an offer".
+const isOfferCardMessage = (m) => !!m?.data?.pendingVenueConfirmation || !!m?.data?.venueDeclined
+  || (!!m?.text && (m.text.includes('New Booking Offer') || m.text.includes('Booking Confirmed!') || m.text.includes('Booking Offer Declined')));
 
 const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealHandled, initialDraft = null }) => {
   const { user: currentUser, connectedUsers, reloadProfileData, preferredCurrency } = useAppContext();
@@ -369,6 +384,32 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     }
     if (msg.pending) return <span className="message-time">{t('chat.sending')}</span>;
     return <span className="message-time">{formatMessageTime(msg.timestamp)}</span>;
+  };
+
+  // A modification request is about the contract sent before it in this
+  // thread (the request carries no deal id), so "View contract" opens that one.
+  const renderContractModLabel = (msg) => {
+    if (msg.data?.kind !== 'contractModification') return null;
+    const sentAt = new Date(msg.timestamp);
+    const contract = userMessages.findLast((m) => m.documentAttachment?.category === 'contracts'
+      && m.documentAttachment.url && new Date(m.timestamp) <= sentAt);
+    return (
+      <p style={CONTRACT_MOD_LABEL_STYLE}>
+        {t('chat.contractModificationRequest')}
+        {contract && (
+          <>
+            {' \u00b7 '}
+            <button
+              type="button"
+              onClick={() => setPdfViewerUrl(getFullUrl(contract.documentAttachment.url))}
+              style={CONTRACT_MOD_LINK_STYLE}
+            >
+              {t('chat.viewContract')}
+            </button>
+          </>
+        )}
+      </p>
+    );
   };
 
   const renderTranslateAffordance = (msg) => {
@@ -1914,7 +1955,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   </div>
                 );
               })()
-            ) : msg.isSystem && msg.dealId ? (
+            ) : msg.isSystem && msg.dealId && isOfferCardMessage(msg) ? (
               (() => {
                 // Determine card type from the message text itself, so the original
                 // offer card and the decline/accept/withdrawal cards are distinct entries.
@@ -2243,7 +2284,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                 {(!msg.isMe && index === 0) || (index > 0 && userMessages[index - 1].isMe !== msg.isMe) ? (
                   <div className="message-group">
                     <div className="message-bubble">
-                      {msg.data?.kind === 'contractModification' && <p style={CONTRACT_MOD_LABEL_STYLE}>{t('chat.contractModificationRequest')}</p>}
+                      {renderContractModLabel(msg)}
                       <p>{msg.text}</p>
                       {renderTranslateAffordance(msg)}
                       {renderSendState(msg)}
@@ -2251,7 +2292,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   </div>
                 ) : (
                   <div className="message-bubble">
-                    {msg.data?.kind === 'contractModification' && <p style={CONTRACT_MOD_LABEL_STYLE}>{t('chat.contractModificationRequest')}</p>}
+                    {renderContractModLabel(msg)}
                     <p>{msg.text}</p>
                     {renderTranslateAffordance(msg)}
                     {renderSendState(msg)}

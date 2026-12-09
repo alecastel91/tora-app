@@ -130,6 +130,8 @@ const SERVER_ERROR_KEYS = {
   CALENDAR_IMPORT_DUPLICATE: 'errors.calendarImportDuplicate',
   CALENDAR_IMPORT_LIMIT: 'errors.calendarImportLimit',
   CALENDAR_SYNC_TOO_SOON: 'errors.calendarSyncTooSoon',
+  // A connection request to someone you're already connected with (server: routes/connections.js).
+  ALREADY_CONNECTED: 'errors.alreadyConnected',
 };
 
 // Why an imported calendar could not be read (server: services/calendarFeed

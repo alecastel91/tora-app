@@ -7,6 +7,18 @@ import { requiredEmailDomain } from '../../utils/emailDomain';
 import { serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 
+// Why asking an artist was refused (server: POST /verification/vouch/request).
+// Local, not in the shared table: the artist's answer route sends two of the
+// same codes, where this agent-side wording would be wrong.
+const VOUCH_REQUEST_ERROR_KEYS = {
+  ALREADY_ASKED: 'verify.vouchErrAlreadyAsked',
+  ALREADY_VOUCHED: 'verify.vouchErrAlreadyVouched',
+  DECLINED_COOLDOWN: 'verify.vouchErrDeclined',
+  VOUCHER_NOT_VERIFIED: 'verify.vouchErrNotVerified',
+  VOUCHER_IS_SELF: 'verify.vouchErrSelf',
+  ALREADY_VERIFIED: 'verify.vouchErrAlreadyVerified',
+};
+
 /**
  * How an agency verifies. Instagram is not offered here: a handle costs a
  * minute to create, so it proves little about an agency — and an easy weak
@@ -90,7 +102,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       await apiService.requestVouch(user.id, artist.id);
       setAsked(artist);
     } catch (e) {
-      setError(serverErrorText(e, t, t('verify.vouchRequestFailed')));
+      setError(VOUCH_REQUEST_ERROR_KEYS[e?.code] ? t(VOUCH_REQUEST_ERROR_KEYS[e.code]) : serverErrorText(e, t, t('verify.vouchRequestFailed')));
     } finally {
       setBusy(false);
     }

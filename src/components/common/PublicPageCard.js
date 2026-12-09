@@ -7,6 +7,9 @@ import PublicShareSheet, { ShareGlyph } from './PublicShareSheet';
 
 export const PUBLIC_SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://torahub.io').replace(/\/$/, '');
 export const publicPageUrl = (slug) => `${PUBLIC_SITE}/@${slug}`;
+// The website only reads prod: on beta every /@slug link and share image 404s,
+// so beta shows a note in their place.
+export const PUBLIC_SITE_REACHABLE = import.meta.env.VITE_TORA_ENV !== 'beta';
 // Fired by the public page settings after a save, with { profileId, state }.
 export const PUBLIC_PAGE_CHANGED = 'tora:public-page-changed';
 
@@ -90,19 +93,25 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false })
         <span className="public-page-dot bg-[#00C875]" />
         <span className="min-w-0 flex-1 text-[13px] text-white/70">
           <span className="block truncate">{t('artistPage.pageLive')} · {publicPageUrl(state.slug).replace(/^https?:\/\//, '')}</span>
-          <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[12px] text-infrared no-underline hover:underline">
-            {t('artistPage.seeWhatPeopleSee')}
-          </a>
+          {PUBLIC_SITE_REACHABLE ? (
+            <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[12px] text-infrared no-underline hover:underline">
+              {t('artistPage.seeWhatPeopleSee')}
+            </a>
+          ) : (
+            <span className="block text-[12px] text-white/50">{t('artistPage.betaNoPublicSite')}</span>
+          )}
         </span>
+        {PUBLIC_SITE_REACHABLE && (<>
         <button type="button" onClick={copy} aria-label={t('artistPage.copyLink')} title={t('artistPage.copyLink')} className="public-page-copy">
           <LinkIcon />
         </button>
         <button type="button" onClick={() => setSharing(true)} aria-label={t('artistPage.share')} title={t('artistPage.share')} className="public-page-copy">
           <ShareGlyph />
         </button>
+        </>)}
       </div>
       {sharing && <PublicShareSheet site={PUBLIC_SITE} slug={state.slug} url={publicPageUrl(state.slug)} updatedAt={profile?.updatedAt} onClose={() => setSharing(false)} />}
-      {!igDone && (
+      {!igDone && PUBLIC_SITE_REACHABLE && (
         <div className="public-page-card items-start">
           <button type="button" onClick={markIgDone} aria-label={t('artistPage.igStepDone')} className="public-page-check" />
           <span className="min-w-0 flex-1">

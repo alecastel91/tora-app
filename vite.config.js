@@ -58,7 +58,7 @@ export default defineConfig(({ command }) => {
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      includeAssets: ['tora_logo_square.png', 'tora_logo.png', 'fonts/**/*'],
+      includeAssets: ['tora_logo_square.png', 'tora_logo.png', 'fonts/**/*.{woff2,otf}'],
       manifest: {
         name: appName,
         short_name: appName,
