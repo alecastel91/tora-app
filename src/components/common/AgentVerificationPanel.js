@@ -102,7 +102,8 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
       await apiService.requestVouch(user.id, artist.id);
       setAsked(artist);
     } catch (e) {
-      setError(VOUCH_REQUEST_ERROR_KEYS[e?.code] ? t(VOUCH_REQUEST_ERROR_KEYS[e.code]) : serverErrorText(e, t, t('verify.vouchRequestFailed')));
+      const key = VOUCH_REQUEST_ERROR_KEYS[e?.code];
+      setError(key ? t(key) : serverErrorText(e, t, t('verify.vouchRequestFailed')));
     } finally {
       setBusy(false);
     }

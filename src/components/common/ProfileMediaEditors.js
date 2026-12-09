@@ -371,14 +371,13 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
 
         {error && <p className="m-0 text-[12px] text-role-venue/90">{error}</p>}
 
-        {state.enabled && state.slug && !PUBLIC_SITE_REACHABLE && (
-          <p className="m-0 text-[12px] text-white/50">{t('artistPage.betaNoPublicSite')}</p>
-        )}
-        {state.enabled && state.slug && PUBLIC_SITE_REACHABLE && (
+        {state.enabled && state.slug && (PUBLIC_SITE_REACHABLE ? (
           <a href={publicPageUrl(state.slug)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-infrared no-underline hover:underline">
             {t('artistPage.seeWhatPeopleSee')} ↗
           </a>
-        )}
+        ) : (
+          <p className="m-0 text-[12px] text-white/50">{t('artistPage.betaNoPublicSite')}</p>
+        ))}
       </div>
     </div>
   );

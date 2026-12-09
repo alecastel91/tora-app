@@ -106,8 +106,12 @@ const isCounterOfferMessage = (m) => !!m?.text && m.text.startsWith('Counter-Off
 // The offer / accept / decline card. Every other booking event (receipt
 // confirmed, contract step reopened, hand-over to the agent, …) is a plain
 // system line: as a card it was labelled "sent an offer".
+// Same sentences as utils/systemMessage LINES (decline casing included).
+const isNewOfferText = (m) => /New Booking Offer/.test(m?.text || '');
+const isAcceptText = (m) => /Booking Confirmed!/.test(m?.text || '');
+const isDeclineText = (m) => /Booking [Oo]ffer [Dd]eclined/.test(m?.text || '');
 const isOfferCardMessage = (m) => !!m?.data?.pendingVenueConfirmation || !!m?.data?.venueDeclined
-  || (!!m?.text && (m.text.includes('New Booking Offer') || m.text.includes('Booking Confirmed!') || m.text.includes('Booking Offer Declined')));
+  || isNewOfferText(m) || isAcceptText(m) || isDeclineText(m);
 
 const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealHandled, initialDraft = null }) => {
   const { user: currentUser, connectedUsers, reloadProfileData, preferredCurrency } = useAppContext();
@@ -1289,7 +1293,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       const messages = dealMessages[dealId];
       console.log(`  📋 Deal ${dealId}: ${messages.length} messages`);
 
-      const offerMsg = messages.find(m => m.text && m.text.includes('New Booking Offer'));
+      const offerMsg = messages.find(isNewOfferText);
       const counterOfferMsgs = messages.filter(isCounterOfferMessage);
 
       // Always show the original offer (so the negotiation start is visible)
@@ -1329,8 +1333,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         const isWithdrawal = m.text && m.text.includes('withdrawn the contract');
         const isFullySigned = m.text && (m.text.includes('Contract fully signed') || m.text.includes('fully signed'));
         const isPartialSigned = m.text && !isFullySigned && m.text.includes('signed the contract');
-        const isAccept = m.text && m.text.includes('Booking Confirmed!');
-        const isDecline = m.text && m.text.includes('Booking Offer Declined');
+        const isAccept = isAcceptText(m);
+        const isDecline = isDeclineText(m);
 
         if (isContract) {
           const card = { ...m, _withdrawn: false, _signedByOne: false, _fullySigned: false };
@@ -1958,11 +1962,9 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
             ) : msg.isSystem && msg.dealId && isOfferCardMessage(msg) ? (
               (() => {
                 // Determine card type from the message text itself, so the original
-                // offer card and the decline/accept/withdrawal cards are distinct entries.
-                const isDeclineCard = msg.text && msg.text.includes('Booking Offer Declined');
-                const isAcceptCard = msg.text && msg.text.includes('Booking Confirmed!');
-                const isDeclined = isDeclineCard;
-                const isAccepted = isAcceptCard;
+                // offer card and the decline/accept cards are distinct entries.
+                const isDeclined = isDeclineText(msg);
+                const isAccepted = isAcceptText(msg);
                 // Held third-party-venue offer (promoter/sender only — the artist
                 // never receives this message). Not yet delivered: render it as
                 // pending, or venue-declined, until the venue confirms.

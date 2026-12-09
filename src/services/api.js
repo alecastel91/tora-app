@@ -7,6 +7,13 @@ import { normalizeBillingStatus } from '../utils/subscription';
 // Use relative URL to work with proxy
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
+// Query string without the empty filters: URLSearchParams writes a missing
+// value as the text "undefined" (e.g. activeProfileId before the profile has
+// loaded), which the server can't read.
+const toQuery = (filters) => new URLSearchParams(
+  Object.entries(filters).filter(([, v]) => v !== undefined && v !== null)
+).toString();
+
 class ApiService {
   constructor() {
     this.token = localStorage.getItem('token');
@@ -224,11 +231,7 @@ class ApiService {
 
   // PROFILE ENDPOINTS (we'll add these to backend next)
   async searchProfiles(filters = {}) {
-    // URLSearchParams writes a missing value as the text "undefined" (e.g.
-    // activeProfileId before the profile has loaded), which the server can't read.
-    const queryParams = new URLSearchParams(
-      Object.entries(filters).filter(([, v]) => v !== undefined && v !== null)
-    ).toString();
+    const queryParams = toQuery(filters);
     // Use the authenticated search endpoint that enforces location-based restrictions
     const response = await fetch(`${API_URL}/profiles/search?${queryParams}`, {
       method: 'GET',
@@ -1481,7 +1484,7 @@ class ApiService {
   }
 
   async getDeals(filters = {}) {
-    const queryParams = new URLSearchParams(filters).toString();
+    const queryParams = toQuery(filters);
     const url = queryParams ? `${API_URL}/deals?${queryParams}` : `${API_URL}/deals`;
 
     const response = await fetch(url, {

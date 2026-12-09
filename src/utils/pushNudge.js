@@ -43,10 +43,10 @@ export function nudgeToShow(state, log, now) {
   const entry = log[kind] || {};
   const n = entry.n || 0;
   if (n >= max) return null;
+  if (kind === 'ask') return n === 0 || now - entry.at >= wait ? kind : null;
   // A block always waits from its own start, even after earlier "Not now"s.
-  const from = kind === 'blocked' ? (entry.since == null ? null : Math.max(entry.since, entry.at || 0)) : n > 0 ? entry.at : null;
-  if (from == null) return kind === 'ask' ? kind : null;
-  return now - from >= wait ? kind : null;
+  if (entry.since == null) return null;
+  return now - Math.max(entry.since, entry.at || 0) >= wait ? kind : null;
 }
 
 /** Log after "Not now" on the `kind` card. */

@@ -29,10 +29,7 @@ const PushNudge = () => {
     });
     // Enabling from Settings must also retire the card.
     const onPushState = (e) => {
-      if (e.detail?.state === 'subscribed') {
-        writeLog(afterEnabled(readLog()));
-        setKind(null);
-      }
+      if (e.detail?.state === 'subscribed') { writeLog(afterEnabled(readLog())); setKind(null); }
     };
     window.addEventListener('tora:push-state', onPushState);
     return () => { alive = false; window.removeEventListener('tora:push-state', onPushState); };
@@ -40,16 +37,16 @@ const PushNudge = () => {
 
   if (!kind) return null;
 
-  const dismiss = () => { writeLog(afterDismiss(kind, readLog(), Date.now())); setKind(null); };
+  const close = (log) => { writeLog(log); setKind(null); };
+  const dismiss = () => close(afterDismiss(kind, readLog(), Date.now()));
 
   const enable = async () => {
-    try {
-      const next = await enablePush();
-      if (next === 'subscribed') { writeLog(afterEnabled(readLog())); setKind(null); return; }
-      // Blocked at the native prompt: its own (slower) schedule starts now.
-      if (next === 'denied') { writeLog(noteState('denied', readLog(), Date.now())); setKind(null); return; }
-    } catch { /* fall through */ }
-    dismiss(); // closed the native prompt without answering: same as "Not now"
+    let next = null;
+    try { next = await enablePush(); } catch { /* treated as "Not now" */ }
+    if (next === 'subscribed') close(afterEnabled(readLog()));
+    // Blocked at the native prompt: its own (slower) schedule starts now.
+    else if (next === 'denied') close(noteState('denied', readLog(), Date.now()));
+    else dismiss(); // closed the native prompt without answering: same as "Not now"
   };
 
   const blocked = kind === 'blocked';

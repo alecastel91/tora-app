@@ -656,21 +656,24 @@ export const AppProvider = ({ children }) => {
     if (inFlight) return inFlight;
 
     const send = (async () => {
+      // Kept in flight through the reload too, so a tap during it joins this one.
       try {
-        // The request also likes the profile (server side); say so when that
-        // like arms a travel alert.
-        const sent = await apiService.sendConnectionRequest(user.id, profileId, message);
-        if (sent?.liked) announceTravelAlert(sent.liked, true);
-      } catch (error) {
-        if (error?.code !== 'ALREADY_SENT') {
-          console.error('Error sending connection request:', error);
-          throw error;
+        try {
+          // The request also likes the profile (server side); say so when that
+          // like arms a travel alert.
+          const sent = await apiService.sendConnectionRequest(user.id, profileId, message);
+          if (sent?.liked) announceTravelAlert(sent.liked, true);
+        } catch (error) {
+          if (error?.code !== 'ALREADY_SENT') {
+            console.error('Error sending connection request:', error);
+            throw error;
+          }
         }
+        // Reload profile data to get updated sent requests
+        await reloadProfileData();
       } finally {
         connectInFlightRef.current.delete(key);
       }
-      // Reload profile data to get updated sent requests
-      await reloadProfileData();
     })();
     connectInFlightRef.current.set(key, send);
     return send;
