@@ -12,13 +12,21 @@ export function registerDialogHost(fn) {
   };
 }
 
+// Alerts on screen, by text: the same alert raised twice (a double tap whose
+// two calls both succeed) shows once.
+const openAlerts = new Map();
+
 /** Styled alert. Resolves when dismissed. */
 export function appAlert(message, opts = {}) {
   if (!pushDialog) {
     window.alert(message);
     return Promise.resolve();
   }
-  return pushDialog({ type: 'alert', message, ...opts });
+  const key = `${opts.title || ''}\n${message}`;
+  if (openAlerts.has(key)) return openAlerts.get(key);
+  const shown = Promise.resolve(pushDialog({ type: 'alert', message, ...opts })).finally(() => openAlerts.delete(key));
+  openAlerts.set(key, shown);
+  return shown;
 }
 
 /**

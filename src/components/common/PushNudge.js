@@ -22,9 +22,9 @@ const PushNudge = () => {
   useEffect(() => {
     let alive = true;
     getPushState().then((s) => {
-      const seen = readLog();
-      const log = noteState(s, seen, Date.now());
-      if (log !== seen) writeLog(log);
+      // Always stored: a log migrated from the old flag must keep its date.
+      const log = noteState(s, readLog(), Date.now());
+      writeLog(log);
       if (alive) setKind(nudgeToShow(s, log, Date.now()));
     });
     // Enabling from Settings must also retire the card.

@@ -46,3 +46,13 @@ test('old one-shot flag counts as one "Not now"; corrupt log starts over', () =>
   assert.deepEqual(parseNudgeLog('{oops', null, T0), {});
   assert.deepEqual(parseNudgeLog('null', null, T0), {});
 });
+
+test('unblocked then blocked again: waits 30 days from the new block', () => {
+  let log = noteState('denied', {}, T0);
+  log = afterDismiss('blocked', log, T0 + 30 * DAY);
+  log = noteState('ready', log, T0 + 40 * DAY);
+  assert.equal(log.blocked.since, undefined);
+  log = noteState('denied', log, T0 + 200 * DAY);
+  assert.equal(nudgeToShow('denied', log, T0 + 201 * DAY), null);
+  assert.equal(nudgeToShow('denied', log, T0 + 230 * DAY), 'blocked');
+});

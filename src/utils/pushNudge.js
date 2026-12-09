@@ -22,9 +22,15 @@ export function parseNudgeLog(raw, legacyDismissed, now) {
   return legacyDismissed ? { ask: { n: 1, at: now } } : {};
 }
 
-/** Remembers when a block was first seen (the 30-day wait starts there). */
+/** Remembers when a block was first seen (the 30-day wait starts there);
+ *  forgets it once unblocked, so a later block waits its own 30 days. */
 export function noteState(state, log, now) {
-  if (state !== 'denied' || log.blocked?.since) return log;
+  if (state !== 'denied') {
+    if (!log.blocked?.since) return log;
+    const { since, ...blocked } = log.blocked;
+    return { ...log, blocked };
+  }
+  if (log.blocked?.since) return log;
   return { ...log, blocked: { n: 0, ...log.blocked, since: now } };
 }
 
@@ -37,7 +43,8 @@ export function nudgeToShow(state, log, now) {
   const entry = log[kind] || {};
   const n = entry.n || 0;
   if (n >= max) return null;
-  const from = n > 0 ? entry.at : kind === 'blocked' ? entry.since : null;
+  // A block always waits from its own start, even after earlier "Not now"s.
+  const from = kind === 'blocked' ? (entry.since == null ? null : Math.max(entry.since, entry.at || 0)) : n > 0 ? entry.at : null;
   if (from == null) return kind === 'ask' ? kind : null;
   return now - from >= wait ? kind : null;
 }
