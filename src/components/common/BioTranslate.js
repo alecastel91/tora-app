@@ -7,7 +7,7 @@ import { translateWithConsent } from '../../utils/aiConsent';
 // server-side translation the chat uses (translateWithConsent +
 // a See-original toggle). Only renders for non-empty text. Hides itself
 // for the rest of the session if the feature is unavailable (503, no
-// DeepL key on the backend).
+// translation engine on the backend).
 const BioTranslate = ({ text }) => {
   const { t, language } = useLanguage();
   const { user } = useAppContext();

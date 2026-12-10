@@ -122,7 +122,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   //   shown (vs the original), and an in-flight flag for the spinner.
   const [translations, setTranslations] = useState({});
   // Set once if the backend reports the translate feature is unavailable
-  // (503, DEEPL_API_KEY unset). Hides the Translate button for the session so
+  // (503, no translation engine configured). Hides the Translate button for the session so
   // we don't spam a disabled endpoint.
   const [translateUnavailable, setTranslateUnavailable] = useState(false);
   // Seeded once per chat (App keys this screen by contact); App clears it on close.
@@ -358,7 +358,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         [msgId]: { loading: false, showing: true, text: res.translatedText }
       }));
     } catch (err) {
-      // Feature off (no DeepL key): hide the button for the rest of the session.
+      // Feature off (no translation engine): hide the button for the rest of the session.
       if (err?.response?.status === 503) {
         setTranslateUnavailable(true);
       }

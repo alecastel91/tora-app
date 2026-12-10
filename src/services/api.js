@@ -1408,9 +1408,9 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  // Translate a chat message into the viewer's app language (DeepL, server-side).
+  // Translate a chat message or bio into the viewer's app language (server-side: Claude with consent, else DeepL).
   // Source language is auto-detected. Throws with error.response.status === 503
-  // when the feature is unavailable (DEEPL_API_KEY unset on the backend), which
+  // when the feature is unavailable (no translation engine on the backend), which
   // the caller uses to hide the Translate affordance for the session.
   // ai: the member agreed to Anthropic (utils/aiConsent translateWithConsent).
   async translateMessage(text, targetLang, { ai = false } = {}) {

@@ -16,18 +16,15 @@ const asking = {};
  */
 export function ensureAiConsent(feature, t, accountId, { rememberNo = false } = {}) {
   const k = key(feature, accountId);
-  try {
-    const saved = localStorage.getItem(k);
-    if (saved === '1') return Promise.resolve(true);
-    if (rememberNo && saved === '0') return Promise.resolve(false);
-  } catch { /* storage unavailable: ask */ }
+  const saved = aiConsentState(feature, accountId);
+  if (saved === true || (rememberNo && saved === false)) return Promise.resolve(saved);
   if (!asking[k]) {
     // The notice does not take focus: the search field would keep it, so a second
     // Enter would run the search twice and typing would change a sentence already sent.
     try { document.activeElement?.blur?.(); } catch { /* no DOM */ }
     asking[k] = appConfirm(t(`aiConsent.${feature}`), { title: t('aiConsent.title'), confirmLabel: t('aiConsent.continue') })
       .then((ok) => {
-        if (ok || rememberNo) { try { localStorage.setItem(k, ok ? '1' : '0'); } catch { /* asked again next time */ } }
+        if (ok || rememberNo) setAiConsent(feature, accountId, ok);
         return ok;
       })
       .finally(() => { delete asking[k]; });
