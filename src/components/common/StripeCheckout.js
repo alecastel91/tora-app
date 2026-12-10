@@ -31,7 +31,8 @@ import { firstChargeText, toQuote } from './CheckoutTerms';
 // The app locale (dateFormat.locale) as a Stripe Elements locale, so Stripe's
 // own field labels and card errors match the app: the language part, except
 // pt-BR and zh-TW (Traditional Chinese), which Stripe takes as is.
-const stripeLocaleFor = (locale) => (['pt-BR', 'zh-TW'].includes(locale) ? locale : String(locale || '').split('-')[0] || 'auto');
+const STRIPE_REGIONAL = new Set(['pt-BR', 'zh-TW']);
+const stripeLocaleFor = (locale) => (STRIPE_REGIONAL.has(locale) ? locale : String(locale || '').split('-')[0] || 'auto');
 
 // Billing-address step — shown only when the backend answers ADDRESS_REQUIRED
 // (Stripe Tax is on and the customer has no saved address). Stripe's own
