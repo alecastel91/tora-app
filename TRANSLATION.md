@@ -1,7 +1,14 @@
 # TORA — translation standard
 
-The single source of terminology and register for all 8 languages, across
-`tora-app` (1642 keys) and `tora-application`.
+> **Since 2026-12-10 the absolute reference is
+> `TORA_PROJECT/TORA-Localization-Guidelines.md`** (founder decision): glossary,
+> tone per language, integrity rules, regression examples, and the LIVE
+> runtime instruction used by chat/bio translation (tora-backend
+> `src/services/translationStyle.js`). Where this file disagrees with it, the
+> guide wins. This file keeps app-catalog specifics and history.
+
+Terminology and register notes for the app's languages, across
+`tora-app` and `tora-application`.
 
 **Read this before writing any user-facing string.** Two mistakes on 2026-08-16
 came from not doing so: the app guide used ヴェニュー where the native reviewer

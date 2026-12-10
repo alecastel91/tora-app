@@ -9,16 +9,27 @@ const key = (feature, accountId) => `tora:ai-consent:${feature}:${accountId || '
 // A second call while the notice is open shares its answer instead of queueing another notice.
 const asking = {};
 
-/** true when the member agreed (now or before); false when they cancelled. */
-export function ensureAiConsent(feature, t, accountId) {
+/**
+ * true when the member agreed (now or before); false when they cancelled.
+ * `rememberNo`: a Cancel is kept too (a feature that still works without AI,
+ * like Translate, would otherwise ask on every tap).
+ */
+export function ensureAiConsent(feature, t, accountId, { rememberNo = false } = {}) {
   const k = key(feature, accountId);
-  try { if (localStorage.getItem(k) === '1') return Promise.resolve(true); } catch { /* storage unavailable: ask */ }
+  try {
+    const saved = localStorage.getItem(k);
+    if (saved === '1') return Promise.resolve(true);
+    if (rememberNo && saved === '0') return Promise.resolve(false);
+  } catch { /* storage unavailable: ask */ }
   if (!asking[k]) {
     // The notice does not take focus: the search field would keep it, so a second
     // Enter would run the search twice and typing would change a sentence already sent.
     try { document.activeElement?.blur?.(); } catch { /* no DOM */ }
     asking[k] = appConfirm(t(`aiConsent.${feature}`), { title: t('aiConsent.title'), confirmLabel: t('aiConsent.continue') })
-      .then((ok) => { if (ok) { try { localStorage.setItem(k, '1'); } catch { /* asked again next time */ } } return ok; })
+      .then((ok) => {
+        if (ok || rememberNo) { try { localStorage.setItem(k, ok ? '1' : '0'); } catch { /* asked again next time */ } }
+        return ok;
+      })
       .finally(() => { delete asking[k]; });
   }
   return asking[k];
@@ -36,4 +47,14 @@ export async function ensureCalendarAiConsent(profileId, t, messageKey = 'aiCons
   if (!ok) return false;
   await apiService.recordCalendarAiConsent(profileId);
   return true;
+}
+
+/**
+ * Translate a chat message or a bio into `language`: with Claude (TORA's
+ * translation guidelines) once the member agreed to Anthropic, else with the
+ * standard service. Asked once per account on this browser.
+ */
+export async function translateWithConsent(text, language, t, accountId) {
+  const ai = await ensureAiConsent('translate', t, accountId, { rememberNo: true });
+  return apiService.translateMessage(text, language, { ai });
 }

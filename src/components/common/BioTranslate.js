@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useAppContext } from '../../contexts/AppContext';
+import { translateWithConsent } from '../../utils/aiConsent';
 
 // A small "Translate" affordance for a profile bio. Reuses the same
-// server-side translation the chat uses (apiService.translateMessage +
+// server-side translation the chat uses (translateWithConsent +
 // a See-original toggle). Only renders for non-empty text. Hides itself
 // for the rest of the session if the feature is unavailable (503, no
 // DeepL key on the backend).
 const BioTranslate = ({ text }) => {
   const { t, language } = useLanguage();
+  const { user } = useAppContext();
   const [state, setState] = useState({ loading: false, showing: false, text: null });
   const [unavailable, setUnavailable] = useState(false);
 
@@ -24,7 +26,7 @@ const BioTranslate = ({ text }) => {
     if (state.loading) return;
     setState({ loading: true, showing: false, text: null });
     try {
-      const res = await apiService.translateMessage(text, language);
+      const res = await translateWithConsent(text, language, t, user?.userId);
       setState({ loading: false, showing: true, text: res.translatedText });
     } catch (err) {
       if (err?.response?.status === 503) {

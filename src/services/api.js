@@ -1412,11 +1412,12 @@ class ApiService {
   // Source language is auto-detected. Throws with error.response.status === 503
   // when the feature is unavailable (DEEPL_API_KEY unset on the backend), which
   // the caller uses to hide the Translate affordance for the session.
-  async translateMessage(text, targetLang) {
+  // ai: the member agreed to Anthropic (utils/aiConsent translateWithConsent).
+  async translateMessage(text, targetLang, { ai = false } = {}) {
     const response = await fetch(`${API_URL}/messages/translate`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ text, targetLang })
+      body: JSON.stringify({ text, targetLang, ai })
     });
 
     return this.handleResponse(response);

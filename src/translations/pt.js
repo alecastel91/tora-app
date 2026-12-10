@@ -3,6 +3,7 @@ const pt = {
     title: "Antes de continuar",
     continue: "Continuar",
     search: "Sua frase é enviada ao Claude, da Anthropic, um serviço de IA, para virar filtros de busca. Nada mais do seu perfil é enviado.",
+    translate: "O texto que você traduz (uma mensagem ou uma bio) é enviado ao Claude, da Anthropic, um serviço de IA, para soar natural no seu idioma. Nada mais do seu perfil é enviado. Se você cancelar, ele é traduzido com nosso serviço padrão.",
     calendar: "Para reconhecer shows e viagens, o TORA envia os eventos do seu calendário importado ao Claude, da Anthropic, um serviço de IA: títulos, datas e horários, locais, seu nome e os nomes dos seus artistas. Nada mais do seu perfil é enviado.",
     calendarImport: "Depois de conectado, o TORA envia os eventos deste calendário ao Claude, da Anthropic, um serviço de IA, para reconhecer shows e viagens: títulos, datas e horários, locais, seu nome e os nomes dos seus artistas. Nada mais do seu perfil é enviado. Se você cancelar, o calendário é conectado mesmo assim e os eventos aparecem no seu calendário TORA, mas nada é enviado.",
   },

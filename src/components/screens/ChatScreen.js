@@ -26,6 +26,7 @@ import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
 import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
+import { translateWithConsent } from '../../utils/aiConsent';
 import { performanceTypeLabel } from '../../utils/dealStatus';
 import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
@@ -351,7 +352,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
     setTranslations((prev) => ({ ...prev, [msgId]: { loading: true, showing: false, text: null } }));
     try {
-      const res = await apiService.translateMessage(text, language);
+      const res = await translateWithConsent(text, language, t, currentUser?.userId);
       setTranslations((prev) => ({
         ...prev,
         [msgId]: { loading: false, showing: true, text: res.translatedText }
