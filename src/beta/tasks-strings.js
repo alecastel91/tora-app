@@ -147,6 +147,24 @@ export const BETA_UI = {
     finalSend: '답 보내기', finalDone: '감사합니다. 가장 듣고 싶었던 답입니다.', finalDoneSub: '목록을 모두 마쳤습니다. "알려주기"에서는 언제든 제보할 수 있습니다.',
     backToList: '목록으로 돌아가기',
   },
+  'zh-Hant': {
+    yourList: '我的任務', tellUs: '回饋',
+    intro: '順序不限，分幾次完成都可以。',
+    showMeHow: '看看怎麼做', confusing: '這裡看不太懂', skip: '略過', answer: '回答',
+    skipWhy: '為什麼略過？一句話就夠了。', cancel: '取消', skipIt: '略過',
+    typeQ: '是哪一類問題？', howBad: '有多嚴重？',
+    placeholder: '發生了什麼事？簡短直接就好：「不知道這個按鈕是做什麼的」也是有用的回饋。',
+    addShot: '新增截圖', autoNote: '畫面、裝置和最近一次錯誤會自動附上，不用另外描述。',
+    send: '傳送', received: '已收到，謝謝。', receivedSub: '每一則回饋都讓 TORA 更好。想傳多少都可以。',
+    sendAnother: '再傳一則', aboutTask: '關於任務', remove: '移除', loading: '載入中…',
+    loadError: '無法載入任務清單。', retry: '重試',
+    severities: { blocked: '卡住了', annoyed: '有點煩', noting: '隨手記一下' },
+    inviteUnavailable: '測試期間無法使用：測試版是封閉群組。邀請好友功能將在正式上線時開放。',
+    finalCheck: '最後一問', finalIntro: '創辦人只問一個問題。你坦白的回答決定我們接下來要做什麼。',
+    yes: '是', no: '否', whyQ: '為什麼？', whyPlaceholder: '一句話就夠，直說最好。',
+    finalSend: '傳送回答', finalDone: '謝謝，這正是我們最想聽到的答案。', finalDoneSub: '你的任務已全部完成。隨時仍可在「回饋」裡留言給我們。',
+    backToList: '返回任務清單',
+  },
 };
 
 /** Sheet UI strings for a language, EN filling any missing key. */

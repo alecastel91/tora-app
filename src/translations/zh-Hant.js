@@ -601,7 +601,7 @@ const zhHant = {
     paidSoFar: "已付：",
     awaitingConfirmation: "{{amount}} 待你確認",
     resolvePayment: "處理款項",
-    resolvePaymentExplainer: "演出費應付給你，因此只有你能結束這筆款項。“已全額付清”表示款項已入帳；“按現狀結束”則表示維持目前已支付的金額，不再追討餘款。這兩個選項都不會轉帳，只會記錄實際情況。",
+    resolvePaymentExplainer: "演出費應付給你，因此只有你能結束這筆款項。「已全額付清」表示款項已入帳；「按現狀結束」則表示維持目前已支付的金額，不再追討餘款。這兩個選項都不會轉帳，只會記錄實際情況。",
     resolvePaymentNotePlaceholder: "備註（選填，例如：已收到 50% 違約金）",
     markSettled: "已全額付清",
     markWaived: "按現狀結束",
