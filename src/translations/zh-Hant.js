@@ -1164,6 +1164,7 @@ const zhHant = {
     emailPreferences: "郵件偏好",
     marketingToggle: "產品更新、新功能以及充分利用 TORA 的技巧",
     transactionalToggle: "事務性電子郵件（演出確認、安全提醒、密碼重設）——服務正常運作所必需",
+    aiTranslateToggle: "使用 Claude（AI，Anthropic）翻譯訊息和簡介",
     passwordChanged: "密碼已修改",
     passwordUpdatedDesc: "你的密碼已更新。",
     currentPassword: "目前密碼",

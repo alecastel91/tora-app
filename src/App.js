@@ -64,6 +64,7 @@ import GuideScreen from './components/common/GuideScreen';
 import GettingStartedSheet from './components/common/GettingStartedSheet';
 import ProfileOnlyHome from './components/screens/ProfileOnlyHome';
 import PushSettingsToggle from './components/common/PushSettingsToggle';
+import AiTranslateToggle from './components/common/AiTranslateToggle';
 import PushNudge from './components/common/PushNudge';
 import { InstallSettingsSection } from './components/common/InstallSheet';
 import ToastHost from './components/common/ToastHost';
@@ -1487,6 +1488,7 @@ function App() {
                   </option>
                 ))}
               </select>
+              <AiTranslateToggle key={accountUser?.id} accountId={accountUser?.id} />
             </div>
 
             <div className="settings-section">

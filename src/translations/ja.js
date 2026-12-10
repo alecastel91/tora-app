@@ -1164,6 +1164,7 @@ const ja = {
     emailPreferences: 'メール設定',
     marketingToggle: '新機能・アップデート・TORA活用のヒントのお知らせ',
     transactionalToggle: '取引メール（ブッキング確認・セキュリティ通知・パスワードリセット）— サービスの利用に必要です',
+    aiTranslateToggle: "メッセージとプロフィール文をClaude（AI・Anthropic）で翻訳",
     passwordChanged: 'パスワードを変更しました',
     passwordUpdatedDesc: 'パスワードが更新されました。',
     currentPassword: '現在のパスワード',

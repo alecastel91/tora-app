@@ -1164,6 +1164,7 @@ const zh = {
     emailPreferences: '邮件偏好',
     marketingToggle: '产品更新、新功能以及充分利用 TORA 的技巧',
     transactionalToggle: '事务性邮件（演出确认、安全提醒、密码重置）——服务运行所必需',
+    aiTranslateToggle: "使用 Claude（AI，Anthropic）翻译消息和简介",
     passwordChanged: '密码已修改',
     passwordUpdatedDesc: '你的密码已更新。',
     currentPassword: '当前密码',

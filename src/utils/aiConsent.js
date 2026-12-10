@@ -49,12 +49,23 @@ export async function ensureCalendarAiConsent(profileId, t, messageKey = 'aiCons
   return true;
 }
 
+/** The stored answer for `feature`: true, false, or null (never asked). */
+export function aiConsentState(feature, accountId) {
+  try { const v = localStorage.getItem(key(feature, accountId)); return v === '1' ? true : v === '0' ? false : null; } catch { return null; }
+}
+
+/** Change the answer from Settings (either way, any time). */
+export function setAiConsent(feature, accountId, on) {
+  try { localStorage.setItem(key(feature, accountId), on ? '1' : '0'); } catch { /* not stored: asked again */ }
+}
+
 /**
  * Translate a chat message or a bio into `language`: with Claude (TORA's
  * translation guidelines) once the member agreed to Anthropic, else with the
- * standard service. Asked once per account on this browser.
+ * standard service. Asked once per account on this browser; Settings changes it.
  */
 export async function translateWithConsent(text, language, t, accountId) {
-  const ai = await ensureAiConsent('translate', t, accountId, { rememberNo: true });
+  // No account id yet: never a consent shared by every account on this browser.
+  const ai = !!accountId && await ensureAiConsent('translate', t, accountId, { rememberNo: true });
   return apiService.translateMessage(text, language, { ai });
 }

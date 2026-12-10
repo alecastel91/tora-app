@@ -1164,6 +1164,7 @@ const fr = {
     emailPreferences: 'Préférences e-mail',
     marketingToggle: 'Nouveautés du produit, nouvelles fonctionnalités et conseils pour tirer le meilleur de TORA',
     transactionalToggle: "E-mails transactionnels (confirmations de booking, alertes de sécurité, réinitialisation du mot de passe) — nécessaires au fonctionnement du service",
+    aiTranslateToggle: "Traduire les messages et les bios avec Claude (IA, Anthropic)",
     passwordChanged: 'Mot de passe changé',
     passwordUpdatedDesc: 'Votre mot de passe a été mis à jour.',
     currentPassword: 'Mot de passe actuel',

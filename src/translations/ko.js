@@ -1164,6 +1164,7 @@ const ko = {
     emailPreferences: '이메일 설정',
     marketingToggle: '제품 업데이트, 새 기능, TORA를 잘 활용하는 팁',
     transactionalToggle: '거래 관련 이메일 (부킹 확인, 보안 알림, 비밀번호 재설정) — 서비스 운영에 필수',
+    aiTranslateToggle: "메시지와 소개글을 Claude(AI, Anthropic)로 번역",
     passwordChanged: '비밀번호 변경 완료',
     passwordUpdatedDesc: '비밀번호가 업데이트되었습니다.',
     currentPassword: '현재 비밀번호',
