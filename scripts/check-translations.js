@@ -45,6 +45,7 @@ const BANNED = {
   'zh-Hant': [
     [/報價/, '演出邀約 / 邀約 (an offer, not a price quote)'],
     [/預訂/, '演出 (預訂 reads as a consumer reservation)'],
+    [/點[讚贊]/, '按讚 (點讚 is mainland usage)'],
   ],
   // Optional third element: key paths where the term is right (예약 = "reserved" link).
   ko: [
