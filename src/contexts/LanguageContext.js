@@ -6,7 +6,7 @@ import { setMoneyLocale } from '../utils/money';
 const LanguageContext = createContext();
 
 // English ships in the entry bundle (it's also the per-key fallback); the
-// other seven load on demand so ~400KB of translations stay out of the
+// other eight load on demand so ~400KB of translations stay out of the
 // initial chunk. Vite code-splits the dynamic import below per language.
 const translations = { en };
 
@@ -105,7 +105,8 @@ export const LanguageProvider = ({ children }) => {
   const availableLanguages = [
     { code: 'en', name: 'English', nativeName: 'English' },
     { code: 'ja', name: 'Japanese', nativeName: '日本語' },
-    { code: 'zh', name: 'Chinese', nativeName: '中文' },
+    { code: 'zh', name: 'Chinese (Simplified)', nativeName: '简体中文' },
+    { code: 'zh-Hant', name: 'Chinese (Traditional)', nativeName: '繁體中文' },
     { code: 'ko', name: 'Korean', nativeName: '한국어' },
     { code: 'es', name: 'Spanish', nativeName: 'Español' },
     { code: 'fr', name: 'French', nativeName: 'Français' },

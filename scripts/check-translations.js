@@ -17,7 +17,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-const LOCALES = ['en', 'it', 'fr', 'es', 'pt', 'zh', 'ja', 'ko'];
+const LOCALES = ['en', 'it', 'fr', 'es', 'pt', 'zh', 'zh-Hant', 'ja', 'ko'];
 const DIR = path.join(HERE, '..', 'src', 'translations');
 
 // Terms that must never appear, per locale, with what to use instead.
@@ -41,6 +41,10 @@ const BANNED = {
   zh: [
     [/报价/, '演出邀约 / 邀约 (an offer, not a price quote)'],
     [/预订/, '演出 (预订 reads as a consumer reservation)'],
+  ],
+  'zh-Hant': [
+    [/報價/, '演出邀約 / 邀約 (an offer, not a price quote)'],
+    [/預訂/, '演出 (預訂 reads as a consumer reservation)'],
   ],
   // Optional third element: key paths where the term is right (예약 = "reserved" link).
   ko: [
