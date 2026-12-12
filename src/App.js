@@ -241,7 +241,8 @@ function App() {
     if (keep !== 'achievements') setShowAchievements(false);
   };
   const goGuide = () => { closeSubPages('guide'); setShowGuide(true); };
-  const goProfile = (profile) => { closeSubPages('profile'); setViewingProfile(profile); };
+  // `from`: where it was opened, for the viewed member's Insights.
+  const goProfile = (profile, from = null) => { closeSubPages('profile'); setViewingFrom(from); setViewingProfile(profile); };
   const goSettings = () => { closeSubPages('settings'); setShowSettings(true); };
   const goPremium = () => { closeSubPages('premium'); setShowPremium(true); };
   const goAchievements = () => { closeSubPages('achievements'); setShowAchievements(true); };
@@ -288,6 +289,7 @@ function App() {
   const [chatOpenDeal, setChatOpenDeal] = useState(null);
   const [chatDraft, setChatDraft] = useState(null); // prefilled composer text (tour match / tour card)
   const [viewingProfile, setViewingProfile] = useState(null);
+  const [viewingFrom, setViewingFrom] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showPremium, setShowPremium] = useState(false);
   const [showAchievements, setShowAchievements] = useState(false);
@@ -386,7 +388,7 @@ function App() {
       return;
     }
     pushChatBusy.current = true;
-    apiService.getProfile(pushChat.chat, user.id)
+    apiService.getProfile(pushChat.chat)
       .then((data) => { const p = data?.profile || data; if (p?.id) openChatInMessages(p); })
       .catch(() => {})
       .finally(() => { pushChatBusy.current = false; setPushChat(null); });
@@ -850,12 +852,12 @@ function App() {
   const tabScreens = {
     ...(nativeDesktop && {
       home: <DashboardScreen onOpenChat={openChatInMessages} onSwitchTab={switchTab} isActive={activeTab === 'home'} />,
-      search: <SearchWorkspace onOpenChat={openChatInMessages} onOpenProfile={goProfile} onOpenPremium={goPremium} />,
+      search: <SearchWorkspace onOpenChat={openChatInMessages} onOpenProfile={(p) => goProfile(p, 'search')} onOpenPremium={goPremium} />,
       bookings: <BookingsBoard onOpenChat={openChatInMessages} onNavigateToMessages={() => switchTab('messages')} isActive={activeTab === 'bookings'} onActionCountChange={setBookingsActionCount} />,
     }),
     profile: <ProfileScreen onOpenPremium={goPremium} onOpenAchievements={goAchievements} accountUser={accountUser} onSwitchTab={switchTab} />,
     ...(!nativeDesktop && { search: <SearchScreen onOpenChat={openChatInMessages} onNavigateToMessages={() => switchTab('messages')} onOpenPremium={goPremium} accountUser={accountUser} /> }),
-    news: <NewsScreen onOpenProfile={goProfile} onOpenPremium={goPremium} />,
+    news: <NewsScreen onOpenProfile={(p) => goProfile(p, 'feed')} onOpenPremium={goPremium} />,
     tour: <TourScreen onOpenChat={openChatInMessages} onNavigateToMessages={() => switchTab('messages')} onUnreadProposalsChange={setUnreadProposalsCount} onOpenPremium={goPremium} accountUser={accountUser} isActive={activeTab === 'tour'} />,
     ...(!nativeDesktop && { bookings: <BookingsScreen onOpenChat={openChatInMessages} onNavigateToMessages={() => switchTab('messages')} isActive={activeTab === 'bookings'} onActionCountChange={setBookingsActionCount} /> }),
     // chatOpen (not a key remount): MessagesScreen refetches once when a
@@ -1190,12 +1192,13 @@ function App() {
             onOpenDealHandled={() => setChatOpenDeal(null)}
             initialDraft={chatDraft}
             onClose={() => { setActiveChatUser(null); setChatOpenDeal(null); setChatDraft(null); }}
-            onOpenProfile={goProfile}
+            onOpenProfile={(p) => goProfile(p, 'chat')}
           />
         )}
         {viewingProfile && (
           <ViewProfileScreen
             profile={viewingProfile}
+            from={viewingFrom}
             onClose={() => setViewingProfile(null)}
             onOpenChat={openChatInMessages}
           />
@@ -1208,7 +1211,7 @@ function App() {
               { id: 'settings', label: t('settings.title') },
             ]}
             onGo={(id) => (id === 'settings' ? goSettings() : switchTab(id))}
-            onOpenProfile={goProfile}
+            onOpenProfile={(p) => goProfile(p, 'search')}
           />
         )}
         <TabBar activeTab={activeTab} onTabChange={switchTab} unreadMessagesCount={unreadMessagesCount} unreadProposalsCount={unreadProposalsCount} bookingsHasDot={bookingsActionCount > 0 && activeTab !== 'bookings'} homeTab={nativeDesktop} />

@@ -82,7 +82,8 @@ const BackButton = ({ onClose, label }) => (
   </button>
 );
 
-const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavigateToMessages, onOpenPremium }) => {
+// `from`: where the profile was opened from, for the owner's Insights ('search', 'feed'…).
+const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavigateToMessages, onOpenPremium, from }) => {
   const { t } = useLanguage();
   // Desktop v3 renders this screen's state through a page designed for a
   // desk (components/desktop/ProfilePage); the phone markup below is unchanged.
@@ -100,7 +101,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
     let cancelled = false;
     setFullProfile(null);
     if (!passedProfile?.id) return undefined;
-    apiService.getProfile(passedProfile.id, currentUser?.id)
+    apiService.getProfile(passedProfile.id, currentUser?.id, from)
       .then((data) => { if (!cancelled) setFullProfile(data.profile || data); })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -973,6 +974,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
       {nestedProfile && (
         <ViewProfileScreen
           profile={nestedProfile}
+          from="network"
           onClose={() => setNestedProfile(null)}
           onOpenChat={onOpenChat}
           onNavigateToMessages={onNavigateToMessages}

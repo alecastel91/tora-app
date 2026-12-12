@@ -827,6 +827,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
         <OverlayPortal>
           <ViewProfileScreen
             profile={viewingProfile}
+            from="search"
             onClose={() => setViewingProfile(null)}
           />
         </OverlayPortal>

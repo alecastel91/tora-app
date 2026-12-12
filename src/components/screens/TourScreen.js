@@ -2229,6 +2229,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
           <div className="md-detail">
             <ViewProfileScreen
               profile={profileToView}
+              from="tour"
               onClose={() => setViewingProfile(null)}
               onOpenChat={onOpenChat}
               onNavigateToMessages={onNavigateToMessages}

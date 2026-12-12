@@ -877,8 +877,9 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async getProfile(profileId, viewerProfileId) {
-    const qs = viewerProfileId ? `?viewerProfileId=${viewerProfileId}` : '';
+  // `from`: where the viewer opened it (Insights; backend services/profileReach VIEW_SOURCES).
+  async getProfile(profileId, viewerProfileId, from) {
+    const qs = viewerProfileId ? `?${toQuery({ viewerProfileId, from })}` : '';
     const response = await fetch(`${API_URL}/profiles/${profileId}${qs}`, {
       method: 'GET',
       headers: this.getHeaders()

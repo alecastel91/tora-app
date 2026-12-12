@@ -892,6 +892,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
     return (
       <ViewProfileScreen
         profile={{ ...viewingArtistProfile, id: viewingArtistProfile.profileId || viewingArtistProfile.id }}
+        from="network"
         onClose={() => setViewingArtistProfile(null)}
       />
     );

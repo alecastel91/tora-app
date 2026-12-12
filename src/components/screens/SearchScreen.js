@@ -646,6 +646,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     const profileDetail = (
       <ViewProfileScreen
         profile={viewingProfile}
+        from="search"
         onClose={() => setViewingProfile(null)}
         onOpenChat={onOpenChat}
         onNavigateToMessages={onNavigateToMessages}

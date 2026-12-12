@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import { getCurrencySymbol } from '../../utils/currencies';
-import { CloseIcon, CalendarIcon, DollarIcon, TrendingUpIcon, ImageIcon, SlidersIcon, FileTextIcon, FileIcon, AlertIcon, LocationIcon, EyeIcon } from '../../utils/icons';
+import { CloseIcon, CalendarIcon, DollarIcon, TrendingUpIcon, ImageIcon, SlidersIcon, FileTextIcon, FileIcon, AlertIcon, LocationIcon } from '../../utils/icons';
 import RevenueChart from '../common/RevenueChart';
 import AddContractModal from '../common/AddContractModal';
 import PdfViewerModal from '../common/PdfViewerModal';
@@ -16,8 +16,7 @@ import { libraryFromProfile, readLibrary, changeLibrary, libraryChangeFor, libra
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
 import { getAuthedBackendUrl, isBackendFileUrl } from '../../utils/urls';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import PremiumGate from '../common/PremiumGate';
-import { isPremiumViewer } from '../../utils/subscription';
+import ViewerInsights, { Bars, StatTile } from '../common/ViewerInsights';
 import AgencySection from '../common/AgencySection';
 import useAgency, { agencyActionRows } from '../../hooks/useAgency';
 import { UserIcon } from '../../utils/icons';
@@ -27,10 +26,6 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
   const { t } = useLanguage();
   // Desktop v3 lays this screen out as a panel grid (desktop-v3.css .d3-manage).
   const nativeDesktop = useNativeDesktop();
-  // Free tier: Actions and Documents stay open — they serve bookings already
-  // in motion. Insights, invoice and contract templates are Premium.
-  // (Availability + travel moved to Tour > Calendar.)
-  const insightsLocked = !isPremiumViewer(user);
   // 'actions' | 'dashboard' (= Insights) | 'agency' (agents) | 'documents'.
   // 'dashboard' keeps its value so deep links that open Manage on it keep working.
   const isAgent = user?.role === 'AGENT';
@@ -46,7 +41,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
   const [ytdRevenue, setYtdRevenue] = useState(null);
   const [revenueEvents, setRevenueEvents] = useState([]); // [{date, amount}] in preferred currency
   const [topCities, setTopCities] = useState([]); // [{city, count, revenue}]
-  const [reach, setReach] = useState(null); // { views, likes, connections }
+  const [reach, setReach] = useState(null); // backend services/profileReach
   const [sparkIdx, setSparkIdx] = useState(null); // scrubbed sparkline day
   const sparkRef = useRef(null);
   const sparkTimer = useRef(null);
@@ -484,20 +479,12 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
       {showInsights && topCities.length > 0 && (
         <div className="dashboard-section">
           <h3><LocationIcon /> {t('manage.topCities')}</h3>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {topCities.map((c) => {
-              const max = topCities[0].count;
-              return (
-                <div key={c.city} className="flex items-center gap-3">
-                  <span className="w-20 shrink-0 truncate text-xs text-white/70">{c.city}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div className="h-full rounded-full" style={{ width: `${(c.count / max) * 100}%`, background: 'linear-gradient(to right, rgba(255,51,102,0.35), rgba(255,51,102,0.8))' }} />
-                  </div>
-                  <span className="w-14 shrink-0 text-right text-[11px] text-white/45">×{c.count} · {getCurrencySymbol(preferredCurrency)}{Math.round(c.revenue / 1000 * 10) / 10}K</span>
-                </div>
-              );
-            })}
-          </div>
+          <Bars
+            rows={topCities.map((c) => ({ key: c.city, label: c.city, value: c.count, revenue: c.revenue }))}
+            labelClass="w-20"
+            valueClass="w-14"
+            valueText={(r) => `×${r.value} · ${getCurrencySymbol(preferredCurrency)}${Math.round(r.revenue / 1000 * 10) / 10}K`}
+          />
         </div>
       )}
 
@@ -510,20 +497,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
               { key: 'reachViews', data: reach.views },
               { key: 'reachLikes', data: reach.likes },
               { key: 'reachConnections', data: reach.connections },
-            ].map(({ key, data }) => {
-              const delta = data.prev30 > 0 ? ((data.last30 - data.prev30) / data.prev30) * 100 : null;
-              return (
-                <div key={key} className="rounded-2xl border border-white/10 bg-[#0a0a0e] px-3 py-3 text-center">
-                  <div className="text-xl font-semibold text-white">{data.last30}</div>
-                  <div className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-white/40 font-tech">{t(`manage.${key}`)}</div>
-                  {delta !== null && (
-                    <div className={`mt-1 text-[10px] ${delta >= 0 ? 'text-[#43E97B]' : 'text-infrared'}`}>
-                      {delta >= 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(0)}%
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            ].map(({ key, data }) => <StatTile key={key} value={data.last30} prev={data.prev30} label={t(`manage.${key}`)} />)}
           </div>
           {reach.views.daily?.some((d) => d.count > 0) && (
             <div
@@ -559,44 +533,8 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
         </div>
       )}
 
-      {/* Who viewed you — unique viewers, last 30 days */}
-      {showInsights && reach?.viewerRoles && (() => {
-        const roles = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'];
-        const totalViewers = roles.reduce((n, r) => n + (reach.viewerRoles[r] || 0), 0);
-        const cities = reach.viewerCities || [];
-        return (
-          <div className="dashboard-section">
-            <h3><TrendingUpIcon /> {t('manage.whoViewedYou')} <span className="text-[10px] font-tech uppercase tracking-[0.15em] text-white/35">· {t('manage.last30')}</span></h3>
-            {totalViewers === 0 ? (
-              <div className="action-empty mt-3">{t('manage.noViewersYet')}</div>
-            ) : (
-              <>
-                {cities.length > 0 && (
-                  <div className="mt-3 flex flex-col gap-2.5">
-                    {cities.map((c) => (
-                      <div key={`${c.city}|${c.country}`} className="flex items-center gap-3">
-                        <span className="w-20 shrink-0 truncate text-xs text-white/70">{c.city}</span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                          <div className="h-full rounded-full" style={{ width: `${(c.viewers / cities[0].viewers) * 100}%`, background: 'linear-gradient(to right, rgba(255,51,102,0.35), rgba(255,51,102,0.8))' }} />
-                        </div>
-                        <span className="w-14 shrink-0 text-right text-[11px] text-white/45">{c.viewers}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {roles.filter((r) => reach.viewerRoles[r] > 0).map((r) => (
-                    <span key={r} className="rounded-full border border-white/10 bg-[#0a0a0e] px-3 py-1 text-[11px] text-white/70">
-                      {roleLabel(r, t)} <span className="text-white">{reach.viewerRoles[r]}</span>
-                    </span>
-                  ))}
-                </div>
-                <p className="m-0 mt-3 text-[11px] text-white/45">{t('manage.returningViewers', { n: reach.returningViewers || 0 })}</p>
-              </>
-            )}
-          </div>
-        );
-      })()}
+      {/* Who viewed you: detail with Premium, a count without (the server decides) */}
+      {showInsights && reach && <ViewerInsights reach={reach} onOpenPremium={onOpenPremium} />}
 
     </div>
     );
@@ -900,22 +838,8 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
         />
         {/* Actions are the to-do list of bookings already in motion: open on every plan. */}
         {activeTab === 'actions' && <><PrivacyNote>{t('manage.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'actions' })}</>}
-        {activeTab === 'dashboard' && (insightsLocked
-          ? (
-            <PremiumGate
-              compact
-              title={t('manage.unlockInsights')}
-              description={t('manage.unlockInsightsDesc')}
-              onUpgrade={onOpenPremium}
-              features={[
-                { icon: <EyeIcon />, text: t('manage.featureWhoViewed') },
-                { icon: <DollarIcon />, text: t('manage.featureRevenue') },
-                { icon: <LocationIcon />, text: t('manage.featureTopCities') },
-                { icon: <CalendarIcon />, text: t('manage.featureBookingsYear') },
-              ]}
-            />
-          )
-          : <><PrivacyNote>{t('manage.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'insights' })}</>)}
+        {/* Insights are open on every plan: bookings and counts for all, who viewed with Premium. */}
+        {activeTab === 'dashboard' && <><PrivacyNote>{t('manage.privateDashboard')}</PrivacyNote>{renderDashboardTab({ part: 'insights' })}</>}
         {activeTab === 'agency' && isAgent && <AgencySection data={agency} reload={reloadAgency} fallbackPhoto={user?.avatarLarge || user?.avatar} />}
         {activeTab === 'documents' && <><PrivacyNote>{t(user?.role === 'ARTIST' ? 'manage.privateDocumentsArtist' : 'manage.privateDocuments')}</PrivacyNote>{renderDocumentsTab()}</>}
       </div>

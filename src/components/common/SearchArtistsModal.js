@@ -550,6 +550,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
         <OverlayPortal>
           <ViewProfileScreen
             profile={viewingProfile}
+            from="search"
             onClose={() => setViewingProfile(null)}
           />
         </OverlayPortal>

@@ -233,6 +233,7 @@ const RepresentedArtistsScreen = ({ onClose, onSwitchTab, onOpenPremium }) => {
     return (
       <ViewProfileScreen
         profile={fullProfileData}
+        from="network"
         onClose={() => setViewingProfile(null)}
       />
     );
