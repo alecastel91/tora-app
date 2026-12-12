@@ -25,7 +25,6 @@ import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters, isNearElsewhere } from '../../utils/describedSearch';
 import { parseQuickSearch, mergeList } from '../../utils/quickSearch';
-import { isSubmitEnter } from '../../utils/keyboard';
 import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
@@ -325,7 +324,22 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   };
 
   // Enter: a name searches as typed; a description is read into filters first.
-  const onQueryKey = (e) => { if (isSubmitEnter(e)) submitQuery(); };
+  // A form, not a keydown: on iPhone, Return with an autocorrection pending
+  // ("january" → "January") comes as a composing keydown and was dropped.
+  const onQuerySubmit = (e) => { e.preventDefault(); submitQuery(); };
+  const searchBox = (
+    <form role="search" onSubmit={onQuerySubmit} className="min-w-0 flex-1">
+      <input
+        type="text"
+        enterKeyHint="search"
+        placeholder={t('search.askPlaceholder')}
+        maxLength={200}
+        value={searchQuery}
+        onChange={(e) => onQueryChange(e.target.value)}
+        className="h-11 w-full rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
+      />
+    </form>
+  );
   const submitQuery = () => {
     const text = searchQuery.trim();
     if (!isDescription(text)) {
@@ -374,6 +388,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       if (filtersChanged()) { setAsk(null); return; }
       const code = error?.response?.data?.code;
       setAsk({ error: t(code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
+      setViewMode('list'); // the note shows under the list's search bar, not on the globe
       handleSearch(); // the words as a plain search, rather than nothing
     }
   };
@@ -681,15 +696,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
           {/* floating translucent search bar + icon-only filter button */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-3">
             <div className="pointer-events-auto mx-auto flex max-w-[640px] items-center gap-2">
-              <input
-                type="text"
-                placeholder={t('search.askPlaceholder')}
-                maxLength={200}
-                value={searchQuery}
-                onChange={(e) => onQueryChange(e.target.value)}
-                onKeyDown={onQueryKey}
-                className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
-              />
+              {searchBox}
               <button
                 onClick={openFilters}
                 aria-label={t('search.filters')}
@@ -724,15 +731,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       <div className="search-header mb-4">
         {/* Search bar + icon-only filter button — identical to the globe view */}
         <div className="flex items-center gap-2">
-          <input
-            type="text"
-            placeholder={t('search.askPlaceholder')}
-            maxLength={200}
-            value={searchQuery}
-            onChange={(e) => onQueryChange(e.target.value)}
-            onKeyDown={onQueryKey}
-            className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-black/35 px-4 text-sm text-white placeholder-white/40 outline-none backdrop-blur-md focus:border-white/25"
-          />
+          {searchBox}
           <button
             onClick={openFilters}
             aria-label={t('search.filters')}
