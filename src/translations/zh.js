@@ -984,6 +984,7 @@ const zh = {
     onYearlyAlready: '你已订阅 Yearly',
     currentPlan: '当前方案',
     cancelAnytime: '随时可取消。价格以你的结算货币显示。',
+    webPriceNote: "在网页上付款比在手机应用中更便宜，因为应用内价格包含 App Store 或 Google Play 的佣金。",
     changeTiming: "差额将从已绑定的卡扣款，或存入你的账户余额并用于下一张账单。如需付款，你将在下一屏确认。",
     trial: "试用",
     paymentTimingToday: "今日首次付款{{amount}}，之后在每个续订日自动扣款。",

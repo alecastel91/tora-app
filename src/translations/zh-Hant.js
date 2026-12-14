@@ -984,6 +984,7 @@ const zhHant = {
     onYearlyAlready: "你已訂閱 Yearly",
     currentPlan: "當前方案",
     cancelAnytime: "隨時可取消。價格以你的結算貨幣顯示。",
+    webPriceNote: "在網頁上付款比在手機 App 中更便宜，因為 App 內的價格包含 App Store 或 Google Play 的抽成。",
     changeTiming: "差額會從已綁定的信用卡扣款，或存入你的帳戶餘額，供下一張帳單折抵。如需付款，你會在下一個畫面確認。",
     trial: "試用",
     paymentTimingToday: "今日首次付款{{amount}}，之後在每個續訂日自動扣款。",

@@ -1019,6 +1019,7 @@ const en = {
     onYearlyAlready: 'You\'re on Yearly',
     currentPlan: 'Current plan',
     cancelAnytime: 'Cancel anytime. Prices shown in your billing currency.',
+    webPriceNote: "Paying here on the web costs less than in the mobile app, where the price includes the App Store or Google Play commission.",
     changeTiming: "Any difference is charged to your card on file, or credited to your account balance and used on your next invoice. If a payment is needed, you confirm it on the next screen.",
     trial: "Trial",
     paymentTimingToday: "First payment of {{amount}} today, then automatically on each renewal date.",

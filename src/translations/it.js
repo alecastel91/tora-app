@@ -984,6 +984,7 @@ const it = {
     onYearlyAlready: 'Sei già su Yearly',
     currentPlan: 'Piano attuale',
     cancelAnytime: 'Disdici quando vuoi. Prezzi nella tua valuta di fatturazione.',
+    webPriceNote: "Pagare qui sul web costa meno che nell'app mobile, dove il prezzo include la commissione dell'App Store o di Google Play.",
     changeTiming: "L'eventuale differenza viene addebitata sulla carta registrata, oppure accreditata sul saldo del tuo account e usata nella prossima fattura. Se serve un pagamento, lo confermi nella schermata successiva.",
     trial: "Prova",
     paymentTimingToday: "Primo pagamento di {{amount}} oggi, poi automaticamente a ogni data di rinnovo.",

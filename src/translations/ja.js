@@ -984,6 +984,7 @@ const ja = {
     onYearlyAlready: 'Yearlyプランご利用中',
     currentPlan: '現在のプラン',
     cancelAnytime: 'いつでもキャンセル可能。価格はお客様の請求通貨で表示されます。',
+    webPriceNote: "ここ（Web）でのお支払いは、モバイルアプリより安くなります。モバイルアプリの価格には、App StoreまたはGoogle Playの手数料が含まれているためです。",
     changeTiming: "差額は登録済みのカードに請求されるか、アカウント残高に加算されて次回の請求に充当されます。お支払いが必要な場合は次の画面でご確認いただきます。",
     trial: "トライアル",
     paymentTimingToday: "初回のお支払い{{amount}}は本日、以降は各更新日に自動的に課金されます。",

@@ -984,6 +984,7 @@ const ko = {
     onYearlyAlready: 'Yearly 이용 중',
     currentPlan: '현재 플랜',
     cancelAnytime: '언제든지 해지할 수 있습니다. 가격은 결제 통화로 표시됩니다.',
+    webPriceNote: "여기 웹에서 결제하면 모바일 앱보다 저렴합니다. 모바일 앱 가격에는 App Store 또는 Google Play 수수료가 포함되어 있습니다.",
     changeTiming: "차액은 등록된 카드로 청구되거나, 계정 잔액으로 적립되어 다음 청구서에 사용됩니다. 결제가 필요한 경우 다음 화면에서 확인합니다.",
     trial: "체험",
     paymentTimingToday: "첫 결제 {{amount}}는 오늘, 이후 각 갱신일에 자동으로 청구됩니다.",

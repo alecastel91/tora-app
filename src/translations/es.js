@@ -984,6 +984,7 @@ const es = {
     onYearlyAlready: 'Ya tienes Yearly',
     currentPlan: 'Plan actual',
     cancelAnytime: 'Cancela cuando quieras. Precios en tu moneda de facturación.',
+    webPriceNote: "Pagar aquí en la web cuesta menos que en la app móvil, donde el precio incluye la comisión de la App Store o de Google Play.",
     changeTiming: "Cualquier diferencia se cobra en tu tarjeta registrada, o se abona al saldo de tu cuenta y se usa en tu próxima factura. Si hace falta un pago, lo confirmas en la siguiente pantalla.",
     trial: "Prueba",
     paymentTimingToday: "Primer pago de {{amount}} hoy; después, automáticamente en cada fecha de renovación.",

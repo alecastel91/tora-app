@@ -1684,6 +1684,9 @@ function App() {
               {gift.endsAt ? t('premium.giftKeep', { date: formatDay(gift.endsAt, t('dateFormat.locale'), 'long') }) : t('premium.giftKeepNoDate')}
             </p>
           );
+          // Web prices are lower than in the stores (their commission is in
+          // those). Said here on the web only, never inside the mobile app.
+          const webPriceNote = !appleBilled && <p className="premium-note">{t('premium.webPriceNote')}</p>;
           const hasMonthly = running === 'MONTHLY';
           const hasYearly = running === 'YEARLY';
           // Extras only where this profile can buy them (none on Yearly).
@@ -1769,6 +1772,7 @@ function App() {
               <div style={{ marginTop: '24px' }}>
                 {planNote}
                 <AgentPlanCard profile={user} currency={cur} planKind={planKind} runningTier={runningTier} locked={covered} onSelectPlan={handleSelectPlan} />
+                {webPriceNote}
               </div>
             ) : (() => {
               // Reflect the current plan: a Monthly subscriber sees Monthly as
@@ -1818,6 +1822,7 @@ function App() {
                 <p className="premium-note">
                   {t('premium.cancelAnytime')}
                 </p>
+                {webPriceNote}
               </>
               );
             })()}
