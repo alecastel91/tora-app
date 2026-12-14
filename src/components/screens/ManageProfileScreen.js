@@ -106,13 +106,15 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
     return () => { cancelled = true; };
   }, [user?.id]);
 
-  // Profile reach (views/likes/connections, 30d vs previous 30d)
+  // Profile reach (views/likes/connections, 30d vs previous 30d). The tier is a
+  // dependency: the server decides the Premium sections at fetch time, so an
+  // upgrade from the Insights button must refetch.
   useEffect(() => {
     if (!user?.id || user.role === 'AGENT') return; // not shown to agents
     apiService.getProfileReach(user.id)
       .then(setReach)
       .catch((err) => console.error('[ManageProfileScreen] reach fetch failed:', err));
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, user?.subscriptionTier]);
 
   // Sparkline scrubbing: tap/hover a day column to read its views count.
   const scrubSpark = (clientX) => {

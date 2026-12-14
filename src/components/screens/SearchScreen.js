@@ -388,6 +388,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       if (filtersChanged()) { setAsk(null); return; }
       const code = error?.response?.data?.code;
       setAsk({ error: t(code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
+      setGlobeSelection(null); // a hidden city would be re-applied by the next list/globe switch
       setViewMode('list'); // the note shows under the list's search bar, not on the globe
       handleSearch(); // the words as a plain search, rather than nothing
     }

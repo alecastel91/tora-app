@@ -27,6 +27,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [viewingProfile, setViewingProfile] = useState(null);
+  const [viewingFrom, setViewingFrom] = useState('search'); // Insights source: current agents count as network, not search
   const [sentRequestIds, setSentRequestIds] = useState(new Set());
   const [acceptedRequestIds, setAcceptedRequestIds] = useState(new Set());
   const [declinedRequestIds, setDeclinedRequestIds] = useState(new Set());
@@ -275,7 +276,8 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
     return name ? name.charAt(0).toUpperCase() : 'A';
   };
 
-  const handleCardClick = (agent) => {
+  const handleCardClick = (agent, from = 'search') => {
+    setViewingFrom(from);
     setViewingProfile(agent);
   };
 
@@ -629,7 +631,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   <div key={agent.id || index} className="artist-item" style={{ marginBottom: index < representingAgents.length - 1 ? '8px' : '0', gap: '10px' }}>
                     <div
                       className="artist-info clickable"
-                      onClick={() => handleCardClick(agent)}
+                      onClick={() => handleCardClick(agent, 'network')}
                     >
                       <div className="artist-avatar">
                         {agent.avatar ? (
@@ -827,7 +829,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
         <OverlayPortal>
           <ViewProfileScreen
             profile={viewingProfile}
-            from="search"
+            from={viewingFrom}
             onClose={() => setViewingProfile(null)}
           />
         </OverlayPortal>
