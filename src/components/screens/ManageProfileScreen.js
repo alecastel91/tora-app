@@ -20,6 +20,7 @@ import ViewerInsights, { Bars, StatTile } from '../common/ViewerInsights';
 import AgencySection from '../common/AgencySection';
 import useAgency, { agencyActionRows } from '../../hooks/useAgency';
 import { UserIcon } from '../../utils/icons';
+import { isPremiumViewer } from '../../utils/subscription';
 
 const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = () => {}, initialTab = null }) => {
   const { user, preferredCurrency, reloadProfileData } = useAppContext();
@@ -106,15 +107,21 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
     return () => { cancelled = true; };
   }, [user?.id]);
 
-  // Profile reach (views/likes/connections, 30d vs previous 30d). The tier is a
-  // dependency: the server decides the Premium sections at fetch time, so an
-  // upgrade from the Insights button must refetch.
+  // Profile reach (views/likes/connections, 30d vs previous 30d). The server
+  // decides the Premium sections at fetch time, so an upgrade, renewal or
+  // ended plan refetches; a failed refetch never keeps the other plan's view.
+  const premiumReach = isPremiumViewer(user);
   useEffect(() => {
     if (!user?.id || user.role === 'AGENT') return; // not shown to agents
+    let cancelled = false;
     apiService.getProfileReach(user.id)
-      .then(setReach)
-      .catch((err) => console.error('[ManageProfileScreen] reach fetch failed:', err));
-  }, [user?.id, user?.role, user?.subscriptionTier]);
+      .then((res) => { if (!cancelled) setReach(res); })
+      .catch((err) => {
+        console.error('[ManageProfileScreen] reach fetch failed:', err);
+        if (!cancelled) setReach(null);
+      });
+    return () => { cancelled = true; };
+  }, [user?.id, user?.role, premiumReach]);
 
   // Sparkline scrubbing: tap/hover a day column to read its views count.
   const scrubSpark = (clientX) => {

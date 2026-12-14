@@ -175,16 +175,31 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     return () => window.removeEventListener('resize', measure);
   }, [viewMode, viewingProfile]);
 
-  // Globe → list: the open city/country becomes the list filter. FREE members
-  // can only browse their own country, so for them the selection is dropped
-  // rather than tripping the upgrade alert.
+  // The one way into the list (view switch, or a search typed on the globe):
+  // the open city/country becomes the list filter, and the filters to use are
+  // returned. FREE members can only browse their own country, so for them the
+  // selection is dropped rather than tripping the upgrade alert. Read through
+  // a ref so a search answered after an await sees the globe as it is now.
+  const globeNow = useRef(null);
+  globeNow.current = { viewMode, globeSelection };
+  const toListView = (base, { keepPlace = true } = {}) => {
+    const { viewMode: mode, globeSelection: sel } = globeNow.current;
+    setGlobeSelection(null);
+    setViewMode('list');
+    if (!keepPlace || mode !== 'globe' || !sel || !hasGlobalSearch()) return base;
+    return sel.city
+      ? { ...base, cities: [sel.city], countries: [], zones: [] }
+      : { ...base, countries: [sel.country], cities: [], zones: [] };
+  };
   const switchView = (key) => {
-    if (key === 'list' && viewMode === 'globe' && globeSelection && hasGlobalSearch()) {
-      const next = globeSelection.city
-        ? { ...filters, cities: [globeSelection.city], countries: [], zones: [] }
-        : { ...filters, countries: [globeSelection.country], cities: [], zones: [] };
-      setFilters(next);
-      handleSearch(next);
+    if (key === 'list') {
+      const next = toListView(filters);
+      if (next !== filters) {
+        setFilters(next);
+        handleSearch(next);
+      }
+      setGlobeRestore(null);
+      return;
     }
     // List → globe with one city or country as the filter: the globe reopens
     // that place (closing its list clears the filter) and shows everyone again.
@@ -353,12 +368,10 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
   // "techno dj": genre and role words become chips on the spot (no AI, no
   // quota); what is left stays in the box as the text search.
   const runQuick = ({ roles, genres, text }) => {
-    const next = { ...filters, roles: mergeList(filters.roles, roles), genres: mergeList(filters.genres, genres) };
+    const next = toListView({ ...filters, roles: mergeList(filters.roles, roles), genres: mergeList(filters.genres, genres) });
     lastQuery.current = text; // the live search must not re-run the words
     setSearchQuery(text);
     setFilters(next);
-    setGlobeSelection(null);
-    setViewMode('list');
     handleSearch(next, text);
   };
   const runAsk = async (text) => {
@@ -380,17 +393,18 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
       setFilters(next);
       filtersOnOpen.current = next; // the sheet still open: its X keeps the answer, not what it replaced
       setAsk({ unmatched: unmatched || [], placeLocked });
-      setGlobeSelection(null);
-      setViewMode('list');
+      toListView(next, { keepPlace: false }); // the description decides the place, not the globe
       handleSearch(next, name);
     } catch (error) {
       if (stale()) return;
       if (filtersChanged()) { setAsk(null); return; }
       const code = error?.response?.data?.code;
       setAsk({ error: t(code === 'SEARCH_ASK_LIMIT' ? 'search.askLimit' : 'search.askFailed') });
-      setGlobeSelection(null); // a hidden city would be re-applied by the next list/globe switch
-      setViewMode('list'); // the note shows under the list's search bar, not on the globe
-      handleSearch(); // the words as a plain search, rather than nothing
+      // The words as a plain search, rather than nothing, within the open globe
+      // place; the note shows under the list's search bar, not on the globe.
+      const next = toListView(filters);
+      setFilters(next);
+      handleSearch(next);
     }
   };
   // One removable chip per active filter: what a description was read into is
