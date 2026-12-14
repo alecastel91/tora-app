@@ -4,9 +4,11 @@ import { appAlert } from '../../utils/dialogs';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { serverErrorText } from '../../utils/errors';
 
-// The booking page's header photo, picked on the offer form. The image is
-// downscaled here and re-normalized by the server, like a News post image.
-const EventPhotoPicker = ({ value, onChange, disabled = false }) => {
+// The booker's event photo on the booking page — usually the flyer, which
+// rarely exists when the offer is sent. The image is downscaled here and
+// re-normalized by the server, like a News post image. Until one is added
+// the page shows the counterpart's profile photo.
+const EventPhotoPicker = ({ hasPhoto, onPick, onRemove, busy = false }) => {
   const { t } = useLanguage();
   const inputRef = useRef(null);
 
@@ -15,36 +17,37 @@ const EventPhotoPicker = ({ value, onChange, disabled = false }) => {
     e.target.value = '';
     if (!file) return;
     try {
-      onChange(await downscaleImageToDataUrl(file, { maxDimension: 1280, quality: 0.82 }));
+      await onPick(await downscaleImageToDataUrl(file, { maxDimension: 1280, quality: 0.82 }));
+    } catch (err) {
+      appAlert(serverErrorText(err, t, t('bookings.eventPhotoFailed')));
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await onRemove();
     } catch (err) {
       appAlert(serverErrorText(err, t, t('bookings.eventPhotoFailed')));
     }
   };
 
   return (
-    <div className="event-photo-picker">
+    <div className="event-photo-row">
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
-      {value ? (
-        <div className="event-photo-preview">
-          <img src={value} alt="" />
-          <div className="event-photo-preview-actions">
-            <button type="button" className="btn btn-outline btn-sm" disabled={disabled} onClick={() => inputRef.current?.click()}>
-              {t('bookings.changeEventPhoto')}
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" disabled={disabled} onClick={() => onChange(null)}>
-              {t('bookings.removeEventPhoto')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="event-photo-empty" disabled={disabled} onClick={() => inputRef.current?.click()}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="m21 17-5-5-8 7" />
-          </svg>
-          <span>{t('bookings.addEventPhoto')}</span>
-          <small>{t('bookings.eventPhotoHint')}</small>
+      <div className="min-w-0 flex-1">
+        <p className="event-photo-row-title">{t('bookings.eventPhoto')}</p>
+        <p className="event-photo-row-hint">{t(hasPhoto ? 'bookings.eventPhotoHint' : 'bookings.eventPhotoLater')}</p>
+      </div>
+      <div className="event-photo-row-actions">
+        <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {t(hasPhoto ? 'bookings.changeEventPhoto' : 'bookings.addEventPhoto')}
         </button>
-      )}
+        {hasPhoto && (
+          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={remove}>
+            {t('bookings.removeEventPhoto')}
+          </button>
+        )}
+      </div>
     </div>
   );
 };

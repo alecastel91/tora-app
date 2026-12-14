@@ -13,7 +13,6 @@ import CitySearch from './CitySearch';
 import TimeField from './TimeField';
 import VenueSearch from './VenueSearch';
 import { countriesByZone } from '../../data/profiles';
-import EventPhotoPicker from './EventPhotoPicker';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import { CloseIcon } from '../../utils/icons';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -40,9 +39,6 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
   // so the CitySearch input — which reads city/country only on mount —
   // remounts and reflects the new value.
   const [geoPrefillKey, setGeoPrefillKey] = useState(0);
-  const [eventImage, setEventImage] = useState(null); // data URL for the booking page header
-  // A photo picked for one offer must not carry over to the next recipient.
-  useEffect(() => { if (!isOpen) setEventImage(null); }, [isOpen]);
   // The rooms the venue listed (Edit profile → rooms): its own for a venue,
   // the picked TORA venue's for a promoter. Picking one fills stage + capacity.
   const [pickedVenueRooms, setPickedVenueRooms] = useState(null);
@@ -395,7 +391,6 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
         initiatorProfileId: currentUser.id,
         recipientProfileId: recipientProfile.id,
         eventName: formData.eventName,
-        eventImage: eventImage || undefined,
         venueName: formData.venueName || recipientProfile.name,
         zone: formData.zone || zoneOf(formData.country),
         country: formData.country,
@@ -448,7 +443,6 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
       }
 
       // Reset form
-      setEventImage(null);
       setFormData({
         eventName: '',
         venueName: '',
@@ -593,11 +587,6 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
                 placeholder={t('offer.eventNamePlaceholder')}
                 className="form-input"
               />
-            </div>
-
-            <div className="form-group">
-              <label>{t('bookings.eventPhoto')}</label>
-              <EventPhotoPicker value={eventImage} onChange={setEventImage} disabled={loading} />
             </div>
 
             <div className="form-group" data-field="venueName">

@@ -35,6 +35,7 @@ import { roleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { tabFor, dealDayKey } from '../desktop/dealRow';
 import { serverErrorText } from '../../utils/errors';
+import EventPhotoPicker from '../common/EventPhotoPicker';
 
 function validatePaymentProof(file, t) {
   if (!file) return t('bookings.proofRequired');
@@ -310,6 +311,18 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       const refusal = { OWN_OFFER_PENDING: 'bookings.handOwnOffer', CONTRACT_IN_PROGRESS: 'bookings.handContractOpen', NOT_ACTIVE_AGENT: 'bookings.handAgentUnavailable', AGENT_UNAVAILABLE: 'bookings.handAgentUnavailable', ALREADY_AGENT_LED: 'bookings.handAlreadyLed' }[err.code];
       appAlert(t(refusal || 'bookings.handFailed', { name }));
       if (refusal) fetchDeals();
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  // Errors reach EventPhotoPicker, which shows them.
+  const handleEventImage = async (deal, image) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const { deal: updated } = await apiService.setEventImage(deal.id, currentUser.id, image);
+      setDeals((prev) => prev.map((d) => (d.id === updated.id ? { ...d, eventImage: updated.eventImage } : d)));
     } finally {
       setActionBusy(false);
     }
@@ -1439,6 +1452,15 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               {subLines.map((line) => <p key={line} className="party-via-agent">{line}</p>)}
             </div>
           </div>
+
+          {deal.venue?.id === currentUser.id && !['DECLINED', 'CANCELLED'].includes(deal.status) && (
+            <EventPhotoPicker
+              hasPhoto={!!deal.eventImage}
+              busy={actionBusy}
+              onPick={(image) => handleEventImage(deal, image)}
+              onRemove={() => handleEventImage(deal, null)}
+            />
+          )}
 
           {deal.eventVenueStatus === 'PENDING' && (
             <p className="m-0 text-[12px] leading-relaxed text-white/45">{t('bookings.awaitingVenueHint')}</p>

@@ -1745,6 +1745,16 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // The booker's event photo (the flyer): an uploaded data URL, or null to remove it.
+  async setEventImage(dealId, profileId, image) {
+    const response = await fetch(`${API_URL}/deals/${dealId}/event-image`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ profileId, image }),
+    });
+    return this.handleResponse(response);
+  }
+
   async resetDocument(dealId, profileId, documentType) {
     const response = await fetch(`${API_URL}/deals/${dealId}/reset-document`, {
       method: 'PUT',
