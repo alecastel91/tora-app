@@ -3167,7 +3167,7 @@ const pt = {
     storyGuideSub: "Dois stickers no Instagram transformam seu story em um link para sua página.",
     storyGuideCopied: "Seu link foi copiado",
     storyGuideLinkTitle: "Adicione um sticker de Link",
-    storyGuideLinkBody: "No seu story, toque no ícone de stickers, escolha Link e cole. Coloque-o sobre o quadro rosa com seu link.",
+    storyGuideLinkBody: "No seu story, toque no ícone de stickers, escolha Link e cole o link. Posicione o sticker sobre o quadro rosa com seu link.",
     storyGuideTagTitle: "Marque @tora.hub",
     storyGuideTagBody: "Adicione um sticker de Menção e digite @tora.hub, para que a gente veja seu story e possa compartilhá-lo.",
     storyGuideOpen: "Continuar para o Instagram",

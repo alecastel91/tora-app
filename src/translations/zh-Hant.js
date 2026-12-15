@@ -3167,7 +3167,7 @@ const zhHant = {
     storyGuideSub: "在 Instagram 加上兩個貼圖，你的限時動態就能連到你的頁面。",
     storyGuideCopied: "連結已複製",
     storyGuideLinkTitle: "加入「連結」貼圖",
-    storyGuideLinkBody: "在限時動態中點選貼圖圖示，選擇「連結」並貼上，再把它放在寫著你連結的粉紅色框上。",
+    storyGuideLinkBody: "在限時動態中點選貼圖圖示，選擇「連結」並貼上連結，再將貼圖放在顯示你的連結的粉紅色框上。",
     storyGuideTagTitle: "標註 @tora.hub",
     storyGuideTagBody: "加入「提及」貼圖並輸入 @tora.hub，我們就能看到你的限時動態並分享出去。",
     storyGuideOpen: "前往 Instagram",
