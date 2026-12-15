@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import EditProfileScreen from './EditProfileScreen';
 import VerificationModal from '../common/VerificationModal';
 import PublicPageCard from '../common/PublicPageCard';
+import { roleLabel } from '../../utils/roles';
 
 /* Pre-launch profile-only access: the whole app for these members until
    launch. Three steps that make their public page worth sharing — complete,
@@ -26,7 +27,7 @@ const Step = ({ n, done, title, body, action }) => (
 );
 
 const ProfileOnlyHome = ({ onSignOut }) => {
-  const { user } = useAppContext();
+  const { user, userProfiles, switchProfile } = useAppContext();
   const { t } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -51,7 +52,23 @@ const ProfileOnlyHome = ({ onSignOut }) => {
       </header>
 
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-4 pb-16 pt-6">
-        <p className="m-0 text-[11px] uppercase tracking-[0.16em] text-white/45">{user?.name}</p>
+        {/* One page per profile: a second role is completed, verified and published on its own. */}
+        {userProfiles.length > 1 ? (
+          <div className="flex flex-wrap gap-2">
+            {userProfiles.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => { setPage(null); switchProfile(p.id); }}
+                className={`cursor-pointer rounded-full border px-3 py-1.5 text-[12px] ${p.id === user?.id ? 'border-white bg-white font-semibold text-black' : 'border-white/20 bg-transparent text-white/70 hover:text-white'}`}
+              >
+                {p.name} · {roleLabel(p.role, t)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="m-0 text-[11px] uppercase tracking-[0.16em] text-white/45">{user?.name}</p>
+        )}
         <h1 className="m-0 text-[30px] font-bold leading-tight">{t('profileOnly.title')}</h1>
         <p className="m-0 mb-3 text-[14.5px] leading-relaxed text-white/70">{t('profileOnly.intro')}</p>
 
@@ -87,7 +104,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           )}
         />
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
-        {verified && <div ref={pageCardRef}><PublicPageCard profile={user} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
+        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
 
         <p className="m-0 mt-4 text-[12.5px] leading-relaxed text-white/45">{t('profileOnly.launchNote')}</p>
       </main>
