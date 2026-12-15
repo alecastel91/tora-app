@@ -133,7 +133,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
 
       {step === 'choose' && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm leading-relaxed text-white/70 m-0">{t('verify.agentIntro')}</p>
+          <p className="text-sm leading-relaxed text-white/70 m-0">{t(profileOnly ? 'verify.agentIntroBeforeLaunch' : 'verify.agentIntro')}</p>
 
           <button
             type="button"

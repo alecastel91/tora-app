@@ -116,7 +116,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false })
           <button type="button" onClick={markIgDone} aria-label={t('artistPage.igStepDone')} className="public-page-check" />
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-semibold text-white">{t('artistPage.igStepTitle')}</span>
-            <span className="mt-0.5 block text-[12px] text-white/50">{t('artistPage.igStepBody')}</span>
+            <span className="mt-0.5 block text-[12px] text-white/50">{t(profile?.role === 'PROMOTER' || profile?.role === 'VENUE' ? 'artistPage.igStepBodyHost' : 'artistPage.igStepBody')}</span>
           </span>
         </div>
       )}
