@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import OverlayPortal from './OverlayPortal';
 import { showToast } from '../../utils/toast';
@@ -28,11 +28,38 @@ const MAIL = 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1
 export const SHARE_GLYPH = 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13';
 export const ShareGlyph = () => <Glyph d={SHARE_GLYPH} stroke />;
 
+// Instagram only makes a story clickable through its own Link sticker, which
+// the member adds by hand: the guide says how before Instagram opens.
+const GUIDE_OFF = 'tora:story-guide-off';
+const guideOff = () => { try { return localStorage.getItem(GUIDE_OFF) === '1'; } catch { return false; } };
+
+const GuideStep = ({ n, title, children }) => (
+  <div className="grid grid-cols-[28px_1fr] items-start gap-3 rounded-xl border border-white/10 bg-[#0c0c10] p-3">
+    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-semibold ${n ? 'border border-white/20 text-white/80' : 'bg-[#00C875] text-black'}`}>{n || '✓'}</span>
+    <span className="min-w-0">
+      <span className="block text-sm font-semibold text-white">{title}</span>
+      {children}
+    </span>
+  </div>
+);
+
 const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
   const { t } = useLanguage();
   const [version] = useState(() => Date.parse(updatedAt) || Date.now());
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
+  const [guide, setGuide] = useState(false);
+  const [hideGuide, setHideGuide] = useState(false);
+  // The story image, fetched while the guide is read so the share opens at once.
+  const prefetched = useRef({});
+  const fetchCard = (kind) => {
+    if (!prefetched.current[kind]) {
+      prefetched.current[kind] = fetch(cardUrl(site, slug, kind, version))
+        .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.blob(); });
+      prefetched.current[kind].catch(() => { delete prefetched.current[kind]; });
+    }
+    return prefetched.current[kind];
+  };
   const text = t('artistPage.shareMyText');
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -46,9 +73,7 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
     // tap) so it is one paste into the Link sticker.
     const linkCopied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
     try {
-      const res = await fetch(cardUrl(site, slug, kind, version));
-      if (!res.ok) throw new Error(String(res.status));
-      const file = new File([await res.blob()], `${slug}-tora-${kind}.png`, { type: 'image/png' });
+      const file = new File([await fetchCard(kind)], `${slug}-tora-${kind}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] }).catch(() => {});
         if (linkCopied) setNote(t('artistPage.linkReady'));
@@ -65,6 +90,20 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
     } finally {
       setBusy(null);
     }
+  };
+
+  // Story: the guide first (link copied inside this tap), then the share.
+  const pickImage = (kind) => {
+    if (kind !== 'story' || guideOff()) return shareImage(kind);
+    navigator.clipboard?.writeText(url).catch(() => {});
+    fetchCard('story');
+    setNote(null);
+    setGuide(true);
+  };
+  const shareStory = () => {
+    if (hideGuide) { try { localStorage.setItem(GUIDE_OFF, '1'); } catch { /* private mode */ } }
+    setGuide(false);
+    shareImage('story');
   };
 
   const copy = async () => {
@@ -90,13 +129,38 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
   return (
     <OverlayPortal>
       <div className="message-modal-overlay" onClick={onClose}>
+        {guide ? (
+        <div className="message-modal-bottom public-share-sheet" role="dialog" aria-label={t('artistPage.storyGuideTitle')} onClick={(e) => e.stopPropagation()}>
+          <h2 className="m-0 font-[family-name:var(--font-space-grotesk)] text-[22px] font-bold text-white">{t('artistPage.storyGuideTitle')}</h2>
+          <p className="m-0 mt-1 text-[13px] leading-relaxed text-white/55">{t('artistPage.storyGuideSub')}</p>
+          <div className="mt-4 grid gap-2.5">
+            <GuideStep title={t('artistPage.storyGuideCopied')}>
+              <span className="mt-0.5 block break-all text-[12.5px] text-infrared">{url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+            </GuideStep>
+            <GuideStep n={2} title={t('artistPage.storyGuideLinkTitle')}>
+              <span className="mt-0.5 block text-[12.5px] leading-relaxed text-white/55">{t('artistPage.storyGuideLinkBody')}</span>
+            </GuideStep>
+            <GuideStep n={3} title={t('artistPage.storyGuideTagTitle')}>
+              <span className="mt-0.5 block text-[12.5px] leading-relaxed text-white/55">{t('artistPage.storyGuideTagBody')}</span>
+            </GuideStep>
+          </div>
+          <button type="button" onClick={shareStory} className="btn btn-primary mt-5 w-full">{t('artistPage.storyGuideOpen')}</button>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-white/55">
+              <input type="checkbox" checked={hideGuide} onChange={(e) => setHideGuide(e.target.checked)} />
+              {t('artistPage.storyGuideDontShow')}
+            </label>
+            <button type="button" onClick={() => setGuide(false)} className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-white/55 hover:text-white">{t('common.back')}</button>
+          </div>
+        </div>
+        ) : (
         <div className="message-modal-bottom public-share-sheet" role="dialog" aria-label={t('artistPage.shareYourPage')} onClick={(e) => e.stopPropagation()}>
           <h2 className="m-0 font-[family-name:var(--font-space-grotesk)] text-[22px] font-bold text-white">{t('artistPage.shareYourPage')}</h2>
           <p className="m-0 mt-1 text-[13px] leading-relaxed text-white/55">{t('artistPage.shareYourPageSub')}</p>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             {['story', 'post'].map((kind) => (
-              <button key={kind} type="button" onClick={() => shareImage(kind)} disabled={busy !== null}
+              <button key={kind} type="button" onClick={() => pickImage(kind)} disabled={busy !== null}
                 className="flex cursor-pointer flex-col items-stretch gap-2 border-0 bg-transparent p-0 text-left disabled:opacity-60">
                 <span className="flex h-[190px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#15151b]">
                   <img src={cardUrl(site, slug, kind, version)} alt="" loading="lazy" className={`block h-full object-cover ${kind === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`} />
@@ -134,6 +198,7 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
             <button type="button" className="btn btn-outline btn-modal-cancel" onClick={onClose}>{t('common.close')}</button>
           </div>
         </div>
+        )}
       </div>
     </OverlayPortal>
   );
