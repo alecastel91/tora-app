@@ -3,7 +3,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import EditProfileScreen from './EditProfileScreen';
 import VerificationModal from '../common/VerificationModal';
-import PublicPageCard from '../common/PublicPageCard';
+import PublicPageCard, { StoryInvite } from '../common/PublicPageCard';
 import { roleLabel } from '../../utils/roles';
 
 /* Pre-launch profile-only access: the whole app for these members until
@@ -71,6 +71,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         )}
         <h1 className="m-0 text-[30px] font-bold leading-tight">{t('profileOnly.title')}</h1>
         <p className="m-0 mb-3 text-[14.5px] leading-relaxed text-white/70">{t('profileOnly.intro')}</p>
+        {verified && page?.enabled && <StoryInvite key={user.id} profile={user} slug={page.slug} />}
 
         <Step
           n={1}
@@ -104,7 +105,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           )}
         />
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
-        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
+        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
 
         <p className="m-0 mt-4 text-[12.5px] leading-relaxed text-white/45">{t('profileOnly.launchNote')}</p>
       </main>

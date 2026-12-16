@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
-import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl } from './PublicPageCard';
+import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, readStoryShared } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
 import { serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
@@ -296,6 +296,7 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
   const [slug, setSlug] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [liveMoment, setLiveMoment] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -313,6 +314,15 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
     setError(null);
     try {
       const next = await apiService.updatePublicPage(profileId, changes);
+      // The member's own first publish: the moment to ask for a story. Not
+      // when an agent publishes for their artist — the story is the artist's.
+      const seenKey = `tora:page-live-moment:${profileId}`;
+      let seen = true;
+      try { seen = localStorage.getItem(seenKey) === '1'; } catch { /* private mode */ }
+      if (next.enabled && !state.enabled && !managed && PUBLIC_SITE_REACHABLE && !seen && !readStoryShared(profileId)) {
+        try { localStorage.setItem(seenKey, '1'); } catch { /* private mode */ }
+        setLiveMoment(true);
+      }
       setState(next);
       setSlug(next.slug || '');
       window.dispatchEvent(new CustomEvent(PUBLIC_PAGE_CHANGED, { detail: { profileId, state: next } }));
@@ -379,6 +389,7 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
           <p className="m-0 text-[12px] text-white/50">{t('artistPage.betaNoPublicSite')}</p>
         ))}
       </div>
+      {liveMoment && <PageLiveMoment profile={{ id: profileId }} slug={state.slug} onClose={() => setLiveMoment(false)} />}
     </div>
   );
 };

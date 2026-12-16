@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import OverlayPortal from './OverlayPortal';
 import { showToast } from '../../utils/toast';
@@ -10,7 +10,7 @@ import { showToast } from '../../utils/toast';
 // The cards are fetched cross-origin; the apex redirects to www, so ask www directly.
 // ?v=me: the artist's own share, so the card says "Find me on TORA". ?t= is the
 // profile's last save: a new URL after every save, so no cache serves an old card.
-const cardUrl = (site, slug, kind, version) => `${site.replace('://torahub.io', '://www.torahub.io')}/p/${slug}/card/${kind}?v=me&t=${version}`;
+export const cardUrl = (site, slug, kind, version) => `${site.replace('://torahub.io', '://www.torahub.io')}/p/${slug}/card/${kind}?v=me&t=${version}`;
 
 const Glyph = ({ d, stroke }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"
@@ -43,12 +43,15 @@ const GuideStep = ({ n, title, children }) => (
   </div>
 );
 
-const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
+/* storyFirst: opened from a "Share to your story" button, so the sheet starts on
+   the story guide (the caller copied the link inside its tap). onStoryShared
+   fires when the member heads to Instagram with the story image. */
+const PublicShareSheet = ({ site, slug, url, updatedAt, onClose, storyFirst = false, onStoryShared }) => {
   const { t } = useLanguage();
   const [version] = useState(() => Date.parse(updatedAt) || Date.now());
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
-  const [guide, setGuide] = useState(false);
+  const [guide, setGuide] = useState(() => storyFirst && !guideOff());
   const [hideGuide, setHideGuide] = useState(false);
   // The story image, fetched while the guide is read so the share opens at once.
   const prefetched = useRef({});
@@ -60,6 +63,10 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
     }
     return prefetched.current[kind];
   };
+  useEffect(() => {
+    if (storyFirst) fetchCard('story');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const text = t('artistPage.shareMyText');
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -67,6 +74,7 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose }) => {
   // shared; downloaded elsewhere.
   const shareImage = async (kind) => {
     if (busy) return;
+    if (kind === 'story') onStoryShared?.();
     setBusy(kind);
     setNote(null);
     // Instagram can't take a link with the image: copy it now (still inside the
