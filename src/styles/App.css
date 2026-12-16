@@ -13579,10 +13579,14 @@ input[type="radio"] {
 
 /* "Share to your story": the invite card on a live page, and the full-screen
    moment right after publishing. The share sheet opens above the moment. */
-.story-invite { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px 16px; align-items: center; padding: 16px; border-radius: 20px; border: 1px solid rgba(224,40,90,0.5); background: linear-gradient(160deg, #2a0b16 0%, #101015 60%); }
-/* No card image (the website could not render it): the text takes the full width. */
-.story-invite:not(:has(.story-invite-card)) { grid-template-columns: minmax(0, 1fr); }
-.story-invite-card { display: block; width: 88px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #15151b; }
+.story-invite { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 52px 10px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: #101015; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s; }
+/* ✕ on the quiet rows (story invite, Instagram bio step): members can say no. */
+.row-dismiss { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: rgba(255,255,255,0.4); font-size: 13px; cursor: pointer; }
+.row-dismiss:hover { color: #fff; background: rgba(255,255,255,0.08); }
+.story-invite:focus-visible, .row-dismiss:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.row-dismiss-top { position: static; transform: none; flex-shrink: 0; margin: -12px -12px 0 0; }
+.story-invite:hover { border-color: rgba(224,40,90,0.45); }
+.story-invite-card { display: block; width: 36px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: #15151b; flex-shrink: 0; }
 .page-live-moment { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: env(safe-area-inset-top) max(22px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(22px, env(safe-area-inset-left)); background: radial-gradient(120% 60% at 50% 0%, #3a0d1c 0%, #0a0a0d 55%, #000 100%); }
 .page-live-body { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 420px; min-height: 100%; margin: 0 auto; }
 .page-live-moment h2, .story-invite-title { text-wrap: balance; word-break: auto-phrase; }
@@ -13640,6 +13644,8 @@ input[type="radio"] {
 
 /* Stats in a rounded card, Badges pill on the right (mock-up) */
 .poster-stats { gap: 18px; padding: 10px 12px 10px 14px; margin: 8px 0 18px; border: 1px solid #22222b; border-radius: 12px; background: #101015; }
+/* Narrow phones with long labels (JA/KO stats): tighter gaps keep the badges pill inside the card. */
+@media (max-width: 380px) { .poster-stats { gap: 10px; } }
 .poster-stat { min-height: 0; }
 
 /* Section titles: small grey uppercase (mock-up), everywhere on profiles */

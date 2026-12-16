@@ -41,7 +41,7 @@ const ProfileBadges = ({ badges, onOpenHub }) => {
           type="button"
           aria-label={t('badges.sectionTitle')}
           onClick={(e) => { e.stopPropagation(); if (onOpenHub) onOpenHub(); else setOpen(true); }}
-          className="profile-badges-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-[#0c0c11] px-3 py-1.5 text-white/70 transition-colors hover:border-white/30 hover:text-white [&_svg]:h-3.5 [&_svg]:w-3.5"
+          className="profile-badges-pill flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#0c0c11] px-3 py-1.5 text-white/70 transition-colors hover:border-white/30 hover:text-white [&_svg]:h-3.5 [&_svg]:w-3.5"
         >
           <ShieldIcon />
           <span className="text-[10px] font-tech uppercase tracking-[0.15em]">

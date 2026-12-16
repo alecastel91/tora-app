@@ -19,8 +19,17 @@ export const PUBLIC_PAGE_CHANGED = 'tora:public-page-changed';
 const readFlag = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 const saveFlag = (key) => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } };
 
-const igStepKey = (profileId) => `tora:ig-bio-step:${profileId}`;
+const IG_STEP = 'tora:ig-bio-step';
+const igStepKey = (profileId) => `${IG_STEP}:${profileId}`;
 const readIgStep = (profileId) => readFlag(igStepKey(profileId));
+
+// A row is about to go: hand focus to the next control, so keyboard users
+// keep their place instead of landing back at the top of the page.
+const focusAfter = (row) => {
+  const next = [...document.querySelectorAll('button, a[href], input, select, textarea')]
+    .find((el) => !row.contains(el) && el.offsetParent !== null && (row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+  requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+};
 
 /* A member's own profile, any role: is my public page live, my link (one
    tap copies it), and the one step that makes the page work — putting the
@@ -30,6 +39,9 @@ const readIgStep = (profileId) => readFlag(igStepKey(profileId));
 // live page invites one story until the member has shared it.
 const STORY_SHARED = 'tora:story-shared';
 export const readStoryShared = (profileId) => readFlag(`${STORY_SHARED}:${profileId}`);
+// Declined with ✕: the invite goes, but it doesn't count as shared.
+const STORY_OFF = 'tora:story-invite-off';
+const storyInviteHidden = (profileId) => readStoryShared(profileId) || readFlag(`${STORY_OFF}:${profileId}`);
 // The publish moment shows once per profile.
 export const readLiveMomentSeen = (profileId) => readFlag(`tora:page-live-moment:${profileId}`);
 export const markLiveMomentSeen = (profileId) => saveFlag(`tora:page-live-moment:${profileId}`);
@@ -39,13 +51,15 @@ export const markLiveMomentSeen = (profileId) => saveFlag(`tora:page-live-moment
 // while the member is still in it. The ref keeps it for this session when
 // storage can't. Card version: the profile's last save, else this mount, so
 // the preview and the shared image are the same file and a save makes a new one.
+const announceStoryDone = (profileId) => window.dispatchEvent(new CustomEvent(STORY_SHARED, { detail: { profileId } }));
+
 const useStoryShare = (profile, slug) => {
   const [sharing, setSharing] = useState(null);
   const shared = useRef(false);
   const [mounted] = useState(() => new Date().toISOString());
   const stamp = profile?.updatedAt || mounted;
   const url = publicPageUrl(slug);
-  const announce = () => window.dispatchEvent(new CustomEvent(STORY_SHARED, { detail: { profileId: profile?.id } }));
+  const announce = () => announceStoryDone(profile?.id);
   useEffect(() => () => { if (shared.current) announce(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // storyFirst: the "Share to your story" buttons. Instagram can't take the
   // link with the image, so it is copied inside the tap.
@@ -69,26 +83,36 @@ const useStoryShare = (profile, slug) => {
 
 export const StoryInvite = ({ profile, slug }) => {
   const { t } = useLanguage();
-  const [shared, setShared] = useState(() => readStoryShared(profile?.id));
+  const [hidden, setHidden] = useState(() => storyInviteHidden(profile?.id));
   const [cardFailed, setCardFailed] = useState(false);
   const { open, sheet, cardSrc } = useStoryShare(profile, slug);
 
   useEffect(() => {
-    setShared(readStoryShared(profile?.id));
-    const onShared = (e) => { if (e.detail?.profileId === profile?.id) setShared(true); };
+    setHidden(storyInviteHidden(profile?.id));
+    const onShared = (e) => { if (e.detail?.profileId === profile?.id) setHidden(true); };
     window.addEventListener(STORY_SHARED, onShared);
     return () => window.removeEventListener(STORY_SHARED, onShared);
   }, [profile?.id]);
 
-  if (shared || !slug || !PUBLIC_SITE_REACHABLE) return null;
+  if (hidden || !slug || !PUBLIC_SITE_REACHABLE) return null;
+  // Not wanted: closed for good on this profile, everywhere it is shown.
+  const dismiss = (e) => {
+    focusAfter(e.currentTarget.parentElement);
+    saveFlag(`${STORY_OFF}:${profile.id}`);
+    announceStoryDone(profile.id);
+  };
+  // A quiet row, seen every day: the community message lives in the publish
+  // moment. The sheet and ✕ sit outside the row button so their clicks don't open it.
   return (
-    <div className="story-invite">
-      {!cardFailed && <img src={cardSrc} alt="" className="story-invite-card" onError={() => setCardFailed(true)} />}
-      <span className="min-w-0">
-        <span className="story-invite-title block font-[family-name:var(--font-space-grotesk)] text-[20px] font-bold leading-tight text-white">{t('artistPage.pageLiveTitle')}</span>
-        <span className="mt-2 block text-[13px] leading-relaxed text-white/70">{t('artistPage.pageLiveBody')}</span>
-      </span>
-      <button type="button" onClick={() => open(true)} className="btn btn-primary col-span-full w-full">{t('artistPage.pageLiveShare')}</button>
+    <div className="relative">
+      <button type="button" onClick={() => open(true)} className="story-invite">
+        {!cardFailed && <img src={cardSrc} alt="" className="story-invite-card" onError={() => setCardFailed(true)} />}
+        <span className="min-w-0 flex-1">
+          <span className="story-invite-title block text-[13.5px] font-semibold text-white">{t('artistPage.pageLiveTitle')}</span>
+          <span className="mt-0.5 block text-[12.5px] font-semibold text-infrared">{t('artistPage.pageLiveShare')}<span aria-hidden="true"> →</span></span>
+        </span>
+      </button>
+      <button type="button" onClick={dismiss} aria-label={t('verify.notNow')} title={t('verify.notNow')} className="row-dismiss">✕</button>
       {sheet()}
     </div>
   );
@@ -171,8 +195,13 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
       setState(e.detail.state);
       onState?.(e.detail.state);
     };
+    const onIgDone = (e) => { if (e.detail?.profileId === profile?.id) setIgDone(true); };
     window.addEventListener(PUBLIC_PAGE_CHANGED, onChanged);
-    return () => window.removeEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+    window.addEventListener(IG_STEP, onIgDone);
+    return () => {
+      window.removeEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+      window.removeEventListener(IG_STEP, onIgDone);
+    };
   }, [profile?.id, onState]);
 
   if (!state) return null;
@@ -186,9 +215,11 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
     }
   };
 
-  const markIgDone = () => {
+  // Done or declined (✕): the same for the step, on every card showing it.
+  const markIgDone = (e) => {
+    focusAfter(e.currentTarget.parentElement);
     saveFlag(igStepKey(profile.id));
-    setIgDone(true);
+    window.dispatchEvent(new CustomEvent(IG_STEP, { detail: { profileId: profile.id } }));
   };
 
   if (state.problem === 'VERIFICATION_REQUIRED') {
@@ -244,6 +275,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
             <span className="block text-[13.5px] font-semibold text-white">{t('artistPage.igStepTitle')}</span>
             <span className="mt-0.5 block text-[12px] text-white/50">{t(profile?.role === 'PROMOTER' || profile?.role === 'VENUE' ? 'artistPage.igStepBodyHost' : 'artistPage.igStepBody')}</span>
           </span>
+          <button type="button" onClick={markIgDone} aria-label={t('verify.notNow')} title={t('verify.notNow')} className="row-dismiss row-dismiss-top">✕</button>
         </div>
       )}
     </div>
