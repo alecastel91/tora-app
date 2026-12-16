@@ -45,7 +45,8 @@ const GuideStep = ({ n, title, children }) => (
 
 /* storyFirst: opened from a "Share to your story" button, so the sheet starts on
    the story guide (the caller copied the link inside its tap). onStoryShared
-   fires when the member heads to Instagram with the story image. */
+   fires once the story image has really gone out: shared, or saved where the
+   phone can't share files. Not on a cancelled share or a failed fetch. */
 const PublicShareSheet = ({ site, slug, url, updatedAt, onClose, storyFirst = false, onStoryShared }) => {
   const { t } = useLanguage();
   const [version] = useState(() => Date.parse(updatedAt) || Date.now());
@@ -74,7 +75,6 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose, storyFirst = fa
   // shared; downloaded elsewhere.
   const shareImage = async (kind) => {
     if (busy) return;
-    if (kind === 'story') onStoryShared?.();
     setBusy(kind);
     setNote(null);
     // Instagram can't take a link with the image: copy it now (still inside the
@@ -83,7 +83,8 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose, storyFirst = fa
     try {
       const file = new File([await fetchCard(kind)], `${slug}-tora-${kind}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] }).catch(() => {});
+        const sent = await navigator.share({ files: [file] }).then(() => true, () => false);
+        if (sent && kind === 'story') onStoryShared?.();
         if (linkCopied) setNote(t('artistPage.linkReady'));
       } else {
         const a = document.createElement('a');
@@ -91,6 +92,7 @@ const PublicShareSheet = ({ site, slug, url, updatedAt, onClose, storyFirst = fa
         a.download = file.name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        if (kind === 'story') onStoryShared?.();
         setNote(t('artistPage.imageSaved'));
       }
     } catch {

@@ -14,55 +14,64 @@ export const PUBLIC_SITE_REACHABLE = import.meta.env.VITE_TORA_ENV !== 'beta';
 // Fired by the public page settings after a save, with { profileId, state }.
 export const PUBLIC_PAGE_CHANGED = 'tora:public-page-changed';
 
+// Per-profile flags in localStorage. Private mode can't keep them: each one
+// then just comes back.
+const readFlag = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const saveFlag = (key) => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } };
+
 const igStepKey = (profileId) => `tora:ig-bio-step:${profileId}`;
-const readIgStep = (profileId) => { try { return localStorage.getItem(igStepKey(profileId)) === '1'; } catch { return false; } };
+const readIgStep = (profileId) => readFlag(igStepKey(profileId));
 
 /* A member's own profile, any role: is my public page live, my link (one
    tap copies it), and the one step that makes the page work — putting the
    link in the Instagram bio. Publishing itself lives in Edit profile → Public
    page; this card only offers it. */
 // "Share to your story": TORA grows when members bring their scene in, so a
-// live page invites one story until the member has headed to Instagram with it.
+// live page invites one story until the member has shared it.
 const STORY_SHARED = 'tora:story-shared';
-const storySharedKey = (profileId) => `${STORY_SHARED}:${profileId}`;
-export const readStoryShared = (profileId) => { try { return localStorage.getItem(storySharedKey(profileId)) === '1'; } catch { return false; } };
-const saveStoryShared = (profileId) => {
-  try { localStorage.setItem(storySharedKey(profileId), '1'); } catch { /* private mode: the invite just comes back */ }
-};
-// Separate from saving: the invite hides once the share sheet is closed, not
-// while the member is still in it.
-const announceStoryShared = (profileId) => window.dispatchEvent(new CustomEvent(STORY_SHARED, { detail: { profileId } }));
+export const readStoryShared = (profileId) => readFlag(`${STORY_SHARED}:${profileId}`);
+// The publish moment shows once per profile.
+export const readLiveMomentSeen = (profileId) => readFlag(`tora:page-live-moment:${profileId}`);
+export const markLiveMomentSeen = (profileId) => saveFlag(`tora:page-live-moment:${profileId}`);
 
-// The link is copied inside the tap (Instagram can't take it with the image),
-// then the share sheet opens on the story guide.
+// Every share sheet goes through here. A story shared in it is saved at once,
+// but announced (which hides the invites) only when the sheet closes, not
+// while the member is still in it. The ref keeps it for this session when
+// storage can't. Card version: the profile's last save, else this mount, so
+// the preview and the shared image are the same file and a save makes a new one.
 const useStoryShare = (profile, slug) => {
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(null);
   const shared = useRef(false);
+  const [mounted] = useState(() => new Date().toISOString());
+  const stamp = profile?.updatedAt || mounted;
   const url = publicPageUrl(slug);
-  const open = () => {
-    navigator.clipboard?.writeText(url).catch(() => {});
-    setSharing(true);
+  const announce = () => window.dispatchEvent(new CustomEvent(STORY_SHARED, { detail: { profileId: profile?.id } }));
+  useEffect(() => () => { if (shared.current) announce(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // storyFirst: the "Share to your story" buttons. Instagram can't take the
+  // link with the image, so it is copied inside the tap.
+  const open = (storyFirst) => {
+    if (storyFirst) navigator.clipboard?.writeText(url).catch(() => {});
+    setSharing({ storyFirst });
   };
-  const sheet = (onClose) => sharing && (
-    <PublicShareSheet site={PUBLIC_SITE} slug={slug} url={url} updatedAt={profile?.updatedAt} storyFirst
-      onStoryShared={() => { shared.current = true; saveStoryShared(profile.id); }}
-      onClose={() => { setSharing(false); if (shared.current) announceStoryShared(profile.id); onClose?.(); }} />
+  // Returns whether a story went out, so a caller can close behind it.
+  const close = () => {
+    setSharing(null);
+    if (shared.current) announce();
+    return shared.current;
+  };
+  const sheet = (onShared) => sharing && (
+    <PublicShareSheet site={PUBLIC_SITE} slug={slug} url={url} updatedAt={stamp} storyFirst={sharing.storyFirst}
+      onStoryShared={() => { shared.current = true; saveFlag(`${STORY_SHARED}:${profile.id}`); }}
+      onClose={() => { if (close()) onShared?.(); }} />
   );
-  return { open, sheet };
-};
-
-// One URL per mount (the profile's last save, else now): a new one after every
-// save, so no cache serves an old card, and no reload on every render.
-const useStoryCardSrc = (profile, slug) => {
-  const [version] = useState(() => Date.parse(profile?.updatedAt) || Date.now());
-  return cardUrl(PUBLIC_SITE, slug, 'story', version);
+  return { open, close, sharing: !!sharing, sheet, cardSrc: cardUrl(PUBLIC_SITE, slug, 'story', Date.parse(stamp)) };
 };
 
 export const StoryInvite = ({ profile, slug }) => {
   const { t } = useLanguage();
   const [shared, setShared] = useState(() => readStoryShared(profile?.id));
-  const { open, sheet } = useStoryShare(profile, slug);
-  const cardSrc = useStoryCardSrc(profile, slug);
+  const [cardFailed, setCardFailed] = useState(false);
+  const { open, sheet, cardSrc } = useStoryShare(profile, slug);
 
   useEffect(() => {
     setShared(readStoryShared(profile?.id));
@@ -74,30 +83,48 @@ export const StoryInvite = ({ profile, slug }) => {
   if (shared || !slug || !PUBLIC_SITE_REACHABLE) return null;
   return (
     <div className="story-invite">
-      <img src={cardSrc} alt="" className="story-invite-card" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+      {!cardFailed && <img src={cardSrc} alt="" className="story-invite-card" onError={() => setCardFailed(true)} />}
       <span className="min-w-0">
         <span className="story-invite-title block font-[family-name:var(--font-space-grotesk)] text-[20px] font-bold leading-tight text-white">{t('artistPage.pageLiveTitle')}</span>
         <span className="mt-2 block text-[13px] leading-relaxed text-white/70">{t('artistPage.pageLiveBody')}</span>
       </span>
-      <button type="button" onClick={open} className="btn btn-primary col-span-full w-full">{t('artistPage.pageLiveShare')}</button>
+      <button type="button" onClick={() => open(true)} className="btn btn-primary col-span-full w-full">{t('artistPage.pageLiveShare')}</button>
       {sheet()}
     </div>
   );
 };
 
 // The moment a member publishes their own page: once per profile, full screen.
+// Leaving the share sheet comes back here; a story shared there closes both.
 export const PageLiveMoment = ({ profile, slug, onClose }) => {
   const { t } = useLanguage();
-  const { open, sheet } = useStoryShare(profile, slug);
-  const cardSrc = useStoryCardSrc(profile, slug);
+  const { open, close, sharing, sheet, cardSrc } = useStoryShare(profile, slug);
+  const dialog = useRef(null);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.current?.querySelector('button')?.focus();
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (!sharing || close()) onClose();
+      } else if (e.key === 'Tab' && !sharing) {
+        // Keep focus inside the dialog, not in the editor behind it.
+        const items = [...(dialog.current?.querySelectorAll('button, a[href]') || [])];
+        const i = items.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i === items.length - 1 ? 0 : i + 1);
+        e.preventDefault();
+        items[next]?.focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  });
   return (
     <OverlayPortal>
-      <div className="page-live-moment" role="dialog" aria-label={t('artistPage.pageLiveTitle')}>
+      <div ref={dialog} className="page-live-moment" role="dialog" aria-modal="true" aria-label={t('artistPage.pageLiveTitle')}>
         <button type="button" onClick={onClose} aria-label={t('common.close')} className="page-live-close">✕</button>
         <div className="page-live-body">
         <span className="mt-14 inline-flex items-center gap-2 rounded-full border border-[#00C875]/40 bg-[#00C875]/10 px-3 py-1 text-[12px] font-semibold text-[#5fe3a6]">
@@ -108,7 +135,7 @@ export const PageLiveMoment = ({ profile, slug, onClose }) => {
         <img src={cardSrc} alt="" className="page-live-card" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <p className="m-0 mt-5 text-center text-[14.5px] leading-relaxed text-white/75">{t('artistPage.pageLiveBody')}</p>
         <div className="mt-auto w-full pb-6 pt-6">
-          <button type="button" onClick={open} className="btn btn-primary w-full">{t('artistPage.pageLiveShare')}</button>
+          <button type="button" onClick={() => open(true)} className="btn btn-primary w-full">{t('artistPage.pageLiveShare')}</button>
           <button type="button" onClick={onClose} className="mt-3 w-full cursor-pointer border-0 bg-transparent p-0 text-[13.5px] text-white/55 hover:text-white">{t('verify.notNow')}</button>
         </div>
         </div>
@@ -122,7 +149,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
   const { t } = useLanguage();
   const [state, setState] = useState(null);
   const [igDone, setIgDone] = useState(() => readIgStep(profile?.id));
-  const [sharing, setSharing] = useState(false);
+  const share = useStoryShare(profile, state?.slug);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,7 +187,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
   };
 
   const markIgDone = () => {
-    try { localStorage.setItem(igStepKey(profile.id), '1'); } catch { /* private mode: the tick just won't stick */ }
+    saveFlag(igStepKey(profile.id));
     setIgDone(true);
   };
 
@@ -204,12 +231,12 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
         <button type="button" onClick={copy} aria-label={t('artistPage.copyLink')} title={t('artistPage.copyLink')} className="public-page-copy">
           <LinkIcon />
         </button>
-        <button type="button" onClick={() => setSharing(true)} aria-label={t('artistPage.share')} title={t('artistPage.share')} className="public-page-copy">
+        <button type="button" onClick={() => share.open(false)} aria-label={t('artistPage.share')} title={t('artistPage.share')} className="public-page-copy">
           <ShareGlyph />
         </button>
         </>)}
       </div>
-      {sharing && <PublicShareSheet site={PUBLIC_SITE} slug={state.slug} url={publicPageUrl(state.slug)} updatedAt={profile?.updatedAt} onStoryShared={() => saveStoryShared(profile.id)} onClose={() => { setSharing(false); if (readStoryShared(profile.id)) announceStoryShared(profile.id); }} />}
+      {share.sheet()}
       {!igDone && PUBLIC_SITE_REACHABLE && (
         <div className="public-page-card items-start">
           <button type="button" onClick={markIgDone} aria-label={t('artistPage.igStepDone')} className="public-page-check" />

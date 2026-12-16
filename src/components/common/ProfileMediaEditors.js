@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
-import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, readStoryShared } from './PublicPageCard';
+import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, readStoryShared, readLiveMomentSeen, markLiveMomentSeen } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
 import { serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
@@ -316,11 +316,8 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
       const next = await apiService.updatePublicPage(profileId, changes);
       // The member's own first publish: the moment to ask for a story. Not
       // when an agent publishes for their artist — the story is the artist's.
-      const seenKey = `tora:page-live-moment:${profileId}`;
-      let seen = true;
-      try { seen = localStorage.getItem(seenKey) === '1'; } catch { /* private mode */ }
-      if (next.enabled && !state.enabled && !managed && PUBLIC_SITE_REACHABLE && !seen && !readStoryShared(profileId)) {
-        try { localStorage.setItem(seenKey, '1'); } catch { /* private mode */ }
+      if (next.enabled && !state.enabled && !managed && PUBLIC_SITE_REACHABLE && !readLiveMomentSeen(profileId) && !readStoryShared(profileId)) {
+        markLiveMomentSeen(profileId);
         setLiveMoment(true);
       }
       setState(next);
