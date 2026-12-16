@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/react';
 import './utils/desktopV2'; // side effect: stamp the desktop layout classes on <html> before any stylesheet
 import './styles/index.css';
 import './services/install'; // side effect: capture beforeinstallprompt before it fires
+import './utils/updateReload'; // side effect: move open tabs onto a new deploy (service worker + stale code files)
 import App from './App';
 import { AppProvider } from './contexts/AppContext';
 import { LanguageProvider } from './contexts/LanguageContext';
@@ -35,23 +36,3 @@ root.render(
     </Sentry.ErrorBoundary>
   </React.StrictMode>
 );
-// PWA updates: the new service worker takes control right after a deploy
-// (skipWaiting + clientsClaim) but the open page keeps its old bundle until
-// a reload — testers had to hard-refresh twice. Only a page that ALREADY had
-// a controller at load can be stale (a first install has nothing to replace).
-// Reload once when control changes, but never under the member's fingers:
-// wait until the app has been in the background and is brought back.
-if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-  let pendingReload = false;
-  const onVisible = () => {
-    if (document.visibilityState !== 'visible') return;
-    document.removeEventListener('visibilitychange', onVisible);
-    window.location.reload();
-  };
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (pendingReload) return;
-    pendingReload = true;
-    if (document.visibilityState !== 'visible') { window.location.reload(); return; }
-    document.addEventListener('visibilitychange', onVisible);
-  });
-}
