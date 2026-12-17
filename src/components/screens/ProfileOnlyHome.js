@@ -79,7 +79,7 @@ const AgentArtists = ({ agent, verified, onOpen }) => {
           <span className={`block text-sm font-medium ${verified ? 'text-white' : 'text-white/45'}`}>{t('drafts.createCta')}</span>
           <span className="mt-0.5 block text-xs text-white/50">{verified ? t('drafts.createCtaSub') : t('profileOnly.step3AfterVerify')}</span>
         </span>
-        {verified && <AddIcon />}
+        {verified && <span className="flex shrink-0"><AddIcon /></span>}
       </button>
       {(artists || []).map((a) => {
         const id = a.profileId || a.id;
@@ -207,7 +207,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
               <span className="block text-sm font-medium text-white">{t('profileOnly.addProfile')}</span>
               <span className="mt-0.5 block text-xs text-white/50">{t('profileOnly.addProfileSub')}</span>
             </span>
-            <AddIcon />
+            <span className="flex shrink-0"><AddIcon /></span>
           </button>
         )}
         {/* Friends apply through the member's link (the admin sees who invited them); no reward before launch. */}

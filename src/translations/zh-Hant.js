@@ -3149,8 +3149,8 @@ const zhHant = {
     statusExpired: "連結已過期",
     statusJoined: "已加入 TORA",
     addProfile: "新增另一個個人檔案",
-    addProfileSub: "用於另一個身分，例如藝人兼主辦方。TORA 會像審核你的申請一樣進行審核。",
-    inviteBody: "邀請好友在上線前申請，以創始會員身分加入 TORA。",
+    addProfileSub: "適用於第二個身分，例如你同時是藝人和主辦方。TORA 會比照首次申請的流程審核新的個人檔案。",
+    inviteBody: "邀請好友在正式上線前申請成為 TORA 創始會員。",
   },
   artistPage: {
     addLink: "新增連結",
