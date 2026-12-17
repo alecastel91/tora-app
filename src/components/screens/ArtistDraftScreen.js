@@ -23,7 +23,6 @@ import {
    opens on the first step still missing something, or on its stage. */
 
 const ERROR_KEYS = {
-  EMAIL_IN_USE: 'drafts.emailInUse',
   INVALID_EMAIL: 'drafts.emailInvalid',
   INVITE_JUST_SENT: 'drafts.justSent',
   INVITE_DAILY_LIMIT: 'drafts.dailyLimit',
@@ -35,6 +34,11 @@ const ERROR_KEYS = {
   INVALID_PHONE: 'drafts.phoneInvalid',
   DRAFT_EMAIL_LIVE: 'drafts.emailLive',
   ADDRESS_DAILY_LIMIT: 'drafts.addressLimit',
+};
+// What the agent hears after confirming a representation request (backend representation-by-email).
+const DONE_TOASTS = {
+  sent: 'drafts.repSentDone', waiting: 'drafts.repWaiting',
+  already_sent: 'drafts.repAlreadySent', already_represented: 'drafts.repAlreadyRepresented',
 };
 // The artist's own details, as their application would give them (private: they become the account's).
 const CONTACT_FIELDS = [
@@ -83,9 +87,11 @@ const errorText = (e, t) => {
   if (data?.code === 'DRAFT_INCOMPLETE' && Array.isArray(data.missing)) {
     return t('drafts.missing', { list: data.missing.map((k) => t(`drafts.field.${k}`)).join(', ') });
   }
+  // An artist's account comes with the representation request to send instead.
+  if (data?.code === 'EMAIL_IN_USE') return t(data.hint === 'REPRESENTATION_REQUEST' ? 'drafts.emailInUse' : 'drafts.emailTaken');
   const key = ERROR_KEYS[data?.code];
   if (key) return t(key);
-  return agentActionErrorText(e, t, t('common.error'));
+  return agentActionErrorText(e, t, t('drafts.failed'));
 };
 
 const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreated, onManage, onRosterFull, onGone, onClose }) => {
@@ -105,12 +111,42 @@ const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreat
   const [busy, setBusy] = useState(givenArtist ? 'load' : null); // 'load' | 'save' | 'submit' | 'contact' | 'email' | 'renew'
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  // A new profile starts with the artist's email: whose is it (backend addressOwner)?
+  const [emailChecked, setEmailChecked] = useState(!!givenArtist);
+  // The confirm dialog is open (no `busy` yet): a second refusal must not open another.
+  const offering = useRef(false);
   const photoInput = useRef(null);
   const artistId = artist?.profileId || artist?.id;
   const name = savedProfile.name || artist?.name || '';
 
+  /* The address belongs to an artist on TORA, or to one who applied: no new
+     profile, a representation request instead (it waits for the application).
+     Sent, any profile started here is deleted (it would be a second one) and
+     the screen closes; the confirm says so. Cancelled, the reason stays. */
+  const offerRepresentation = async (address, applied) => {
+    if (offering.current) return;
+    offering.current = true;
+    const reason = t(applied ? 'drafts.emailApplied' : 'drafts.emailInUse');
+    try {
+      const ok = await appConfirm(artistId ? `${reason}\n\n${t('drafts.repDeletesDraft')}` : reason, { confirmLabel: t('drafts.repSendCta') });
+      if (!ok) { setError(reason); return; }
+      const r = await apiService.requestRepresentationByEmail(agentProfileId, address);
+      // A profile already started for this artist would be a second one: it goes.
+      if (artistId) await apiService.deleteArtistDraft(artistId, agentProfileId).catch(() => {});
+      showToast(DONE_TOASTS[r.status] || 'drafts.repSentDone');
+      onClose();
+    } catch (e) {
+      if (e?.response?.data?.code !== 'VERIFICATION_REQUIRED') setError(errorText(e, t));
+    } finally {
+      offering.current = false;
+    }
+  };
+
   const fail = (e) => {
     if (isDraftGone(e)) onGone?.();
+    const data = e?.response?.data;
+    // An artist's address (the server echoes the one it checked): the request instead.
+    if (data?.hint === 'REPRESENTATION_REQUEST' && data.email) { offerRepresentation(data.email, data.code === 'EMAIL_APPLIED'); return; }
     setError(errorText(e, t));
   };
 
@@ -237,6 +273,24 @@ const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreat
   };
   // Back keeps what was typed: the step saves when Next passes it again.
   const goTo = (i) => { setError(''); setStep(i); };
+
+  const checkFirstEmail = async (e) => {
+    e?.preventDefault();
+    const address = contact.email.trim();
+    if (!address) return;
+    let status = null;
+    await run('check', async () => { status = (await apiService.checkDraftEmail(agentProfileId, address)).status; });
+    if (status === 'free') {
+      setEmailChecked(true);
+    } else if (status === 'artist' || status === 'applied') {
+      offerRepresentation(address, status === 'applied');
+    } else if (status === 'taken') {
+      setError(t('drafts.emailTaken'));
+    } else if (DONE_TOASTS[status]) {
+      // Asked already, or on the roster: said here, with nothing to send.
+      setError(t(DONE_TOASTS[status]));
+    }
+  };
 
   const submit = () => run('submit', async () => {
     try {
@@ -472,6 +526,34 @@ const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreat
       }
     }
   };
+
+  // --- First, the artist's email ---
+  if (!emailChecked) {
+    return (
+      <div className="screen active edit-profile-screen">
+        <FlowHeader title={t('drafts.createTitle')} onBack={onClose} />
+        <form className="edit-profile-content" onSubmit={checkFirstEmail}>
+          <h2 className="m-0 mb-2 text-[20px] font-semibold text-white">{t('drafts.emailFirstTitle')}</h2>
+          <p className="m-0 mb-5 text-[13px] leading-relaxed text-white/60">{t('drafts.emailFirstSub')}</p>
+          {errorBox}
+          <input
+            type="email"
+            className="form-input"
+            value={contact.email}
+            onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+            placeholder={t('drafts.emailPlaceholder')}
+            aria-label={t('drafts.emailPlaceholder')}
+            autoComplete="off"
+            autoFocus
+          />
+          <StepActions
+            back={{ label: t('editProfile.cancel'), onClick: onClose, disabled: working }}
+            next={{ label: busy === 'check' ? '…' : t('signup.next'), onClick: checkFirstEmail, disabled: working || !contact.email.trim(), busy: busy === 'check' }}
+          />
+        </form>
+      </div>
+    );
+  }
 
   // --- The steps ---
   if (wizard) {

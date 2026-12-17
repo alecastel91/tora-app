@@ -1272,6 +1272,48 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // Adding an artist starts with their email: { status: 'free' | 'artist' |
+  // 'applied' | 'taken' } (backend routes/artistDrafts addressOwner).
+  async checkDraftEmail(agentProfileId, email) {
+    const response = await fetch(`${API_URL}/artist-drafts/check-email`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId, email })
+    });
+    return this.handleResponse(response);
+  }
+
+  // An artist already on TORA (or who applied) gets a representation request
+  // instead of a new profile: { status: 'sent' | 'waiting' } (waiting: it goes
+  // out when TORA accepts their application).
+  async requestRepresentationByEmail(agentProfileId, email) {
+    const response = await fetch(`${API_URL}/artist-drafts/representation-by-email`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ agentProfileId, email })
+    });
+    return this.handleResponse(response);
+  }
+
+  // The agent's representation requests still unanswered: { sent: [{ requestId,
+  // artist: { id, name, avatar } }], waiting: [{ email }] } (waiting: held for
+  // an application TORA has not accepted).
+  async getMyRepresentationRequests(agentProfileId) {
+    const response = await fetch(`${API_URL}/artist-drafts/requests?agentProfileId=${encodeURIComponent(agentProfileId)}`, {
+      headers: this.getHeaders()
+    });
+    return this.handleResponse(response);
+  }
+
+  // The agents asking to represent this artist profile, still unanswered:
+  // { requests: [{ requestId, createdAt, agent: { id, name, avatar, agencyName, city } }] }.
+  async getRepresentationRequests(profileId) {
+    const response = await fetch(`${API_URL}/connections/representation-requests/${profileId}`, {
+      headers: this.getHeaders()
+    });
+    return this.handleResponse(response);
+  }
+
   // Signup: what an invitation code holds (no session). An unknown, used or
   // expired code answers 404 { valid: false }, a burst of guesses 429.
   async validateInvitation(code) {

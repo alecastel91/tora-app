@@ -10,7 +10,10 @@ import AddProfileScreen from './AddProfileScreen';
 import InviteFriendsSection from '../common/InviteFriendsSection';
 import VerificationModal from '../common/VerificationModal';
 import PublicPageCard, { StoryInvite } from '../common/PublicPageCard';
+import { serverErrorText } from '../../utils/errors';
 import { roleLabel } from '../../utils/roles';
+import { Avatar } from '../desktop/primitives';
+import { showToast } from '../../utils/toast';
 
 /* Pre-launch profile-only access: the whole app for these members until
    launch. Three steps that make their public page worth sharing — complete,
@@ -48,9 +51,14 @@ const statusKey = (a) => {
 const AgentArtists = ({ agent, verified, onOpen }) => {
   const { t } = useLanguage();
   const [artists, setArtists] = useState(null);
+  // Representation requests still unanswered: asked, or held for an application.
+  const [asked, setAsked] = useState({ sent: [], waiting: [] });
 
   useEffect(() => {
     let cancelled = false;
+    apiService.getMyRepresentationRequests(agent.id)
+      .then((r) => { if (!cancelled) setAsked({ sent: r.sent || [], waiting: r.waiting || [] }); })
+      .catch(() => {});
     // The agent's own profile carries the roster with current names and photos.
     apiService.getProfile(agent.id)
       .then(async (p) => {
@@ -97,6 +105,83 @@ const AgentArtists = ({ agent, verified, onOpen }) => {
           ? <button key={id} type="button" className={`${row} cursor-pointer hover:border-white/25`} onClick={() => onOpen(a)}>{inner}</button>
           : <div key={id} className={row}>{inner}</div>;
       })}
+      {asked.sent.map((r) => (
+        <div key={r.requestId} className={row}>
+          <Avatar profile={{ ...r.artist, role: 'ARTIST' }} className="h-10 w-10 text-[15px]" />
+          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white">{r.artist.name}</span>
+          <span className="shrink-0 text-[12px] text-white/55">{t('profileOnly.repSentRow')}</span>
+        </div>
+      ))}
+      {asked.waiting.map((w) => (
+        <div key={w.email} className={row}>
+          <span className="min-w-0 flex-1 truncate text-[14px] text-white/80">{w.email}</span>
+          <span className="shrink-0 text-[12px] text-white/55">{t('profileOnly.repWaitingRow')}</span>
+        </div>
+      ))}
+    </section>
+  );
+};
+
+/* Agents asking to represent this artist (sent by email before launch,
+   backend routes/artistDrafts): who, and Accept or Decline. Accepting needs
+   a verified profile, as on the full app. */
+const RepresentationRequests = ({ profileId, verified, onVerify }) => {
+  const { t } = useLanguage();
+  const [requests, setRequests] = useState([]);
+  const [busy, setBusy] = useState(null); // requestId in flight
+  const [done, setDone] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    apiService.getRepresentationRequests(profileId)
+      .then((r) => { if (!cancelled) setRequests(r.requests || []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [profileId]);
+
+  const answer = async (r, accept) => {
+    if (busy) return;
+    if (accept && !verified) { onVerify(); return; }
+    setBusy(r.requestId);
+    setError('');
+    try {
+      await (accept ? apiService.acceptRepresentationRequest(r.requestId) : apiService.declineRepresentationRequest(r.requestId));
+      setRequests((list) => list.filter((x) => x.requestId !== r.requestId));
+      setDone(accept ? t('profileOnly.repAccepted', { name: r.agent.name }) : '');
+      if (!accept) showToast('profileOnly.repDeclined');
+    } catch (e) {
+      if (e?.response?.data?.code === 'VERIFICATION_REQUIRED') onVerify();
+      else setError(serverErrorText(e, t, t(accept ? 'findAgent.failedToAccept' : 'findAgent.failedToDecline')));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!requests.length && !done) return null;
+  return (
+    <section className="mt-5 flex flex-col gap-2">
+      {requests.length > 0 && <h2 className="m-0 text-[17px] font-semibold text-white">{t('profileOnly.repTitle')}</h2>}
+      {requests.map((r) => (
+        <div key={r.requestId} className="rounded-2xl border border-white/10 bg-[#101015] p-4">
+          <div className="flex items-center gap-3">
+            <Avatar profile={{ ...r.agent, role: 'AGENT' }} className="h-10 w-10 text-[15px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-semibold text-white">{t('profileOnly.repWants', { name: r.agent.name })}</span>
+              {(r.agent.agencyName || r.agent.city) && (
+                <span className="mt-0.5 block truncate text-[12.5px] text-white/55">{[r.agent.agencyName, r.agent.city].filter(Boolean).join(' · ')}</span>
+              )}
+            </span>
+          </div>
+          {!verified && <p className="m-0 mt-3 text-[12.5px] leading-relaxed text-white/55">{t('profileOnly.repVerifyFirst')}</p>}
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn btn-outline btn-sm flex-1" onClick={() => answer(r, false)} disabled={!!busy} aria-busy={busy === r.requestId}>{t('findAgent.decline')}</button>
+            <button type="button" className="btn btn-primary btn-sm flex-1" onClick={() => answer(r, true)} disabled={!!busy} aria-busy={busy === r.requestId}>{t('findAgent.accept')}</button>
+          </div>
+        </div>
+      ))}
+      {error && <p className="m-0 text-xs text-[#FF6B6B]" role="alert">{error}</p>}
+      {done && <p className="m-0 text-[12.5px] text-white/60" aria-live="polite">{done}</p>}
     </section>
   );
 };
@@ -128,6 +213,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   }
 
   const verified = user?.verifyStatus === 'VERIFIED';
+  const artistProfile = user?.role === 'ARTIST' ? user : userProfiles.find((p) => p.role === 'ARTIST');
   const inReview = user?.verifyStatus === 'PENDING_REVIEW';
   const linkButton = 'shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-[12.5px] font-semibold text-infrared';
 
@@ -161,6 +247,16 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         <h1 className="m-0 text-[30px] font-bold leading-tight">{t('profileOnly.title')}</h1>
         <p className="m-0 mb-3 text-[14.5px] leading-relaxed text-white/70">{t('profileOnly.intro')}</p>
         {verified && page?.enabled && <StoryInvite key={user.id} profile={user} slug={page.slug} />}
+        {/* An agent asking to represent them needs an answer: first, above the steps,
+            whichever of the account's profiles is open (the request is to the artist one). */}
+        {artistProfile && (
+          <RepresentationRequests
+            key={artistProfile.id}
+            profileId={artistProfile.id}
+            verified={artistProfile.verifyStatus === 'VERIFIED'}
+            onVerify={() => { if (artistProfile.id !== user.id) switchProfile(artistProfile.id); setVerifying(true); }}
+          />
+        )}
 
         <Step
           n={1}
