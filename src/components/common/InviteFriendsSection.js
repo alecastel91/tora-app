@@ -11,8 +11,10 @@ const IS_BETA = import.meta.env.VITE_TORA_ENV === 'beta';
 
 // Settings section: personal referral invitations. Verified members get 3
 // pending slots; redeemed invites free the slot (and count toward the
-// Ambassador badge / future premium-month rewards).
-const InviteFriendsSection = () => {
+// Ambassador badge / future premium-month rewards). `prelaunch`: the
+// profile-only home, where friends are invited to join as founding members
+// and no reward applies (backend utils/referralReward).
+const InviteFriendsSection = ({ prelaunch = false }) => {
   const { t, language } = useLanguage();
   const { user } = useAppContext();
   const [data, setData] = useState(null); // { invitations, redeemedCount, pendingCount, cap }
@@ -64,11 +66,16 @@ const InviteFriendsSection = () => {
 
   // The beta is a closed, roster-controlled cohort — real referrals would
   // pull outsiders in. Show the feature, explain why it's off.
+  const wrapClass = prelaunch ? 'mt-5' : 'settings-section referrals-section';
+  const heading = prelaunch
+    ? <h2 className="m-0 mb-2 text-[17px] font-semibold text-white">{t('referrals.title')}</h2>
+    : <h3>{t('referrals.title')}</h3>;
+
   if (IS_BETA) {
     const ui = betaUi(language);
     return (
-      <div className="settings-section referrals-section">
-        <h3>{t('referrals.title')}</h3>
+      <div className={wrapClass}>
+        {heading}
         <p className="m-0 py-2 text-sm leading-relaxed text-white/50">
           {ui.inviteUnavailable}
         </p>
@@ -77,8 +84,8 @@ const InviteFriendsSection = () => {
   }
 
   return (
-    <div className="settings-section referrals-section">
-      <h3>{t('referrals.title')}</h3>
+    <div className={wrapClass}>
+      {heading}
 
       {!isVerified && (
         <p className="m-0 py-2 text-sm leading-relaxed text-white/50">
@@ -88,12 +95,15 @@ const InviteFriendsSection = () => {
 
       {isVerified && (
         <>
-          <p className="m-0 mb-3 text-sm leading-relaxed text-white/50">
+          {prelaunch && <p className="m-0 mb-2 text-[12.5px] leading-relaxed text-white/55">{t('profileOnly.inviteBody')}</p>}
+          <p className={`m-0 mb-3 leading-relaxed text-white/50 ${prelaunch ? 'text-[12.5px]' : 'text-sm'}`}>
             {t('referrals.intro', { cap: data?.cap ?? 3 })}
           </p>
-          <p className="m-0 mb-3 text-xs font-semibold leading-relaxed text-[#FF7A9C]">
-            {t('referrals.rewardNote')}
-          </p>
+          {!prelaunch && (
+            <p className="m-0 mb-3 text-xs font-semibold leading-relaxed text-[#FF7A9C]">
+              {t('referrals.rewardNote')}
+            </p>
+          )}
 
           {/* slot indicators */}
           <div className="mb-3 flex items-center gap-2">

@@ -70,7 +70,7 @@ const highlightRowIssue = (h, role) => {
 // The agent also has Fill with Claude and the public page; verification,
 // "offers only through my agent" and the passport stay the artist's.
 const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedChange = null }) => {
-  const { user: self, updateUser } = useAppContext();
+  const { user: self, updateUser, profileOnly } = useAppContext();
   const user = managed || self;
   const saved = managed ? onManagedChange : updateUser;
   const { t: translate } = useLanguage();
@@ -551,7 +551,8 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
               readOnly
               disabled
             />
-            {!managed && <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('editProfile.roleFixed')}</p>}
+            {/* Before launch there is no photo menu: the home has its own "Add another profile". */}
+            {!managed && !profileOnly && <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/40">{t('editProfile.roleFixed')}</p>}
           </div>
 
           {/* A person who runs nights lists them; a party brand IS the night. */}
