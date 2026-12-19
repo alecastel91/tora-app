@@ -9,15 +9,15 @@ import { serverErrorText } from '../../utils/errors';
 const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'];
 const IS_BETA = import.meta.env.VITE_TORA_ENV === 'beta';
 
-// Settings section: personal referral invitations. Verified members get 3
-// pending slots; redeemed invites free the slot (and count toward the
-// Ambassador badge / future premium-month rewards). `prelaunch`: the
-// profile-only home, where friends are invited to join as founding members
-// and no reward applies (backend utils/referralReward).
+// Settings section: personal referral invitations, as many as the member
+// likes. A friend TORA accepts counts toward the Ambassador badge; when they
+// first pay for Premium, the member earns a free month (backend
+// utils/referralReward). `prelaunch`: the profile-only home, where friends
+// join as founding members and the month comes on top of the founding ones.
 const InviteFriendsSection = ({ prelaunch = false }) => {
   const { t, language } = useLanguage();
   const { user } = useAppContext();
-  const [data, setData] = useState(null); // { invitations, redeemedCount, pendingCount, cap }
+  const [data, setData] = useState(null); // { invitations, invitedCount, redeemedCount, premiumCount, monthsEarned, monthsBanked }
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('ARTIST');
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ const InviteFriendsSection = ({ prelaunch = false }) => {
   const load = () => {
     apiService.getMyInvitations()
       .then(setData)
-      .catch(() => setData({ invitations: [], redeemedCount: 0, pendingCount: 0, cap: 3 }));
+      .catch(() => setData({ invitations: [], invitedCount: 0, redeemedCount: 0, premiumCount: 0, monthsEarned: 0, monthsBanked: 0 }));
   };
 
   useEffect(() => {
@@ -56,13 +56,18 @@ const InviteFriendsSection = ({ prelaunch = false }) => {
     }
   };
 
-  const slotsFree = data ? Math.max(0, data.cap - data.pendingCount) : 0;
-
   const statusStyle = {
     PENDING: 'border-white/15 text-white/60',
     REDEEMED: 'border-[#43E97B]/50 text-[#43E97B]',
     EXPIRED: 'border-white/10 text-white/30',
+    PREMIUM: 'border-[#FFC107]/60 text-[#FFC107]',
   };
+  const stats = data && [
+    ['referrals.statInvited', data.invitedCount],
+    ['referrals.statJoined', data.redeemedCount],
+    ['referrals.statPremium', data.premiumCount],
+    ['referrals.statMonths', data.monthsEarned],
+  ];
 
   // The beta is a closed, roster-controlled cohort — real referrals would
   // pull outsiders in. Show the feature, explain why it's off.
@@ -96,27 +101,13 @@ const InviteFriendsSection = ({ prelaunch = false }) => {
       {isVerified && (
         <>
           {prelaunch && <p className="m-0 mb-2 text-[12.5px] leading-relaxed text-white/55">{t('profileOnly.inviteBody')}</p>}
-          <p className={`m-0 mb-3 leading-relaxed text-white/50 ${prelaunch ? 'text-[12.5px]' : 'text-sm'}`}>
-            {t('referrals.intro', { cap: data?.cap ?? 3 })}
+          <p className={`m-0 mb-2 leading-relaxed text-white/50 ${prelaunch ? 'text-[12.5px]' : 'text-sm'}`}>
+            {t('referrals.intro')}
           </p>
-          {!prelaunch && (
-            <p className="m-0 mb-3 text-xs font-semibold leading-relaxed text-[#FF7A9C]">
-              {t('referrals.rewardNote')}
-            </p>
-          )}
-
-          {/* slot indicators */}
-          <div className="mb-3 flex items-center gap-2">
-            {Array.from({ length: data?.cap ?? 3 }, (_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 flex-1 rounded-full ${i < (data?.pendingCount ?? 0) ? 'bg-infrared/70' : 'bg-white/10'}`}
-              />
-            ))}
-            <span className="shrink-0 text-[10px] font-tech uppercase tracking-[0.12em] text-white/40">
-              {t('referrals.slotsFree', { n: slotsFree })}
-            </span>
-          </div>
+          {/* Before launch the month comes on top of the founding ones; after, it is added to the plan. */}
+          <p className="m-0 mb-3 text-xs font-semibold leading-relaxed text-[#FF7A9C]">
+            {t(prelaunch ? 'referrals.rewardNoteFounding' : 'referrals.rewardNote')}
+          </p>
 
           <div className="mb-2 flex gap-2">
             <input
@@ -134,7 +125,7 @@ const InviteFriendsSection = ({ prelaunch = false }) => {
           </div>
           <button
             className="btn btn-primary w-full"
-            disabled={busy || slotsFree === 0}
+            disabled={busy}
             onClick={handleInvite}
           >
             {busy ? '...' : t('referrals.sendInvite')}
@@ -142,10 +133,23 @@ const InviteFriendsSection = ({ prelaunch = false }) => {
           {error && <p className="m-0 mt-2 text-xs text-infrared">{error}</p>}
           {sent && !error && <p className="m-0 mt-2 text-xs text-[#43E97B]">{t('referrals.sentConfirm')}</p>}
 
-          {data && data.redeemedCount > 0 && (
-            <p className="m-0 mt-3 text-xs text-white/50">
-              {t('referrals.joinedCount', { n: data.redeemedCount })}
+          {stats && data.invitedCount > 0 && (
+            <div className="mt-4 grid grid-cols-4 gap-2">
+              {stats.map(([key, n]) => (
+                <div key={key} className="rounded-xl border border-white/10 bg-[#0c0c11] px-2 py-2.5 text-center">
+                  <div className="text-[17px] font-semibold text-white">{n}</div>
+                  <div className="mt-0.5 text-[10px] leading-tight text-white/45">{t(key)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {data?.monthsBanked > 0 && (
+            <p className="m-0 mt-2 text-xs text-white/60">
+              {t(data.monthsBanked === 1 ? 'referrals.monthsSaved_one' : 'referrals.monthsSaved', { count: data.monthsBanked })}
             </p>
+          )}
+          {data?.monthsEarned > 0 && !data.monthsBanked && (
+            <p className="m-0 mt-2 text-xs text-white/60">{t('referrals.monthsApplied')}</p>
           )}
 
           {data && data.invitations.length > 0 && (() => {

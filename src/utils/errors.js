@@ -124,6 +124,7 @@ const SERVER_ERROR_KEYS = {
   ALREADY_MEMBER: 'errors.alreadyMember',
   INVITE_PENDING: 'errors.invitePending',
   REFERRAL_CAP: 'errors.referralCap',
+  REFERRAL_DAILY_LIMIT: 'errors.referralDailyLimit',
   APPLICATION_PENDING: 'errors.applicationPending',
   ROLE_TAKEN: 'errors.roleTaken',
   // Calendar imports (server: routes/calendar.js).
