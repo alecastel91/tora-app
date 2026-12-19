@@ -16,6 +16,7 @@ import { countriesByZone } from '../../data/profiles';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import { CloseIcon } from '../../utils/icons';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { profileRoleLabel } from '../../utils/roles';
 
 // Many profiles carry a country but no zone; the offer needs both.
 const zoneOf = (country) => Object.keys(countriesByZone).find((z) => countriesByZone[z].includes(country)) || '';
@@ -530,7 +531,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
           </div>
           <div className="recipient-info">
             <h3>{recipientProfile.name}</h3>
-            <p>{recipientProfile.role} • {recipientProfile.location}</p>
+            <p>{profileRoleLabel(recipientProfile, t)} • {recipientProfile.location}</p>
           </div>
         </div>
 

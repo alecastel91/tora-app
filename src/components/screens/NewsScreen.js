@@ -5,7 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { useAppContext } from '../../contexts/AppContext';
 import apiService from '../../services/api';
 import LoadError from '../common/LoadError';
-import { getAvatarClass } from '../../utils/roles';
+import { getAvatarClass, isRadio } from '../../utils/roles';
 import { isVerificationGate, serverErrorText } from '../../utils/errors';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { HeartIcon, MessageIcon, PlaneIcon, HandshakeIcon, ImageIcon, CloseIcon } from '../../utils/icons';
@@ -556,7 +556,7 @@ const NewsScreen = ({ onOpenProfile, onOpenPremium }) => {
                   ) : (
                     <span className="shrink-0 text-[10px] font-tech uppercase tracking-[0.12em]"
                           style={{ color: `var(--color-role-${(post.author?.role || 'artist').toLowerCase()}, #fff)` }}>
-                      {t(ROLE_LABEL_KEY[post.author?.role] || 'editProfile.artist')}
+                      {t(isRadio(post.author) ? 'search.roleRadio' : ROLE_LABEL_KEY[post.author?.role] || 'editProfile.artist')}
                     </span>
                   )}
                 </div>

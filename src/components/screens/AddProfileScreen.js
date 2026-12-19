@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { genresList } from '../../data/profiles';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { roleLabel, ROLES } from '../../utils/roles';
+import { roleLabel, ROLES, PROMOTER_KIND_KEYS } from '../../utils/roles';
 import CitySearch from '../common/CitySearch';
 import { useAppContext } from '../../contexts/AppContext';
 import { serverErrorText } from '../../utils/errors';
@@ -46,6 +46,10 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
   const canVenueRadio = role === 'VENUE' && !takenRoles.includes('PROMOTER');
   const asRole = canVenueRadio && venueRadio ? 'PROMOTER' : role;
   const promoterKind = asRole !== 'PROMOTER' ? undefined : role === 'VENUE' ? 'RADIO' : kind;
+  const nameLabel = asRole === 'VENUE' ? t('addProfile.venueName')
+    : asRole === 'PROMOTER' ? t('addProfile.promoterName')
+    : asRole === 'AGENT' ? t('addProfile.agentName')
+    : t('addProfile.artistName');
 
   // --- Validation per step ---
   const canAdvance = () => {
@@ -69,10 +73,6 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
   // Labels of the required fields still empty on the current step — drives
   // the red "Please complete: …" notice after a blocked Next/Submit.
   const missingFields = () => {
-    const nameLabel = asRole === 'VENUE' ? t('addProfile.venueName')
-      : asRole === 'PROMOTER' ? t('addProfile.promoterName')
-      : asRole === 'AGENT' ? t('addProfile.agentName')
-      : t('addProfile.artistName');
     switch (step) {
       case 1: return !role ? [t('addProfile.selectRole')] : role === 'PROMOTER' && !kind ? [t('artistPage.promoterKind')] : [];
       case 2: return profileName.trim() ? [] : [nameLabel];
@@ -228,16 +228,17 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             </div>
             {role === 'PROMOTER' && (
               <div className="mt-4">
-                <label className={labelClass}>{t('artistPage.promoterKind')}</label>
+                <label htmlFor="add-promoter-kind" className={labelClass}>{t('artistPage.promoterKind')}</label>
                 {/* A dropdown, as on the torahub.io application (founder 2026-12-19). */}
                 <select
+                  id="add-promoter-kind"
                   className="form-input"
                   value={kind}
                   onChange={(e) => setKind(e.target.value)}
                   style={missingNow.length && !kind ? missingStyle : undefined}
                 >
                   <option value="" disabled>{t('editProfile.choose')}</option>
-                  {[['PERSON', 'artistPage.promoterPerson'], ['BRAND', 'artistPage.promoterBrand'], ['RADIO', 'artistPage.promoterRadio']].map(([k, key]) => (
+                  {Object.entries(PROMOTER_KIND_KEYS).map(([k, key]) => (
                     <option key={k} value={k}>{t(key)}</option>
                   ))}
                 </select>
@@ -251,7 +252,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
                   role="checkbox"
                   aria-checked={venueRadio}
                   onClick={() => setVenueRadio((v) => !v)}
-                  className={`mt-4 flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[14px] transition-colors
+                  className={`mt-4 flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[14px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-infrared
                               ${venueRadio ? 'border-infrared/60 bg-infrared/10 text-white' : 'border-white/10 bg-[#0a0a0e] text-white/70 hover:border-white/25'}`}
                 >
                   <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[12px] leading-none
@@ -267,12 +268,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
       case 2:
         return (
           <div className="form-group">
-            <label className={labelClass}>
-              {asRole === 'VENUE' ? t('addProfile.venueName') :
-               asRole === 'PROMOTER' ? t('addProfile.promoterName') :
-               asRole === 'AGENT' ? t('addProfile.agentName') :
-               t('addProfile.artistName')}
-            </label>
+            <label className={labelClass}>{nameLabel}</label>
             <input
               type="text"
               className="form-input"

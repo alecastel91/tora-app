@@ -3286,7 +3286,7 @@ const ja = {
     linkUnreadable: "リンクを読み込めませんでした。確認してもう一度お試しください。",
     moveUp: "上へ",
     moveDown: "下へ",
-    promoterKind: "あなたは",
+    promoterKind: "プロモーターのタイプ",
     promoterPerson: "プロモーター（個人）",
     promoterBrand: "パーティーブランド",
     promoterRadio: "ラジオ局",

@@ -22,6 +22,7 @@ import { FocusIcon } from '../common/PhotoFocusModal';
 import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
+import { PROMOTER_KIND_KEYS } from '../../utils/roles';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
 
@@ -560,7 +561,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
             <div className="form-group">
               <label>{t('artistPage.promoterKind')}</label>
               <div className="segmented-pick">
-                {[['PERSON', 'artistPage.promoterPerson'], ['BRAND', 'artistPage.promoterBrand'], ['RADIO', 'artistPage.promoterRadio']].map(([k, key]) => (
+                {Object.entries(PROMOTER_KIND_KEYS).map(([k, key]) => (
                   <button key={k} type="button" className={editedUser.promoterKind === k ? 'is-on' : ''} onClick={() => setEditedUser({ ...editedUser, promoterKind: k })}>
                     {t(key)}
                   </button>

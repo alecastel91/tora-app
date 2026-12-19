@@ -3287,7 +3287,7 @@ const zh = {
     moveUp: "上移",
     moveDown: "下移",
     promoterKind: "你是",
-    promoterPerson: "推广人（个人）",
+    promoterPerson: "个人主办方",
     promoterBrand: "派对品牌",
     promoterRadio: "电台",
     promoterKindHint: "个人会有「你主办的派对」一栏；派对品牌本身就是派对，所以没有。",

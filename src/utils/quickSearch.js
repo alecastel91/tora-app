@@ -1,9 +1,10 @@
-import { genresList } from '../data/profiles.js';
+import { genresList, zones, countriesByZone, citiesByCountry } from '../data/profiles.js';
 
 /* Quick search words: "techno dj" read into the Search filters on the spot,
    with no AI call and no daily quota. Genre names (the app's own list) and
    role words become the roles/genres filters; whatever is left is searched
-   as text. Longer phrases are matched first ("deep house" before "house"). */
+   as text, which the server matches against names and places (city,
+   country, zone, in every language). Longer phrases are matched first ("deep house" before "house"). */
 
 // Other spellings of a genre in the list.
 const GENRE_ALIASES = {
@@ -32,11 +33,17 @@ export const ROLE_WORDS = {
     'ヴェニュー', 'ベニュー', 'クラブ', '场地', '俱乐部', '베뉴', '클럽'],
   // Not a role: a promoter of kind RADIO (utils/roles ROLE_LABEL_KEYS).
   RADIO: ['radio', 'radios', 'radio station', 'radio stations', 'online radio', 'web radio',
-    'emisora', 'emisoras', 'emittente', 'radio en ligne', 'rádio', 'rádios',
+    'rádio', 'rádios', 'emisora', 'emisoras', 'emittente', 'radio en ligne',
     'ラジオ', 'ラジオ局', '电台', '電台', '라디오', '라디오 방송국'],
 };
 
+// Zones, countries and cities: a place typed after a role or genre ("Promoters
+// Mexico", "Radio Asia") is still a search, not a capitalised name.
+const PLACES = new Set([...zones, ...Object.values(countriesByZone).flat(), ...Object.values(citiesByCountry).flat()]
+  .map((p) => p.toLowerCase()));
+
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;
+const KATAKANA_END = /[ァ-ヿ]$/;
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // [{ phrase, kind, value }], longest phrase first.
@@ -46,9 +53,11 @@ const ENTRIES = [
 ].sort((a, b) => b.phrase.length - a.phrase.length)
   .map((e) => ({
     ...e,
-    // CJK has no spaces between words: a plain substring. Anything else is a whole word.
+    // CJK has no spaces between words: a plain substring, except that a katakana
+    // word must not run on into more katakana (ラジオヘッド is Radiohead).
+    // Anything else is a whole word.
     re: CJK.test(e.phrase)
-      ? new RegExp(`()${escape(e.phrase)}`, 'g')
+      ? new RegExp(`()${escape(e.phrase)}${KATAKANA_END.test(e.phrase) ? '(?![ァ-ヿ])' : ''}`, 'g')
       // The leading boundary is captured, not a lookbehind (Safari before 16.4 throws on one at load).
       : new RegExp(`(^|[^\\p{L}\\p{N}])${escape(e.phrase)}(?![\\p{L}\\p{N}])`, 'giu'),
   }));
@@ -59,8 +68,9 @@ const ENTRIES = [
  * search stays a plain name search. Only for text that is not a description
  * (utils/describedSearch#isDescription), which the AI reads instead.
  *
- * A name written capitalised ("Disco Lies", "Agent Orange", "Club Kid") stays
- * a name: only a single word equal to a genre or role ("Techno") reads as one.
+ * A name written capitalised ("Disco Lies", "Agent Orange", "Radio Slave")
+ * stays a name: only a single word equal to a genre or role ("Techno"), or
+ * one followed by a place ("Venues Asia"), reads as one.
  */
 export function parseQuickSearch(q) {
   const original = (q || '').trim();
@@ -75,10 +85,10 @@ export function parseQuickSearch(q) {
     const list = kind === 'roles' ? roles : genres;
     if (!list.includes(value)) list.push(value);
   }
-  if (!roles.length && !genres.length) return null;
   const text = rest.replace(/\s+/g, ' ').trim();
+  if (!roles.length && !genres.length) return null;
   const words = original.split(/\s+/);
-  if (text && words.length > 1 && words.every((w) => /^\p{Lu}/u.test(w))) return null;
+  if (text && !PLACES.has(text.toLowerCase()) && words.length > 1 && words.every((w) => /^\p{Lu}/u.test(w))) return null;
   return { roles, genres, text };
 }
 

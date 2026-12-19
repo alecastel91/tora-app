@@ -3287,7 +3287,7 @@ const pt = {
     moveUp: "Subir",
     moveDown: "Descer",
     promoterKind: "Você é",
-    promoterPerson: "Um promoter (pessoa)",
+    promoterPerson: "Um promotor (pessoa)",
     promoterBrand: "Uma marca de festas",
     promoterRadio: "Uma rádio",
     promoterKindHint: "Uma pessoa que organiza festas tem a seção «Festas que você organiza»; uma marca é a própria festa, então não.",

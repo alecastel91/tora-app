@@ -12,6 +12,7 @@ import ViewProfileScreen from '../screens/ViewProfileScreen';
 import LoadingGlobe from './LoadingGlobe';
 import { Toggle } from './ProfileMediaEditors';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { profileRoleLabel } from '../../utils/roles';
 
 const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat, onOpenPremium }) => {
   // The shared connect path: it announces a travel alert when the request's
@@ -969,7 +970,7 @@ const SearchAgentsModal = ({ onClose, onSelectAgent, currentArtistId, onOpenChat
                   <h3>{selectedAgent.name}</h3>
                   <p className="artist-location">{selectedAgent.location}</p>
                   <span className={`role-badge ${selectedAgent.role.toLowerCase()}`}>
-                    {selectedAgent.role}
+                    {profileRoleLabel(selectedAgent, t)}
                   </span>
                 </div>
               </div>

@@ -42,9 +42,15 @@ export const ROLE_LABEL_KEYS = {
   RADIO: 'search.roleRadio',
 };
 
+/** A radio station: a promoter of kind RADIO. */
+export const isRadio = (p) => p?.role === 'PROMOTER' && p?.promoterKind === 'RADIO';
+
+/** A promoter's kinds, as offered in Add a role and Edit Profile. */
+export const PROMOTER_KIND_KEYS = { PERSON: 'artistPage.promoterPerson', BRAND: 'artistPage.promoterBrand', RADIO: 'artistPage.promoterRadio' };
+
 /** `promoterKind` (optional): a promoter of kind RADIO reads "Radio station". */
 export function roleLabel(role, t, promoterKind) {
-  const key = ROLE_LABEL_KEYS[role === 'PROMOTER' && promoterKind === 'RADIO' ? 'RADIO' : role];
+  const key = ROLE_LABEL_KEYS[isRadio({ role, promoterKind }) ? 'RADIO' : role];
   return key ? t(key) : role;
 }
 

@@ -908,7 +908,9 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
                       onChange={() => toggleFilterItem('roles', role)}
                     />
                     {/* The other roles' labels are capitals in every language; radio matches them. */}
-                    <span className={role === 'RADIO' ? 'uppercase' : undefined}>{role === 'RADIO' ? t('search.roleRadio') : t(`editProfile.${role.toLowerCase()}`)}</span>
+                    {role === 'RADIO'
+                      ? <span className="uppercase">{t('search.roleRadio')}</span>
+                      : <span>{t(`editProfile.${role.toLowerCase()}`)}</span>}
                   </label>
                 ))}
               </div>

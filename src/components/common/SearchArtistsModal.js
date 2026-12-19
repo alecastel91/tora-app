@@ -9,6 +9,7 @@ import apiService from '../../services/api';
 import ViewProfileScreen from '../screens/ViewProfileScreen';
 import LoadingGlobe from './LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { profileRoleLabel } from '../../utils/roles';
 import { useNativeDesktop } from '../../utils/desktopV2';
 
 const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPremium }) => {
@@ -692,7 +693,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
                   <h3>{selectedArtist.name}</h3>
                   <p className="artist-location">{selectedArtist.location}</p>
                   <span className={`role-badge ${selectedArtist.role.toLowerCase()}`}>
-                    {selectedArtist.role}
+                    {profileRoleLabel(selectedArtist, t)}
                   </span>
                 </div>
               </div>

@@ -48,7 +48,7 @@ export const EditPreview = ({ draft, genres, photos }) => {
           <span className="min-w-0">
             <span className="block truncate font-futuristic text-[16px] font-semibold text-white">{draft?.name || t('profile.yourName')}</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-white/55">
-              <span className={`inline-flex items-center rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.12em] ${tone}`}>{roleLabel(role, t)}</span>
+              <span className={`inline-flex items-center rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.12em] ${tone}`}>{roleLabel(role, t, draft?.promoterKind)}</span>
               {location && <span className="inline-flex items-center gap-1 [&>svg]:h-3 [&>svg]:w-3"><LocationIcon />{location}</span>}
             </span>
           </span>

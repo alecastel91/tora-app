@@ -852,7 +852,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
         onClick={() => setPickedMatch({ kind: 'match', id: key, match })}>
         <span className="d3-mat-name">{match.profile.name}</span>
         <span className="d3-mat-sub">
-          {match.profile.role} · {match.profile.location}
+          {profileRoleLabel(match.profile, t)} · {match.profile.location}
           {match.forArtist ? ` · ${match.forArtist.name}` : ''}
         </span>
         {connectedUsers.has(match.profile.id) && (
@@ -879,7 +879,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
         onClick={() => setPickedMatch({ kind: 'group', id: key, group })}>
         <span className="d3-mat-name">{group.profile.name}</span>
         <span className="d3-mat-sub">
-          {group.profile.role} · {where} · {starts[0]}
+          {profileRoleLabel(group.profile, t)} · {where} · {starts[0]}
           {ends[ends.length - 1] !== starts[0] ? ` → ${ends[ends.length - 1]}` : ''}
         </span>
         <span className="d3-mat-tags">
@@ -1155,7 +1155,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                             so name + role pill align identically everywhere. */}
                         <div className="match-name-role !mb-0">
                           <h3 className="truncate">{s.profile.name}</h3>
-                          <span className={`role-badge ${(s.profile.role || '').toLowerCase()}`}>{s.profile.role}</span>
+                          <span className={`role-badge ${(s.profile.role || '').toLowerCase()}`}>{profileRoleLabel(s.profile, t)}</span>
                           {s.connected && (
                             <span className="text-[9px] uppercase tracking-[0.12em] text-emerald-400/90 font-tech">{t('tour.feedConnected')}</span>
                           )}
@@ -2649,7 +2649,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                           {interest.profile?.name}
                         </p>
                         <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
-                          {[interest.profile?.role, interest.profile?.city].filter(Boolean).join(' · ')}
+                          {[interest.profile?.role && profileRoleLabel(interest.profile, t), interest.profile?.city].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       {interest.invitedAt ? (

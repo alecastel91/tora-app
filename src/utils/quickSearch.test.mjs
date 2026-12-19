@@ -66,8 +66,28 @@ test('mergeList adds without repeating', () => {
   assert.deepEqual(mergeList(['ARTIST'], ['ARTIST', 'VENUE']), ['ARTIST', 'VENUE']);
 });
 
-test('radio words ask for radio stations; a capitalised name stays a name', () => {
+test('radio is a role word like the others, with the same name rule', () => {
   assert.deepEqual(parseQuickSearch('techno radio'), { roles: ['RADIO'], genres: ['Techno'], text: '' });
+  assert.deepEqual(parseQuickSearch('radio'), { roles: ['RADIO'], genres: [], text: '' });
+  assert.deepEqual(parseQuickSearch('online radio'), { roles: ['RADIO'], genres: [], text: '' });
   assert.deepEqual(parseQuickSearch('ラジオ局'), { roles: ['RADIO'], genres: [], text: '' });
+  assert.equal(parseQuickSearch('ラジオヘッド'), null); // Radiohead, a name
+  assert.equal(parseQuickSearch('クラブハウス'), null);
+  assert.deepEqual(parseQuickSearch('テクノ クラブ')?.roles, ['VENUE']);
+  assert.deepEqual(parseQuickSearch('nts radio'), { roles: ['RADIO'], genres: [], text: 'nts' });
   assert.equal(parseQuickSearch('Radio Slave'), null);
+  assert.equal(parseQuickSearch('NTS Radio'), null);
+});
+
+test('who + where works the same for every role', () => {
+  assert.deepEqual(parseQuickSearch('radio asia'), { roles: ['RADIO'], genres: [], text: 'asia' });
+  assert.deepEqual(parseQuickSearch('Radio Asia'), { roles: ['RADIO'], genres: [], text: 'Asia' });
+  assert.deepEqual(parseQuickSearch('Venues Asia'), { roles: ['VENUE'], genres: [], text: 'Asia' });
+  assert.deepEqual(parseQuickSearch('Promoters Mexico'), { roles: ['PROMOTER'], genres: [], text: 'Mexico' });
+  assert.deepEqual(parseQuickSearch('Japan radio'), { roles: ['RADIO'], genres: [], text: 'Japan' });
+  assert.deepEqual(parseQuickSearch('Techno Japan'), { roles: [], genres: ['Techno'], text: 'Japan' });
+  assert.deepEqual(parseQuickSearch('Clubs Mexico City'), { roles: ['VENUE'], genres: [], text: 'Mexico City' });
+  // Three words or more are a sentence, read by the AI with the place as a filter.
+  assert.equal(isDescription('techno radio europe'), true);
+  assert.equal(isDescription('venues in asia'), true);
 });

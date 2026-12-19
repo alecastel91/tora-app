@@ -118,7 +118,7 @@ export function renderNotificationText(notif, t, locale) {
     case 'REFERRAL_REWARD': {
       const amount = rd.amount || text.match(/ a (.+) credit was applied/)?.[1];
       // The friend paid, after the 14-day hold (backend utils/referralReward).
-      if (rd.kind === 'paid') return rd.name ? tr('REFERRAL_PAID', { name: rd.name }) : text;
+      if (rd.kind === 'paid') return rd.name ? tr('REFERRAL_PAID', { name: rd.name }) : tr('REFERRAL_REWARD_MONTH');
       if (rd.kind === 'month' || /free month of Premium/.test(text)) return tr('REFERRAL_REWARD_MONTH');
       return amount ? tr('REFERRAL_REWARD_CREDIT', { amount }) : text;
     }

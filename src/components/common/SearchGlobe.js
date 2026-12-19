@@ -4,7 +4,7 @@ import { feature, mesh } from 'topojson-client';
 import worldData from 'world-atlas/countries-110m.json';
 import { coordsForCity, normalizeCity, atlasCountryName, FEATURED_HUBS, CITY_COORDS } from '../../data/cityCoords';
 import { countriesByZone } from '../../data/profiles';
-import { getAvatarClass, ROLE_COLOR } from '../../utils/roles';
+import { getAvatarClass, ROLE_COLOR, isRadio } from '../../utils/roles';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { cityLabel, countryLabel } from '../../data/placeNames';
 import LoadingGlobe from './LoadingGlobe';
@@ -1153,7 +1153,7 @@ const SearchGlobe = ({ profiles, onSelectProfile, locked = false, userCity = '',
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-white">{p.name}</span>
                     <span className="mt-0.5 block text-xs" style={{ color: ROLE_COLOR[p.role] || 'rgba(255,255,255,0.5)' }}>
-                      {p.role === 'PROMOTER' && p.promoterKind === 'RADIO' ? t('search.roleRadio') : t(`editProfile.${(p.role || '').toLowerCase()}`)}
+                      <span className="uppercase">{isRadio(p) ? t('search.roleRadio') : t(`editProfile.${(p.role || '').toLowerCase()}`)}</span>
                       {detail ? <span className="text-white/35"> · {detail}</span> : null}
                     </span>
                   </span>
