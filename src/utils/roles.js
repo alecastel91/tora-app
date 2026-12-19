@@ -38,9 +38,15 @@ export const ROLE_LABEL_KEYS = {
   VENUE: 'search.roleVenue',
   PROMOTER: 'search.rolePromoter',
   AGENT: 'search.roleAgent',
+  // Not a role: a promoter of kind RADIO, offered as one in Discovery.
+  RADIO: 'search.roleRadio',
 };
 
-export function roleLabel(role, t) {
-  const key = ROLE_LABEL_KEYS[role];
+/** `promoterKind` (optional): a promoter of kind RADIO reads "Radio station". */
+export function roleLabel(role, t, promoterKind) {
+  const key = ROLE_LABEL_KEYS[role === 'PROMOTER' && promoterKind === 'RADIO' ? 'RADIO' : role];
   return key ? t(key) : role;
 }
+
+/** A profile's role as shown on it: a promoter of kind RADIO reads "Radio station". */
+export const profileRoleLabel = (profile, t) => roleLabel(profile?.role, t, profile?.promoterKind);

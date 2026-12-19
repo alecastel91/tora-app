@@ -3,7 +3,7 @@ import { useNativeDesktop } from '../../utils/desktopV2';
 import { profileEmbeds } from '../../utils/mediaLinks';
 import { dealIsForArtist } from '../../utils/dealStatus';
 import PrivacyNote from '../common/PrivacyNote';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import { getCurrencySymbol } from '../../utils/currencies';
 import RevenueChart from '../common/RevenueChart';
 import { CloseIcon, CalendarIcon, DollarIcon, AlertIcon, TrendingUpIcon, ImageIcon, SlidersIcon, FileTextIcon, LocationIcon } from "../../utils/icons";
@@ -569,7 +569,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           )}
           {artistProfile?.role && (
             <div className="mt-2 inline-block rounded-full border border-role-artist/60 px-2.5 py-0.5 text-[10px] font-tech uppercase tracking-[0.15em] text-role-artist">
-              {roleLabel(artistProfile.role, t)}
+              {profileRoleLabel(artistProfile, t)}
             </div>
           )}
           {artistProfile?.genres && artistProfile.genres.length > 0 && (

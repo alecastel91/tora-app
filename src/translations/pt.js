@@ -1287,6 +1287,8 @@ const pt = {
   },
 
   addProfile: {
+    radioStation: "Somos uma rádio",
+    radioStationNote: "Na TORA, seu perfil de rádio terá a função de Promotor e será identificado como Rádio",
     title: 'ADICIONAR PERFIL',
     submitFailed: 'Não foi possível enviar a inscrição',
     applicationSubmitted: 'Candidatura enviada',
@@ -1958,6 +1960,7 @@ const pt = {
     roleArtist: 'Artista',
     roleVenue: 'Casa',
     rolePromoter: 'Promotor',
+    roleRadio: "Rádio",
     roleAgent: 'Agente',
     trialTierName: 'O seu teste de 48h',
     freeTierName: 'Plano gratuito',
@@ -3286,6 +3289,7 @@ const pt = {
     promoterKind: "Você é",
     promoterPerson: "Um promoter (pessoa)",
     promoterBrand: "Uma marca de festas",
+    promoterRadio: "Uma rádio",
     promoterKindHint: "Uma pessoa que organiza festas tem a seção «Festas que você organiza»; uma marca é a própria festa, então não.",
     nightsHint: "Cada festa que você organiza: nome, onde acontece e com que frequência.",
     nightName: "Nome da festa",

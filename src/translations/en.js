@@ -1287,6 +1287,8 @@ const en = {
   },
 
   addProfile: {
+    radioStation: "We're a radio station",
+    radioStationNote: "On TORA, your radio station profile will have the Promoter role and display the Radio station label",
     title: 'ADD PROFILE',
     submitFailed: 'Failed to submit application',
     applicationSubmitted: 'Application Submitted',
@@ -1960,6 +1962,7 @@ const en = {
     roleArtist: 'Artist',
     roleVenue: 'Venue',
     rolePromoter: 'Promoter',
+    roleRadio: "Radio station",
     roleAgent: 'Agent',
     trialTierName: 'Your 48h trial',
     freeTierName: 'FREE tier',
@@ -3295,6 +3298,7 @@ const en = {
     promoterKind: "You are",
     promoterPerson: "A promoter (person)",
     promoterBrand: "A party brand",
+    promoterRadio: "A radio station",
     promoterKindHint: "A person running nights gets a \"Nights you run\" section; a party brand is the night itself, so it doesn't.",
     nightsHint: "Each night you run: its name, where it happens and how often.",
     nightName: "Night name",

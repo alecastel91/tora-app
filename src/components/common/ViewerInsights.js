@@ -1,6 +1,6 @@
 import React from 'react';
 import { TrendingUpIcon, EyeIcon, SearchIcon, UserIcon } from '../../utils/icons';
-import { roleLabel } from '../../utils/roles';
+import { roleLabel, profileRoleLabel } from '../../utils/roles';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 /**
@@ -133,7 +133,7 @@ const ViewerInsights = ({ reach, onOpenPremium }) => {
             <div className="mt-3 flex flex-col gap-2">
               {leads.top.map((l, i) => (
                 <div key={i} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0a0a0e] px-3 py-2 text-xs">
-                  <span className="text-white/80">{roleLabel(l.role, t)}{placeText(l) && <span className="text-white/45"> · {placeText(l)}</span>}</span>
+                  <span className="text-white/80">{profileRoleLabel(l, t)}{placeText(l) && <span className="text-white/45"> · {placeText(l)}</span>}</span>
                   <span className="text-white/45">{t('manage.visitDays', { n: l.days })}</span>
                 </div>
               ))}

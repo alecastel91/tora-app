@@ -11,7 +11,7 @@ import InviteFriendsSection from '../common/InviteFriendsSection';
 import VerificationModal from '../common/VerificationModal';
 import PublicPageCard, { StoryInvite } from '../common/PublicPageCard';
 import { serverErrorText } from '../../utils/errors';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { showToast } from '../../utils/toast';
 
@@ -237,7 +237,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
                 onClick={() => { setPage(null); switchProfile(p.id); }}
                 className={`cursor-pointer rounded-full border px-3 py-1.5 text-[12px] ${p.id === user?.id ? 'border-white bg-white font-semibold text-black' : 'border-white/20 bg-transparent text-white/70 hover:text-white'}`}
               >
-                {p.name} · {roleLabel(p.role, t)}
+                {p.name} · {profileRoleLabel(p, t)}
               </button>
             ))}
           </div>

@@ -5,7 +5,7 @@ import apiService from '../../services/api';
 import { subscribeToDeals } from '../../services/realtime';
 import { getDealDisplayStatus } from '../screens/BookingsScreen';
 import { formatEventDate, formatTimestamp } from '../../utils/dates';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import { Avatar } from './primitives';
 import InviteFriendsSection from '../common/InviteFriendsSection';
 import { useExternalEventsRange } from '../../hooks/useExternalEvents';
@@ -158,7 +158,7 @@ const DashboardScreen = ({ onOpenChat, onSwitchTab, isActive = true }) => {
             <div>
               <h1 className="d3-dash-name">{user.name}</h1>
               <p className="mt-0.5 text-[12.5px] text-white/50">
-                {roleLabel(user.role, t)}{user.city ? ` · ${user.city}` : ''}
+                {profileRoleLabel(user, t)}{user.city ? ` · ${user.city}` : ''}
               </p>
             </div>
           </div>

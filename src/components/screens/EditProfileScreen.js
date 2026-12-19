@@ -560,9 +560,9 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
             <div className="form-group">
               <label>{t('artistPage.promoterKind')}</label>
               <div className="segmented-pick">
-                {['PERSON', 'BRAND'].map((k) => (
+                {[['PERSON', 'artistPage.promoterPerson'], ['BRAND', 'artistPage.promoterBrand'], ['RADIO', 'artistPage.promoterRadio']].map(([k, key]) => (
                   <button key={k} type="button" className={editedUser.promoterKind === k ? 'is-on' : ''} onClick={() => setEditedUser({ ...editedUser, promoterKind: k })}>
-                    {t(k === 'PERSON' ? 'artistPage.promoterPerson' : 'artistPage.promoterBrand')}
+                    {t(key)}
                   </button>
                 ))}
               </div>

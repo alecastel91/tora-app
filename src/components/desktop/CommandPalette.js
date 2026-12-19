@@ -4,7 +4,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import OverlayPortal from '../common/OverlayPortal';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { Avatar } from './primitives';
 
@@ -118,7 +118,7 @@ const CommandPalette = ({ pages, onGo, onOpenProfile }) => {
                         <>
                           <Avatar profile={{ ...item.profile, name: item.label }} className="h-7 w-7 text-[11px]" />
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                          <span className="shrink-0 text-[11px] text-white/40">{roleLabel(item.profile.role, t)}{item.profile.city ? ` · ${item.profile.city}` : ''}</span>
+                          <span className="shrink-0 text-[11px] text-white/40">{profileRoleLabel(item.profile, t)}{item.profile.city ? ` · ${item.profile.city}` : ''}</span>
                         </>
                       ) : item.kind === 'agency' ? (
                         <>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { isArtistSideForDeal } from '../../utils/contractSigner';
 import { OFF_STATUSES, dealIsForArtist, performanceTypeLabel, formatFee, statusLabel } from '../../utils/dealStatus';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import { useAppContext } from '../../contexts/AppContext';
 import { zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { CloseIcon, CalendarIcon, ListIcon } from '../../utils/icons';
@@ -1331,7 +1331,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
                             <h3>{otherParty.name || t('manageArtist.unknown')}</h3>
                             {otherParty.role && (
                               <span className={`role-badge ${otherParty.role.toLowerCase()}`}>
-                                {roleLabel(otherParty.role, t)}
+                                {profileRoleLabel(otherParty, t)}
                               </span>
                             )}
                           </div>

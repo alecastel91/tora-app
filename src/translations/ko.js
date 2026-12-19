@@ -1287,6 +1287,8 @@ const ko = {
   },
 
   addProfile: {
+    radioStation: "라디오 방송국입니다",
+    radioStationNote: "TORA에서는 라디오 방송국 프로필이 프로모터로 등록되며 '라디오 방송국'으로 표시됩니다",
     title: '프로필 추가',
     submitFailed: '신청서를 제출하지 못했습니다',
     applicationSubmitted: '신청 완료',
@@ -1958,6 +1960,7 @@ const ko = {
     roleArtist: '아티스트',
     roleVenue: '베뉴',
     rolePromoter: '프로모터',
+    roleRadio: "라디오 방송국",
     roleAgent: '에이전트',
     trialTierName: '48시간 체험',
     freeTierName: '무료 플랜',
@@ -3286,6 +3289,7 @@ const ko = {
     promoterKind: "구분",
     promoterPerson: "프로모터(개인)",
     promoterBrand: "파티 브랜드",
+    promoterRadio: "라디오 방송국",
     promoterKindHint: "개인은 '주최하는 파티' 항목이 생깁니다. 파티 브랜드는 그 자체가 파티라서 없습니다.",
     nightsHint: "주최하는 파티마다 이름, 장소, 빈도를 입력하세요.",
     nightName: "파티 이름",

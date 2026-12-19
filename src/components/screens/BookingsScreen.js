@@ -31,7 +31,7 @@ import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatTimestamp, formatEventDate, localIsoDay } from '../../utils/dates';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { roleLabel, getAvatarClass } from '../../utils/roles';
+import { profileRoleLabel, getAvatarClass } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { tabFor, dealDayKey } from '../desktop/dealRow';
 import { serverErrorText } from '../../utils/errors';
@@ -1240,7 +1240,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             </span>
             <span className="booking-row-title">{deal.eventName || shownParty.name}</span>
             <span className="booking-row-party">
-              {shownParty.name} · <span className={`booking-role-${shownParty.role.toLowerCase()}`}>{roleLabel(shownParty.role, t)}</span>
+              {shownParty.name} · <span className={`booking-role-${shownParty.role.toLowerCase()}`}>{profileRoleLabel(shownParty, t)}</span>
             </span>
             {rowSub && <span className="booking-row-sub">{rowSub}</span>}
             {statusLine && (
@@ -1279,7 +1279,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               <Avatar profile={shownParty} className="h-[34px] w-[34px] text-[14px]" />
               <span className="min-w-0 flex-1">
                 <span className="booking-hero-party-name">{shownParty.name}</span>
-                <span className={`booking-role-${shownParty.role.toLowerCase()} booking-hero-party-role`}>{roleLabel(shownParty.role, t)}</span>
+                <span className={`booking-role-${shownParty.role.toLowerCase()} booking-hero-party-role`}>{profileRoleLabel(shownParty, t)}</span>
                 {rowSub && <span className="booking-row-sub">{rowSub}</span>}
               </span>
               {feeText && <span className="booking-hero-fee">{feeText}</span>}
@@ -1446,7 +1446,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             <div className="min-w-0 flex-1">
               <p className="booking-page-party-name">{shownParty.name}</p>
               <p className="booking-page-party-role">
-                <span className={`booking-role-${shownParty.role.toLowerCase()}`}>{roleLabel(shownParty.role, t)}</span>
+                <span className={`booking-role-${shownParty.role.toLowerCase()}`}>{profileRoleLabel(shownParty, t)}</span>
                 {shownParty.location ? ` · ${shownParty.location}` : ''}
               </p>
               {subLines.map((line) => <p key={line} className="party-via-agent">{line}</p>)}

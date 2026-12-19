@@ -1287,6 +1287,8 @@ const zh = {
   },
 
   addProfile: {
+    radioStation: "我们是电台",
+    radioStationNote: "在 TORA，你的电台档案将归类为主办方，并显示“电台”标签",
     title: '添加档案',
     submitFailed: '申请提交失败',
     applicationSubmitted: '申请已提交',
@@ -1958,6 +1960,7 @@ const zh = {
     roleArtist: '艺人',
     roleVenue: '场地',
     rolePromoter: '主办方',
+    roleRadio: "电台",
     roleAgent: '经纪人',
     trialTierName: '你的48小时试用',
     freeTierName: '免费套餐',
@@ -3286,6 +3289,7 @@ const zh = {
     promoterKind: "你是",
     promoterPerson: "推广人（个人）",
     promoterBrand: "派对品牌",
+    promoterRadio: "电台",
     promoterKindHint: "个人会有「你主办的派对」一栏；派对品牌本身就是派对，所以没有。",
     nightsHint: "你主办的每个派对：名称、举办地点和频率。",
     nightName: "派对名称",

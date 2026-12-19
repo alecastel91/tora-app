@@ -1287,6 +1287,8 @@ const es = {
   },
 
   addProfile: {
+    radioStation: "Somos una emisora de radio",
+    radioStationNote: "En TORA, tu perfil de emisora de radio tendrá el rol de Promotor y se mostrará con la etiqueta Emisora de radio",
     title: 'AÑADIR PERFIL',
     submitFailed: 'No se pudo enviar la solicitud',
     applicationSubmitted: 'Solicitud enviada',
@@ -1958,6 +1960,7 @@ const es = {
     roleArtist: 'Artista',
     roleVenue: "Sala",
     rolePromoter: 'Promotor',
+    roleRadio: "Emisora de radio",
     roleAgent: 'Agente',
     trialTierName: 'Tu prueba de 48h',
     freeTierName: 'Plan gratuito',
@@ -3286,6 +3289,7 @@ const es = {
     promoterKind: "Eres",
     promoterPerson: "Un promotor (persona)",
     promoterBrand: "Una marca de fiestas",
+    promoterRadio: "Una emisora de radio",
     promoterKindHint: "Una persona que organiza fiestas tiene la sección «Fiestas que organizas»; una marca es la fiesta en sí, así que no.",
     nightsHint: "Cada fiesta que organizas: nombre, dónde se hace y cada cuánto.",
     nightName: "Nombre de la fiesta",

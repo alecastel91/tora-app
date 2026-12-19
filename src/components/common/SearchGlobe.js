@@ -1153,7 +1153,7 @@ const SearchGlobe = ({ profiles, onSelectProfile, locked = false, userCity = '',
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-white">{p.name}</span>
                     <span className="mt-0.5 block text-xs" style={{ color: ROLE_COLOR[p.role] || 'rgba(255,255,255,0.5)' }}>
-                      {t(`editProfile.${(p.role || '').toLowerCase()}`)}
+                      {p.role === 'PROMOTER' && p.promoterKind === 'RADIO' ? t('search.roleRadio') : t(`editProfile.${(p.role || '').toLowerCase()}`)}
                       {detail ? <span className="text-white/35"> · {detail}</span> : null}
                     </span>
                   </span>

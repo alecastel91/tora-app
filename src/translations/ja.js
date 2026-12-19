@@ -1287,6 +1287,8 @@ const ja = {
   },
 
   addProfile: {
+    radioStation: "ラジオ局として登録する",
+    radioStationNote: "TORAでは、ラジオ局のプロフィールはプロモーターとして登録され、「ラジオ局」と表示されます",
     title: 'プロフィール追加',
     submitFailed: '申請の送信に失敗しました',
     applicationSubmitted: '申請を送信しました',
@@ -1958,6 +1960,7 @@ const ja = {
     roleArtist: 'アーティスト',
     roleVenue: 'ヴェニュー',
     rolePromoter: 'プロモーター',
+    roleRadio: "ラジオ局",
     roleAgent: 'エージェント',
     trialTierName: '48時間トライアル',
     freeTierName: '無料プラン',
@@ -3286,6 +3289,7 @@ const ja = {
     promoterKind: "あなたは",
     promoterPerson: "プロモーター（個人）",
     promoterBrand: "パーティーブランド",
+    promoterRadio: "ラジオ局",
     promoterKindHint: "個人の場合は「主催しているイベント」欄が表示されます。パーティーブランドはイベントそのものなので表示されません。",
     nightsHint: "主催しているイベントごとに、名前・開催場所・頻度を入力してください。",
     nightName: "イベント名",

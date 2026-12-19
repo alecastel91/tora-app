@@ -42,7 +42,7 @@ const PosterBanner = ({ profile, own = false, wide = false, top = null, actions 
           </h1>
           <div className="poster-meta">
             <span>{profile?.location || (own ? t('profile.addLocation') : '')}</span>
-            <span className="poster-role">{roleLabel(role, t)}</span>
+            <span className="poster-role">{roleLabel(role, t, profile?.promoterKind)}</span>
           </div>
           {children}
         </div>

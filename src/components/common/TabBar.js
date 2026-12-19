@@ -3,7 +3,7 @@ import { ProfileIcon, SearchIcon, BookingsIcon, MessageIcon, PlaneIcon, NewsIcon
 import { useLanguage } from '../../contexts/LanguageContext';
 import CountBadge from './CountBadge';
 import { useAppContext } from '../../contexts/AppContext';
-import { getAvatarClass, roleLabel } from '../../utils/roles';
+import { getAvatarClass, profileRoleLabel } from '../../utils/roles';
 
 // Desktop v3 dashboard glyph — lives here rather than in utils/icons because
 // no other surface has a home tab.
@@ -75,7 +75,7 @@ const TabBar = ({ activeTab, onTabChange, unreadMessagesCount = 0, unreadProposa
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] font-medium">{user.name}</span>
-                  <span className="block truncate text-[11px] text-white/45">{roleLabel(user.role, t)}</span>
+                  <span className="block truncate text-[11px] text-white/45">{profileRoleLabel(user, t)}</span>
                 </span>
               </span>
             ) : (

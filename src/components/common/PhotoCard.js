@@ -31,7 +31,7 @@ const PhotoCard = ({ profile, variant = 'row', place, chip = null, topRight = nu
           </h3>
           <p className="photo-card-meta">
             {place}
-            {!hideRole && <>{place ? ' · ' : ''}<span className="poster-role">{roleLabel(role, t)}</span></>}
+            {!hideRole && <>{place ? ' · ' : ''}<span className="poster-role">{roleLabel(role, t, profile?.promoterKind)}</span></>}
           </p>
           <GenrePills genres={profile?.genres} shown={3} fit className="photo-card-genres" />
         </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { getAvatarClass, roleLabel } from '../../utils/roles';
+import { getAvatarClass, profileRoleLabel } from '../../utils/roles';
 
 /**
  * The liked / liked-by / connections lists.
@@ -40,7 +40,7 @@ const ProfileListRows = ({ profiles, emptyText, onOpenProfile }) => {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-white">{p.name}</span>
             <span className="block text-[10px] uppercase tracking-[0.15em] text-white/40 font-tech">
-              {roleLabel(p.role, t)}{p.city ? ` · ${p.city}` : ''}
+              {profileRoleLabel(p, t)}{p.city ? ` · ${p.city}` : ''}
             </span>
           </span>
           <span className="shrink-0 text-white/25" aria-hidden="true">›</span>

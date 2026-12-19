@@ -24,7 +24,7 @@ import BioTranslate from '../common/BioTranslate';
 import FullBio from '../common/FullBio';
 import ChatScreen from './ChatScreen';
 import apiService from '../../services/api';
-import { getAvatarClass, roleLabel, ROLES } from '../../utils/roles';
+import { getAvatarClass, profileRoleLabel, ROLES } from '../../utils/roles';
 import VerificationModal from '../common/VerificationModal';
 import PhotoGallery from '../common/PhotoGallery';
 import ArtistRosterGrid from '../common/ArtistRosterGrid';
@@ -749,7 +749,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
                   <div className="flex-1 min-w-0 flex flex-col items-start gap-1.5">
                     <h4 className="text-[15px] font-medium text-white truncate leading-none m-0">{profile.name}</h4>
                     <span className={`role-badge ${profile.role.toLowerCase()}`}>
-                      {roleLabel(profile.role, t)}
+                      {profileRoleLabel(profile, t)}
                     </span>
                     <p className="text-xs text-white/50 truncate leading-none m-0">{profile.location}</p>
                   </div>

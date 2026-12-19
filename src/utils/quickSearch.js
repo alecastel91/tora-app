@@ -30,6 +30,10 @@ export const ROLE_WORDS = {
   VENUE: ['venue', 'venues', 'club', 'clubs', 'nightclub', 'nightclubs',
     'sala', 'salas', 'salle', 'salles', 'locale', 'locali', 'clube', 'clubes', 'casa noturna', 'discoteca',
     'ヴェニュー', 'ベニュー', 'クラブ', '场地', '俱乐部', '베뉴', '클럽'],
+  // Not a role: a promoter of kind RADIO (utils/roles ROLE_LABEL_KEYS).
+  RADIO: ['radio', 'radios', 'radio station', 'radio stations', 'online radio', 'web radio',
+    'emisora', 'emisoras', 'emittente', 'radio en ligne', 'rádio', 'rádios',
+    'ラジオ', 'ラジオ局', '电台', '電台', '라디오', '라디오 방송국'],
 };
 
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;

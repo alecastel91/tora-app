@@ -24,7 +24,7 @@ import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtis
 import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
-import { roleLabel, getAvatarClass } from '../../utils/roles';
+import { profileRoleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { translateWithConsent } from '../../utils/aiConsent';
 import { performanceTypeLabel } from '../../utils/dealStatus';
@@ -1417,7 +1417,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           </div>
           <div className="chat-user-details">
             <h3 style={{ color: partnerGone ? '#888' : 'inherit' }}>{user.name}</h3>
-            <span className="chat-role" style={{ color: partnerGone ? '#888' : 'inherit' }}>{roleLabel(user.role, t)}</span>
+            <span className="chat-role" style={{ color: partnerGone ? '#888' : 'inherit' }}>{profileRoleLabel(user, t)}</span>
             <span className="chat-location">{user.location}</span>
           </div>
         </div>

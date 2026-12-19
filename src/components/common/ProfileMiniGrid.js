@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { getAvatarClass, ROLE_COLOR, roleLabel } from '../../utils/roles';
+import { getAvatarClass, ROLE_COLOR, profileRoleLabel } from '../../utils/roles';
 import { ROLE_GLYPHS } from '../../utils/icons';
 import InlineDrawer from './InlineDrawer';
 
@@ -63,7 +63,7 @@ const ProfileMiniGrid = ({ profiles, onOpenProfile, variant = 'grid', cols = 3, 
             {p.name}
             {showMeta && (
               <span className={`poster-tile-meta poster-role-${String(p.role || '').toLowerCase()}`}>
-                <span className="poster-role">{roleLabel(p.role, t)}</span>
+                <span className="poster-role">{profileRoleLabel(p, t)}</span>
                 {p.city ? ` · ${p.city}` : ''}
               </span>
             )}

@@ -19,7 +19,7 @@ import BioTranslate from '../common/BioTranslate';
 import FullBio from '../common/FullBio';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate } from '../../utils/dates';
-import {roleLabel, getAvatarClass } from '../../utils/roles';
+import {profileRoleLabel, getAvatarClass } from '../../utils/roles';
 import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import PosterHero from '../common/PosterHero';
@@ -231,7 +231,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
           </div>
           <h2 className="mt-4 mb-1 text-lg font-bold text-white font-space-grotesk">{profile.name}</h2>
           <p className="m-0 text-[10px] uppercase tracking-[0.15em] text-white/40 font-tech">
-            {roleLabel(profile.role, t)}{profile.city ? ` · ${profile.city}` : ''}
+            {profileRoleLabel(profile, t)}{profile.city ? ` · ${profile.city}` : ''}
             {profile.country ? `, ${profile.country}` : ''}
           </p>
           <p className="mt-6 mb-0 max-w-xs text-sm leading-relaxed text-white/50">
@@ -929,7 +929,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
                       <div className="min-w-0 flex-1">
                         <p className={`m-0 text-sm truncate ${locked ? 'text-white/45' : 'text-white'}`}>{l.name}</p>
                         <p className="m-0 text-[10px] uppercase tracking-[0.15em] text-white/40 font-tech">
-                          {roleLabel(l.role, t)}{locked && l.country ? ` · ${l.country}` : ''}
+                          {profileRoleLabel(l, t)}{locked && l.country ? ` · ${l.country}` : ''}
                         </p>
                       </div>
                       {locked && <LockGlyph />}

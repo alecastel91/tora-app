@@ -900,14 +900,15 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
             </div>
             {openDropdown === 'roles' && (
               <div className="filter-dropdown-content">
-                {['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'].map(role => (
+                {['ARTIST', 'AGENT', 'PROMOTER', 'VENUE', 'RADIO'].map(role => (
                   <label key={role} className="filter-dropdown-item">
                     <input
                       type="checkbox"
                       checked={filters.roles.includes(role)}
                       onChange={() => toggleFilterItem('roles', role)}
                     />
-                    <span>{t(`editProfile.${role.toLowerCase()}`)}</span>
+                    {/* The other roles' labels are capitals in every language; radio matches them. */}
+                    <span className={role === 'RADIO' ? 'uppercase' : undefined}>{role === 'RADIO' ? t('search.roleRadio') : t(`editProfile.${role.toLowerCase()}`)}</span>
                   </label>
                 ))}
               </div>

@@ -65,3 +65,9 @@ test('3+ words are a description: the AI path, not this one', () => {
 test('mergeList adds without repeating', () => {
   assert.deepEqual(mergeList(['ARTIST'], ['ARTIST', 'VENUE']), ['ARTIST', 'VENUE']);
 });
+
+test('radio words ask for radio stations; a capitalised name stays a name', () => {
+  assert.deepEqual(parseQuickSearch('techno radio'), { roles: ['RADIO'], genres: ['Techno'], text: '' });
+  assert.deepEqual(parseQuickSearch('ラジオ局'), { roles: ['RADIO'], genres: [], text: '' });
+  assert.equal(parseQuickSearch('Radio Slave'), null);
+});

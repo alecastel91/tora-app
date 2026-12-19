@@ -38,11 +38,19 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
   const [linkedin, setLinkedin] = useState('');
   const [agencyName, setAgencyName] = useState('');
   const [venueCapacity, setVenueCapacity] = useState('');
+  // A promoter says what it is: a person, a party brand or a radio station.
+  // A radio that picks Venue ticks the box instead and joins as a promoter of
+  // kind RADIO (founder 2026-12-19), so every later step treats it as one.
+  const [kind, setKind] = useState('');
+  const [venueRadio, setVenueRadio] = useState(false);
+  const canVenueRadio = role === 'VENUE' && !takenRoles.includes('PROMOTER');
+  const asRole = canVenueRadio && venueRadio ? 'PROMOTER' : role;
+  const promoterKind = asRole !== 'PROMOTER' ? undefined : role === 'VENUE' ? 'RADIO' : kind;
 
   // --- Validation per step ---
   const canAdvance = () => {
     switch (step) {
-      case 1: return !!role;
+      case 1: return !!role && (role !== 'PROMOTER' || !!kind);
       case 2: return profileName.trim().length > 0;
       case 3: return !!zone && !!country && !!city;
       case 4: return true; // genres are optional
@@ -50,8 +58,8 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         // Instagram is the verification channel — mandatory for every role,
         // matching the torahub.io application form.
         if (!instagram.trim()) return false;
-        if (role === 'AGENT' && !agencyName.trim()) return false;
-        if (role === 'VENUE' && !venueCapacity.trim()) return false;
+        if (asRole === 'AGENT' && !agencyName.trim()) return false;
+        if (asRole === 'VENUE' && !venueCapacity.trim()) return false;
         return true;
       }
       default: return false;
@@ -61,19 +69,19 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
   // Labels of the required fields still empty on the current step — drives
   // the red "Please complete: …" notice after a blocked Next/Submit.
   const missingFields = () => {
-    const nameLabel = role === 'VENUE' ? t('addProfile.venueName')
-      : role === 'PROMOTER' ? t('addProfile.promoterName')
-      : role === 'AGENT' ? t('addProfile.agentName')
+    const nameLabel = asRole === 'VENUE' ? t('addProfile.venueName')
+      : asRole === 'PROMOTER' ? t('addProfile.promoterName')
+      : asRole === 'AGENT' ? t('addProfile.agentName')
       : t('addProfile.artistName');
     switch (step) {
-      case 1: return role ? [] : [t('addProfile.selectRole')];
+      case 1: return !role ? [t('addProfile.selectRole')] : role === 'PROMOTER' && !kind ? [t('artistPage.promoterKind')] : [];
       case 2: return profileName.trim() ? [] : [nameLabel];
       case 3: return (zone && country && city) ? [] : [t('editProfile.city')];
       case 5: {
         const missing = [];
         if (!instagram.trim()) missing.push(t('editProfile.instagram'));
-        if (role === 'AGENT' && !agencyName.trim()) missing.push(t('editProfile.agencyName'));
-        if (role === 'VENUE' && !venueCapacity.trim()) missing.push(t('editProfile.venueCapacity'));
+        if (asRole === 'AGENT' && !agencyName.trim()) missing.push(t('editProfile.agencyName'));
+        if (asRole === 'VENUE' && !venueCapacity.trim()) missing.push(t('editProfile.venueCapacity'));
         return missing;
       }
       default: return [];
@@ -120,7 +128,8 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
 
     try {
       const body = {
-        role,
+        role: asRole,
+        promoterKind,
         profileName,
         zone,
         country,
@@ -131,8 +140,8 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         soundcloud: soundcloud || undefined,
         website: website || undefined,
         linkedin: linkedin || undefined,
-        agencyName: agencyName || undefined,
-        venueCapacity: venueCapacity || undefined,
+        agencyName: asRole === 'AGENT' ? agencyName || undefined : undefined,
+        venueCapacity: asRole === 'VENUE' ? venueCapacity || undefined : undefined,
       };
 
       // Shared error handling: verification gate, dead session, beta report context.
@@ -166,7 +175,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             </h2>
 
             <p className="m-0 mb-6 max-w-[320px] text-sm leading-relaxed text-white/60">
-              {t('addProfile.submittedBefore')} <strong className="text-infrared">{roleLabel(role, t)}</strong> {t('addProfile.submittedAfter')}
+              {t('addProfile.submittedBefore')} <strong className="text-infrared">{roleLabel(asRole, t, promoterKind)}</strong> {t('addProfile.submittedAfter')}
             </p>
 
             <NextSteps
@@ -217,6 +226,41 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
                 );
               })}
             </div>
+            {role === 'PROMOTER' && (
+              <div className="mt-4">
+                <label className={labelClass}>{t('artistPage.promoterKind')}</label>
+                {/* A dropdown, as on the torahub.io application (founder 2026-12-19). */}
+                <select
+                  className="form-input"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                  style={missingNow.length && !kind ? missingStyle : undefined}
+                >
+                  <option value="" disabled>{t('editProfile.choose')}</option>
+                  {[['PERSON', 'artistPage.promoterPerson'], ['BRAND', 'artistPage.promoterBrand'], ['RADIO', 'artistPage.promoterRadio']].map(([k, key]) => (
+                    <option key={k} value={k}>{t(key)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {canVenueRadio && (
+              <>
+                {/* A button, not a <label>: the form's label styles (capitals, block) would apply. */}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={venueRadio}
+                  onClick={() => setVenueRadio((v) => !v)}
+                  className={`mt-4 flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[14px] transition-colors
+                              ${venueRadio ? 'border-infrared/60 bg-infrared/10 text-white' : 'border-white/10 bg-[#0a0a0e] text-white/70 hover:border-white/25'}`}
+                >
+                  <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[12px] leading-none
+                                               ${venueRadio ? 'border-infrared bg-infrared text-white' : 'border-white/30'}`}>{venueRadio ? '✓' : ''}</span>
+                  {t('addProfile.radioStation')}
+                </button>
+                {venueRadio && <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-white/45">{t('addProfile.radioStationNote')}</p>}
+              </>
+            )}
           </div>
         );
 
@@ -224,9 +268,9 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
         return (
           <div className="form-group">
             <label className={labelClass}>
-              {role === 'VENUE' ? t('addProfile.venueName') :
-               role === 'PROMOTER' ? t('addProfile.promoterName') :
-               role === 'AGENT' ? t('addProfile.agentName') :
+              {asRole === 'VENUE' ? t('addProfile.venueName') :
+               asRole === 'PROMOTER' ? t('addProfile.promoterName') :
+               asRole === 'AGENT' ? t('addProfile.agentName') :
                t('addProfile.artistName')}
             </label>
             <input
@@ -234,9 +278,9 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
               className="form-input"
               style={missingNow.length && !profileName.trim() ? missingStyle : undefined}
               placeholder={
-                t(role === 'VENUE' ? 'addProfile.namePlaceholderVenue' :
-                  role === 'PROMOTER' ? 'addProfile.namePlaceholderPromoter' :
-                  role === 'AGENT' ? 'addProfile.namePlaceholderAgent' :
+                t(asRole === 'VENUE' ? 'addProfile.namePlaceholderVenue' :
+                  asRole === 'PROMOTER' ? 'addProfile.namePlaceholderPromoter' :
+                  asRole === 'AGENT' ? 'addProfile.namePlaceholderAgent' :
                   'addProfile.namePlaceholderArtist')
               }
               value={profileName}
@@ -311,7 +355,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             )}
 
             {/* Agent-specific */}
-            {role === 'AGENT' && (
+            {asRole === 'AGENT' && (
               <>
                 <div className="form-group">
                   <label className={labelClass}>{t('editProfile.agencyName')} *</label>
@@ -338,7 +382,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             )}
 
             {/* Venue-specific */}
-            {role === 'VENUE' && (
+            {asRole === 'VENUE' && (
               <>
                 <div className="form-group">
                   <label className={labelClass}>{t('editProfile.venueCapacity')} *</label>
@@ -357,7 +401,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             )}
 
             {/* Promoter-specific */}
-            {role === 'PROMOTER' && (
+            {asRole === 'PROMOTER' && (
               <div className="form-group">
                 <label className={labelClass}>{t('addProfile.websiteOptional')}</label>
                 <input
@@ -371,7 +415,7 @@ const AddProfileScreen = ({ onClose, onSuccess, takenRoles = [] }) => {
             )}
 
             {/* Website for non-promoter roles that don't already show it */}
-            {role !== 'PROMOTER' && (
+            {asRole !== 'PROMOTER' && (
               <div className="form-group">
                 <label className={labelClass}>{t('addProfile.websiteOptional')}</label>
                 <input

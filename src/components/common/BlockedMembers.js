@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import apiService from '../../services/api';
 import { confirmUnblock } from '../../utils/blockActions';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { getAvatarClass, roleLabel } from '../../utils/roles';
+import { getAvatarClass, profileRoleLabel } from '../../utils/roles';
 
 /**
  * Settings → Blocked members. Required by App Review guideline 1.2: a member
@@ -51,7 +51,7 @@ const BlockedMembers = () => {
                 <span className="blocked-who">
                   <strong>{main?.name || t('safety.thisMember')}</strong>
                   <small>
-                    {main?.role ? roleLabel(main.role, t) : ''}
+                    {main?.role ? profileRoleLabel(main, t) : ''}
                     {others.length > 0 ? ` · ${t('safety.alsoProfiles', { n: others.length })}` : ''}
                   </small>
                 </span>

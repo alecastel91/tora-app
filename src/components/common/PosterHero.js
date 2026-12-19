@@ -24,7 +24,7 @@ const PosterHero = ({ profile, own = false, top = null, actions = null, children
 
   const identity = (
     <>
-      <p className="ph-eyebrow"><span className="ph-dot" />{[roleLabel(role, t), place].filter(Boolean).join(' · ')}</p>
+      <p className="ph-eyebrow"><span className="ph-dot" />{[roleLabel(role, t, profile?.promoterKind), place].filter(Boolean).join(' · ')}</p>
       <h1 className="ph-name">
         <span>{profile?.name || t('profile.yourName')}</span>
         {profile?.verifyStatus === 'VERIFIED' && <VerifiedBadge size={22} className="ph-seal" channel={profile?.verifyChannel} />}

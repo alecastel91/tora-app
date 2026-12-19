@@ -5,7 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { isPremiumViewer, searchTierNameKey } from '../../utils/subscription';
 import { zones, countriesByZone, citiesByCountry, genresList } from '../../data/profiles';
-import { ROLES, roleLabel } from '../../utils/roles';
+import { ROLES, roleLabel, profileRoleLabel } from '../../utils/roles';
 import { appAlert } from '../../utils/dialogs';
 import { SearchIcon, ListIcon, GlobeIcon, HeartIcon } from '../../utils/icons';
 import { getAvatarClass } from '../../utils/roles';
@@ -247,7 +247,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
 
   const sections = [
     { key: 'roles', label: t('search.roles'), multi: true, emptyLabel: t('desktop.allRoles'),
-      options: () => ROLES.map((r) => ({ value: r, label: roleLabel(r, t) })) },
+      options: () => [...ROLES, 'RADIO'].map((r) => ({ value: r, label: roleLabel(r, t) })) },
     { key: 'genres', label: t('search.genres'), multi: true,
       options: () => genresList.map((g) => ({ value: g, label: g })) },
     { key: 'zone', label: t('editProfile.zone'), multi: false, allLabel: t('manageArtist.allZones'), resets: ['country', 'city'],
@@ -461,7 +461,7 @@ const SearchRow = ({ profile, selected, liked, onSelect, onOpen, onLike, onMessa
           {isVerified(profile) && <VerifiedBadge size={13} channel={profile.verifyChannel} />}
         </span>
         <span className="d3-sr-meta">
-          <span className="poster-role">{roleLabel(profile.role, t)}</span>
+          <span className="poster-role">{profileRoleLabel(profile, t)}</span>
           {placeOf(profile) && <> · {placeOf(profile)}</>}
         </span>
       </div>
@@ -505,7 +505,7 @@ const SearchPreview = ({ profile, liked, onOpen, onLike, onMessage, onOpenPremiu
           </h2>
           <p className="d3-sp-meta">
             {placeOf(profile)}{placeOf(profile) ? ' · ' : ''}
-            <span className="poster-role">{roleLabel(profile.role, t)}</span>
+            <span className="poster-role">{profileRoleLabel(profile, t)}</span>
           </p>
         </div>
         <GenrePills genres={profile.genres} shown={6} />

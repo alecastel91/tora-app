@@ -1287,6 +1287,8 @@ const zhHant = {
   },
 
   addProfile: {
+    radioStation: "我們是電台",
+    radioStationNote: "在 TORA，你的電台檔案將歸類為主辦方，並顯示「電台」標籤",
     title: "新增個人檔案",
     submitFailed: "申請提交失敗",
     applicationSubmitted: "申請已提交",
@@ -1958,6 +1960,7 @@ const zhHant = {
     roleArtist: "藝人",
     roleVenue: "場地",
     rolePromoter: "主辦方",
+    roleRadio: "電台",
     roleAgent: "經紀人",
     trialTierName: "你的48小時試用",
     freeTierName: "免費方案",
@@ -3286,6 +3289,7 @@ const zhHant = {
     promoterKind: "你是",
     promoterPerson: "個人主辦方",
     promoterBrand: "派對品牌",
+    promoterRadio: "電台",
     promoterKindHint: "選擇個人主辦方後，會出現「你主辦的派對」欄位；選擇派對品牌則不會，因為品牌本身就是派對。",
     nightsHint: "你主辦的每個派對：名稱、舉辦場地和舉辦頻率。",
     nightName: "派對名稱",

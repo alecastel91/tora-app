@@ -10,7 +10,7 @@ import { formatEventDate, clampDateRange, localIsoDay } from '../../utils/dates'
 import { subscribeToTours } from '../../services/realtime';
 import ViewProfileScreen from './ViewProfileScreen';
 import PhotoCard from '../common/PhotoCard';
-import { roleLabel } from '../../utils/roles';
+import { profileRoleLabel } from '../../utils/roles';
 import TourPoster from '../common/TourPoster';
 import OfferFlow from '../common/OfferFlow';
 import { CalendarIcon, PlaneIcon, LocationIcon, HandshakeIcon, DollarIcon, TargetIcon, StarIcon, EyeIcon, SlidersIcon, HeartIcon } from '../../utils/icons';
@@ -957,7 +957,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
               {prof.location}
               {/* Real field, filled in by the venue — absent on most profiles today. */}
               {prof.venueCapacity ? ` · ${t('profile.capacity')} ${capacityLabel(prof.venueCapacity, t('dateFormat.locale'))}` : ''}
-              {' · '}<span className="poster-role">{roleLabel(prof.role, t)}</span>
+              {' · '}<span className="poster-role">{profileRoleLabel(prof, t)}</span>
               {isConnected ? <> · <span className="d3-mat-rel">{t('tour.feedConnected')}</span></> : null}
             </p>
           </div>
