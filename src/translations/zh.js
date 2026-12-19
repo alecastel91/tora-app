@@ -1653,6 +1653,7 @@ const zh = {
     phoneInvalid: "请输入带国家代码的电话号码，例如 +86 138 0013 8000。",
     emailLive: "该资料已获批准：请用上方表单将邀请发送到新地址。",
     addressLimit: "你今天输入了太多艺人的电子邮箱地址。请明天再试。",
+    requestLimit: "你今天发送了太多经纪申请。请明天再试。",
     contactSaved: "已保存。",
     stepIdentity: "艺人",
     stepProfile: "资料",

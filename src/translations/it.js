@@ -1653,6 +1653,7 @@ const it = {
     phoneInvalid: "Inserisci il numero con il prefisso internazionale, es. +39 333 123 4567.",
     emailLive: "Questo profilo è approvato: manda l'invito al nuovo indirizzo con il modulo qui sopra.",
     addressLimit: "Oggi hai inserito troppi indirizzi email di artisti. Riprova domani.",
+    requestLimit: "Oggi hai inviato troppe richieste di rappresentanza. Riprova domani.",
     contactSaved: "Salvato.",
     stepIdentity: "L'artista",
     stepProfile: "Il suo profilo",

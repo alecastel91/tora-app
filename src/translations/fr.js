@@ -1653,6 +1653,7 @@ const fr = {
     phoneInvalid: "Saisissez le numéro avec l'indicatif du pays, par ex. +33 6 12 34 56 78.",
     emailLive: "Ce profil est approuvé : envoyez l'invitation à la nouvelle adresse avec le formulaire ci-dessus.",
     addressLimit: "Vous avez saisi trop d’adresses e-mail d’artistes aujourd’hui. Réessayez demain.",
+    requestLimit: "Vous avez envoyé trop de demandes de représentation aujourd’hui. Réessayez demain.",
     contactSaved: "Enregistré.",
     stepIdentity: "L'artiste",
     stepProfile: "Son profil",

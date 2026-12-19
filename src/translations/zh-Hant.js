@@ -1653,6 +1653,7 @@ const zhHant = {
     phoneInvalid: "請輸入含國碼的電話號碼，例如 +886 912 345 678。",
     emailLive: "此個人檔案已通過審核：請使用上方表單，將邀請寄送至新的電子郵件地址。",
     addressLimit: "你今天輸入了太多藝人的電子郵件地址。請明天再試。",
+    requestLimit: "你今天送出了太多經紀合作請求。請明天再試。",
     contactSaved: "已儲存。",
     stepIdentity: "藝人",
     stepProfile: "個人檔案",

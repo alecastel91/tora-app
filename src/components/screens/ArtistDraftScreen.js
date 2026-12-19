@@ -34,6 +34,7 @@ const ERROR_KEYS = {
   INVALID_PHONE: 'drafts.phoneInvalid',
   DRAFT_EMAIL_LIVE: 'drafts.emailLive',
   ADDRESS_DAILY_LIMIT: 'drafts.addressLimit',
+  REQUEST_DAILY_LIMIT: 'drafts.requestLimit',
 };
 // What the agent hears after confirming a representation request (backend representation-by-email).
 const DONE_TOASTS = {

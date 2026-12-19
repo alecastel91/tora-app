@@ -1653,6 +1653,7 @@ const en = {
     phoneInvalid: "Enter the phone number with its country code, e.g. +81 90 1234 5678.",
     emailLive: "This profile is approved: send the invitation to the new address with the form above.",
     addressLimit: "You've entered a lot of artist addresses today. Try again tomorrow.",
+    requestLimit: "You've sent a lot of representation requests today. Try again tomorrow.",
     contactSaved: "Saved.",
     stepIdentity: "The artist",
     stepProfile: "Their profile",

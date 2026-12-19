@@ -1653,6 +1653,7 @@ const es = {
     phoneInvalid: "Introduce el teléfono con su prefijo internacional, p. ej. +34 612 345 678.",
     emailLive: "Este perfil está aprobado: envía la invitación a la nueva dirección con el formulario de arriba.",
     addressLimit: "Hoy has introducido demasiadas direcciones de correo electrónico de artistas. Vuelve a intentarlo mañana.",
+    requestLimit: "Hoy has enviado demasiadas solicitudes de representación. Vuelve a intentarlo mañana.",
     contactSaved: "Guardado.",
     stepIdentity: "El artista",
     stepProfile: "Su perfil",

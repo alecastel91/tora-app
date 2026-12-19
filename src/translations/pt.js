@@ -1653,6 +1653,7 @@ const pt = {
     phoneInvalid: "Digite o telefone com o código do país, ex.: +55 11 91234 5678.",
     emailLive: "Este perfil está aprovado: envie o convite para o novo endereço com o formulário acima.",
     addressLimit: "Você inseriu muitos endereços de e-mail de artistas hoje. Tente novamente amanhã.",
+    requestLimit: "Você enviou muitos pedidos de representação hoje. Tente novamente amanhã.",
     contactSaved: "Salvo.",
     stepIdentity: "O artista",
     stepProfile: "O perfil",

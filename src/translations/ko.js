@@ -1653,6 +1653,7 @@ const ko = {
     phoneInvalid: "국가 번호를 포함한 전화번호를 입력하세요. 예: +82 10 1234 5678",
     emailLive: "이 프로필은 승인되었습니다. 위 양식으로 새 주소에 초대를 보내세요.",
     addressLimit: "오늘 아티스트의 이메일 주소를 너무 많이 입력했습니다. 내일 다시 시도하세요.",
+    requestLimit: "오늘 대리 요청을 너무 많이 보냈습니다. 내일 다시 시도하세요.",
     contactSaved: "저장했습니다.",
     stepIdentity: "아티스트",
     stepProfile: "프로필",
