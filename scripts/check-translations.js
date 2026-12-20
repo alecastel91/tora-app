@@ -25,6 +25,7 @@ const BANNED = {
   ja: [
     [/ベニュー/, 'ヴェニュー (the reviewed term for the VENUE role, Nov 2026)'],
     [/予約(?!されて)/, 'ブッキング (予約 reads as a consumer reservation)'],
+    [/その他条件/, '追加サポート (travel, accommodation, meals the booker offers; Dec 2026)'],
   ],
   pt: [
     [/\bpalavra-passe\b/i, 'senha'],
@@ -41,15 +42,19 @@ const BANNED = {
   zh: [
     [/报价/, '演出邀约 / 邀约 (an offer, not a price quote)'],
     [/预订/, '演出 (预订 reads as a consumer reservation)'],
+    [/房间数|厅数/, '演出空间数 (a performance space, not a hotel room; Dec 2026)'],
   ],
   'zh-Hant': [
     [/報價/, '演出邀約 / 邀約 (an offer, not a price quote)'],
     [/預訂/, '演出 (預訂 reads as a consumer reservation)'],
     [/點[讚贊]/, '按讚 (點讚 is mainland usage)'],
+    [/房間數/, '演出空間數 (a performance space, not a hotel room; Dec 2026)'],
   ],
   // Optional third element: key paths where the term is right (예약 = "reserved" link).
   ko: [
     [/예약/, '부킹 / 오퍼 / 섭외 (예약 reads as a consumer reservation)', /(^|\.)slugReserved$/],
+    [/보증금/, '계약금 (an advance on the fee, not a security deposit; Dec 2026)'],
+    [/입국 이동|출국 이동/, '공연지로 이동 / 공연지에서 이동 (covers domestic travel too; Dec 2026)'],
   ],
   it: [
     [/\bla booking\b/i, 'il booking'],

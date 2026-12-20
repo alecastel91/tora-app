@@ -20,6 +20,10 @@ import InlineDrawer from './InlineDrawer';
 // showMeta — poster tiles add "Role · City" under the name (Suggested for you).
 const COLS = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6' };
 
+// A word longer than the tile is wide ("UNDERGROUND") gets a smaller size
+// instead of breaking mid-word.
+const longestWord = (name) => Math.max(0, ...String(name || '').split(/\s+/).map((w) => w.length));
+
 const ProfileMiniGrid = ({ profiles, onOpenProfile, variant = 'grid', cols = 3, poster = false, showMeta = false }) => {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
@@ -59,7 +63,7 @@ const ProfileMiniGrid = ({ profiles, onOpenProfile, variant = 'grid', cols = 3, 
         )}
         {withRoleChip && !poster && roleChip(p.role)}
         {poster && (
-          <span className="poster-tile-name">
+          <span className={`poster-tile-name${longestWord(p.name) > 9 ? ' poster-tile-name--long' : ''}`}>
             {p.name}
             {showMeta && (
               <span className={`poster-tile-meta poster-role-${String(p.role || '').toLowerCase()}`}>
