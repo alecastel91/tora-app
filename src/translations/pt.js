@@ -2978,7 +2978,7 @@ const pt = {
           { q: "O que é o feed", a: "Um feed de membros que qualquer pessoa pode ler, em qualquer plano. Membros verificados publicam e comentam; qualquer pessoa pode curtir uma publicação. Denuncie uma publicação pelo menu dela." },
           { q: "Marcos", a: "Alguns cartões aparecem sozinhos: uma representação assinada, uma turnê concluída. Você só vê o marco de alguém que já curte, com quem está conectado ou que representa." },
           { q: "Selos", a: "Os selos aparecem no seu perfil conforme você avança: Membro Fundador, Membro Anual, Shows Tocados, Eventos Realizados, Negócios Fechados, Globetrotter, Conector, Residência, Embaixador e Público. Toque neles para ver seu progresso em Conquistas." },
-          { q: "Convidar amigos", a: "Configurações → Convidar Amigos, depois de verificado. Você tem três convites disponíveis por vez. Cada amigo que entra dá a você um mês grátis de Premium, até três por ano." },
+          { q: "Convidar amigos", a: "Configurações → Convidar Amigos, depois de verificado. Você pode enviar até 30 convites diários por email; cada convite vale 90 dias. Quando um amigo que você convidou entra e faz o primeiro pagamento do Premium, você ganha um mês grátis de Premium, confirmado após 14 dias." },
         ],
       },
       {

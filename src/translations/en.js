@@ -2987,7 +2987,7 @@ const en = {
           { q: "What the feed is", a: "A member feed that everyone can read, on every plan. Verified members post updates and comment; anyone can like a post. Report a post from its menu." },
           { q: "Milestones", a: "Some cards appear on their own: a representation signed, a tour completed. You only see a milestone from someone you already like, connect with or represent." },
           { q: "Badges", a: "Badges appear on your profile as you go: Founding Member, Yearly Member, Gigs Played, Events Hosted, Deals Closed, Globetrotter, Connector, Residency, Ambassador and Crowd. Tap them to see your progress in Achievements." },
-          { q: "Invite friends", a: "Settings → Invite Friends, once you are verified. You have three invitation slots at a time. Every friend who joins earns you one free month of Premium, up to three a year." },
+          { q: "Invite friends", a: "Settings → Invite Friends, once you are verified. Send up to 30 invitations a day by email; each invitation lasts 90 days. When a friend you invited joins and makes their first Premium payment, you earn a free month of Premium, confirmed after 14 days." },
         ],
       },
       {

@@ -2978,7 +2978,7 @@ const it = {
           { q: "Cos’è il feed", a: "Un feed dei membri che chiunque può leggere, con qualsiasi piano. I membri verificati pubblicano e commentano; chiunque può mettere like a un post. Segnala un post dal suo menu." },
           { q: "Tappe", a: "Alcune schede compaiono da sole: una rappresentanza firmata, un tour completato. Vedi la tappa solo di chi segui già con un like, con cui sei connesso o che rappresenti." },
           { q: "Badge", a: "I badge compaiono sul tuo profilo man mano: Membro Fondatore, Membro Annuale, Serate Suonate, Eventi Ospitati, Accordi Chiusi, Giramondo, Connettore, Residenza, Ambasciatore e Pubblico. Toccali per vedere i tuoi progressi in Traguardi." },
-          { q: "Invita amici", a: "Impostazioni → Invita Amici, una volta verificato. Hai tre inviti disponibili alla volta. Ogni amico che entra ti fa guadagnare un mese di Premium gratis, fino a tre all’anno." },
+          { q: "Invita amici", a: "Impostazioni → Invita Amici, una volta verificato. Puoi inviare fino a 30 inviti al giorno via email; ogni invito vale 90 giorni. Quando un amico che hai invitato entra in TORA ed effettua il primo pagamento per Premium, ottieni un mese di Premium gratis, confermato dopo 14 giorni." },
         ],
       },
       {

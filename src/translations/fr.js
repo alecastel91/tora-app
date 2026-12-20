@@ -2978,7 +2978,7 @@ const fr = {
           { q: "Ce qu’est le fil", a: "Un fil de membres que tout le monde peut lire, quelle que soit l’offre. Les membres vérifiés publient et commentent ; tout le monde peut liker une publication. Signalez une publication depuis son menu." },
           { q: "Étapes clés", a: "Certaines cartes apparaissent d’elles-mêmes : une représentation signée, une tournée terminée. Vous ne voyez une étape clé que de quelqu’un que vous likez déjà, avec qui vous êtes connecté ou que vous représentez." },
           { q: "Badges", a: "Les badges apparaissent sur votre profil au fil de votre activité : Membre Fondateur, Membre Annuel, Concerts Joués, Événements Organisés, Deals Conclus, Globe-trotteur, Connecteur, Résidence, Ambassadeur et Public. Touchez-les pour voir votre progression dans Succès." },
-          { q: "Inviter des amis", a: "Paramètres → Inviter des Amis, une fois vérifié. Vous avez trois invitations disponibles à la fois. Chaque ami qui rejoint TORA vous offre un mois de Premium, jusqu’à trois par an." },
+          { q: "Inviter des amis", a: "Paramètres → Inviter des Amis, une fois vérifié. Par e-mail, vous pouvez envoyer jusqu’à 30 invitations par jour ; chaque invitation est valable 90 jours. Quand un ami que vous avez invité rejoint TORA et effectue son premier paiement pour Premium, vous bénéficiez d’un mois de Premium offert, confirmé après 14 jours." },
         ],
       },
       {

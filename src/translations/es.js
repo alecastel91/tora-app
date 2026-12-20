@@ -2978,7 +2978,7 @@ const es = {
           { q: "Qué es el feed", a: "Un feed de miembros que cualquiera puede leer, con cualquier plan. Los miembros verificados publican y comentan; cualquiera puede dar me gusta a una publicación. Denuncia una publicación desde su menú." },
           { q: "Hitos", a: "Algunas tarjetas aparecen solas: una representación firmada, un tour completado. Solo ves el hito de alguien a quien ya das me gusta, con quien estás conectado o a quien representas." },
           { q: "Insignias", a: "Las insignias aparecen en tu perfil sobre la marcha: Miembro Fundador, Miembro Anual, Bolos Tocados, Eventos Organizados, Tratos Cerrados, Trotamundos, Conector, Residencia, Embajador y Público. Tócalas para ver tu progreso en Logros." },
-          { q: "Invitar amigos", a: "Ajustes → Invitar Amigos, una vez verificado. Tienes tres invitaciones disponibles a la vez. Cada amigo que se une te da un mes gratis de Premium, hasta tres al año." },
+          { q: "Invitar amigos", a: "Ajustes → Invitar Amigos, una vez verificado. Envía hasta 30 invitaciones al día por email; cada invitación dura 90 días. Cuando un amigo que invitaste se une y realiza su primer pago de Premium, ganas un mes gratis de Premium, confirmado tras 14 días." },
         ],
       },
       {
