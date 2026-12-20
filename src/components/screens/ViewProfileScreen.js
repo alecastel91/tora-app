@@ -19,7 +19,7 @@ import BioTranslate from '../common/BioTranslate';
 import FullBio from '../common/FullBio';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate } from '../../utils/dates';
-import {profileRoleLabel, getAvatarClass } from '../../utils/roles';
+import { profileRoleLabel, getAvatarClass, isBooker } from '../../utils/roles';
 import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import PosterHero from '../common/PosterHero';
@@ -111,7 +111,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
   // to, from the full profile (a list stub may carry no representation) and
   // never for someone they blocked.
   useEffect(() => {
-    if (fullProfile && !profile.blockedByMe && ['VENUE', 'PROMOTER'].includes(currentUser?.role)) prefetchOfferRoute(profile);
+    if (fullProfile && !profile.blockedByMe && isBooker(currentUser)) prefetchOfferRoute(profile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fullProfile, currentUser?.role]);
   const embeds = profileEmbeds(profile);

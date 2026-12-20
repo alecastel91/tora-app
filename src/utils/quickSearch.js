@@ -38,12 +38,9 @@ export const ROLE_WORDS = {
 };
 
 // Zones, countries and cities: a place typed after a role or genre ("Promoters
-// Mexico", "Radio Asia") is still a search, not a capitalised name.
-// Zone names in the other languages, as the server matches them (tora-backend utils/placeSearch ZONE_NAMES).
-const ZONE_NAMES = ['南北アメリカ', 'アメリカ大陸', '美洲', '아메리카', 'America', 'Américas', 'Amériques', 'Americhe',
-  'ヨーロッパ', '欧州', '欧洲', '歐洲', '유럽', 'Europa', '中東', '中东', '중동', 'Oriente Medio', 'Moyen-Orient', 'Medio Oriente', 'Oriente Médio',
-  'アフリカ', '非洲', '아프리카', 'África', 'Afrique', 'アジア', '亚洲', '亞洲', '아시아', 'Asie', 'Ásia', 'オセアニア', '大洋洲', '오세아니아', 'Oceanía', 'Océanie'];
-const PLACES = new Set([...zones, ...ZONE_NAMES, ...Object.values(countriesByZone).flat(), ...Object.values(citiesByCountry).flat()]
+// Mexico", "Radio Asia") is still a search, not a capitalised name. In English
+// here; the other languages come through `isPlace` (data/placeNames).
+const PLACES = new Set([...zones, ...Object.values(countriesByZone).flat(), ...Object.values(citiesByCountry).flat()]
   .map((p) => p.toLowerCase()));
 
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;

@@ -32,13 +32,19 @@ export const countryLabel = (country, lang) => {
   return (iso && regionNamesFor(lang)?.of(iso)) || country;
 };
 
-// Every city and country name in the app's languages, lower case, built on
-// first use (utils/quickSearch: a role followed by a place stays a search).
-const PLACE_LANGS = ['it', 'ja', 'zh', 'zh-Hant', 'ko', 'es', 'fr', 'pt'];
+// Zone names in the other languages, as the server matches them (tora-backend utils/placeSearch ZONE_NAMES).
+const ZONE_NAMES = ['南北アメリカ', 'アメリカ大陸', '美洲', '아메리카', 'America', 'Américas', 'Amériques', 'Americhe',
+  'ヨーロッパ', '欧州', '欧洲', '歐洲', '유럽', 'Europa', '中東', '中东', '중동', 'Oriente Medio', 'Moyen-Orient', 'Medio Oriente', 'Oriente Médio',
+  'アフリカ', '非洲', '아프리카', 'África', 'Afrique', 'アジア', '亚洲', '亞洲', '아시아', 'Asie', 'Ásia', 'オセアニア', '大洋洲', '오세아니아', 'Oceanía', 'Océanie'];
+// The languages the city names come in (all but English): a new one is picked up from the data.
+const PLACE_LANGS = [...new Set(Object.values(CITY_NAMES).flatMap((byLang) => Object.keys(byLang)))].filter((l) => l !== 'en');
+
+// Every zone, city and country name in the app's languages, lower case, built
+// on first use (utils/quickSearch: a role followed by a place stays a search).
 let localPlaces = null;
 export const isLocalPlaceName = (text) => {
   if (!localPlaces) {
-    const names = Object.values(CITY_NAMES).flatMap((byLang) => Object.values(byLang));
+    const names = [...ZONE_NAMES, ...Object.values(CITY_NAMES).flatMap((byLang) => Object.values(byLang))];
     for (const lang of PLACE_LANGS) {
       const dn = regionNamesFor(lang);
       if (dn) for (const iso of Object.values(COUNTRY_ISO)) { const n = dn.of(iso); if (n && n !== iso) names.push(n); }

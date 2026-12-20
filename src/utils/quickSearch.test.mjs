@@ -93,9 +93,9 @@ test('who + where works the same for every role', () => {
 });
 
 test('a role followed by a place in another language stays a search', () => {
-  assert.deepEqual(parseQuickSearch('Venues Europa')?.roles, ['VENUE']); // zone names are built in
-  // Cities and countries come from the screen's isPlace (data/placeNames isLocalPlaceName).
-  const isPlace = (t) => ['méxico', 'tokio'].includes(t.toLowerCase());
+  // Other languages come from the screen's isPlace (data/placeNames isLocalPlaceName).
+  const isPlace = (t) => ['méxico', 'tokio', 'europa'].includes(t.toLowerCase());
+  assert.deepEqual(parseQuickSearch('Venues Europa', { isPlace })?.roles, ['VENUE']);
   assert.deepEqual(parseQuickSearch('Clubs México', { isPlace })?.roles, ['VENUE']);
   assert.deepEqual(parseQuickSearch('Promoters Tokio', { isPlace })?.roles, ['PROMOTER']);
   assert.equal(parseQuickSearch('Promoters Tokio'), null); // without it, a capitalised name
