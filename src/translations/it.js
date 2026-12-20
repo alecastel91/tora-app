@@ -3423,6 +3423,7 @@ const it = {
     title: "Offerta a un artista non su TORA",
     start: "Ingaggia un artista che non è su TORA",
     startHint: "L'offerta arriva per email. Per rispondere, l'artista si candida a TORA: quando la candidatura viene accettata, la trovi in Booking.",
+    rewardHint: "Se si iscrive tramite la tua offerta ed effettua il primo pagamento per Premium, ottieni un mese gratis.",
     name: "Nome dell'artista",
     email: "Email dell'artista",
     lang: "Lingua dell'email",

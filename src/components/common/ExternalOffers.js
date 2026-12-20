@@ -77,6 +77,7 @@ const ExternalOffers = ({ booker, isActive = true }) => {
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold text-white">{t('externalOffer.start')}</span>
           <span className="block text-[12px] text-white/55">{t('externalOffer.startHint')}</span>
+          <span className="block text-[12px] text-white/75">{t('externalOffer.rewardHint')}</span>
         </span>
       </button>
 

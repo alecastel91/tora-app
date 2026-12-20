@@ -3423,6 +3423,7 @@ const zh = {
     title: "向未加入 TORA 的艺人发送演出邀约",
     start: "邀约未加入 TORA 的艺人",
     startHint: "演出邀约会通过邮件发送。艺人需申请加入 TORA 才能回复；申请通过后，邀约会显示在“演出”中。",
+    rewardHint: "如果艺人通过你的演出邀约加入 TORA，并首次支付 Premium 订阅费用，你将获得 1 个月的免费使用期。",
     name: "艺人名称",
     email: "艺人邮箱",
     lang: "邮件语言",

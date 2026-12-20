@@ -3432,6 +3432,7 @@ const en = {
     title: "Offer to an artist not on TORA",
     start: "Book an artist not on TORA",
     startHint: "Your offer reaches them by email. To answer it, the artist applies to TORA: once their application is accepted, the offer appears in Bookings.",
+    rewardHint: "If they join through your offer and make their first payment for Premium, you earn a free month.",
     name: "Artist's name",
     email: "Artist's email",
     lang: "Language of the email",

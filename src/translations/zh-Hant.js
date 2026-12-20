@@ -3423,6 +3423,7 @@ const zhHant = {
     title: "向尚未加入 TORA 的藝人傳送演出邀約",
     start: "邀約尚未加入 TORA 的藝人",
     startHint: "演出邀約會透過電子郵件寄出。藝人需申請加入 TORA 才能回覆；申請通過後，邀約就會出現在「演出」分頁中。",
+    rewardHint: "若藝人透過你的演出邀約加入 TORA，並首次支付 Premium 訂閱費用，你將獲得 1 個月的免費使用期間。",
     name: "藝人名稱",
     email: "藝人的電子郵件地址",
     lang: "郵件語言",
