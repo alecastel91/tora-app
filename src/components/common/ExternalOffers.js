@@ -33,6 +33,7 @@ const ExternalOffers = ({ booker, isActive = true }) => {
   const [outsider, setOutsider] = useState(null);
   const [formKey, setFormKey] = useState(0); // a fresh offer form for each artist
   const [busy, setBusy] = useState(null); // offer id being withdrawn
+  const [showHow, setShowHow] = useState(false);
 
   const load = useCallback(() => {
     apiService.getExternalOffers(booker.id).then((r) => setOffers(r.offers || [])).catch(() => {});
@@ -72,14 +73,32 @@ const ExternalOffers = ({ booker, isActive = true }) => {
 
   return (
     <section className="mb-4 mt-3 flex flex-col gap-2" aria-label={t('externalOffer.listTitle')}>
-      <button type="button" className={`${row} cursor-pointer hover:border-white/25`} onClick={openAsk}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[20px] text-white">+</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-white">{t('externalOffer.start')}</span>
-          <span className="block text-[12px] text-white/55">{t('externalOffer.startHint')}</span>
-          <span className="block text-[12px] text-white/75">{t('externalOffer.rewardHint')}</span>
-        </span>
-      </button>
+      {/* The title starts the offer; the arrow opens how it works, folded by default to keep Bookings short. */}
+      <div className="rounded-2xl border border-white/10 bg-[#101015]">
+        <div className="flex items-center gap-1 pr-2">
+          <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left" onClick={openAsk}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[20px] text-white">+</span>
+            <span className="min-w-0 text-[14px] font-semibold text-white">{t('externalOffer.start')}</span>
+          </button>
+          <button
+            type="button"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/50 hover:text-white"
+            aria-expanded={showHow}
+            aria-label={t(showHow ? 'profile.seeLess' : 'profile.seeMore')}
+            onClick={() => setShowHow((v) => !v)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform ${showHow ? 'rotate-180' : ''}`} aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        </div>
+        {showHow && (
+          <div className="flex flex-col gap-1 px-4 pb-3 pl-[68px]">
+            <span className="block text-[12px] text-white/55">{t('externalOffer.startHint')}</span>
+            <span className="block text-[12px] text-white/75">{t('externalOffer.rewardHint')}</span>
+          </div>
+        )}
+      </div>
 
       {offers.map((o) => (
         <div key={o.id} className={row}>

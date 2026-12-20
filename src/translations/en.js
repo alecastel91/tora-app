@@ -3004,7 +3004,7 @@ const en = {
         id: "account",
         title: "Account and help",
         entries: [
-          { q: "Language and currency", a: "Both live in Settings. The app is available in eight languages. Preferred Currency sets how totals such as Insights revenue are shown to you; each booking keeps its own currency, and your billing currency is separate." },
+          { q: "Language and currency", a: "Both live in Settings. The app is available in nine languages. Preferred Currency sets how totals such as Insights revenue are shown to you; each booking keeps its own currency, and your billing currency is separate." },
           { q: "How do I install TORA as an app?", a: "On iPhone: open TORA in Safari or Chrome, tap Share, then Add to Home Screen. On Android: Chrome menu → Install app. TORA then runs full-screen from its own icon. In-app browsers (Google app, Instagram) cannot install — open TORA in a real browser first." },
           { q: "How do notifications work?", a: "Enable them from the card after login, or in Settings → Notifications. On iPhone they only work in the installed app. You can switch each category on or off — Likes, Messages, Connections, Bookings, TORA News. These control phone notifications only; the in-app bell always shows everything." },
           { q: "Deleting your account", a: "Settings → Delete Account, then confirm with your password. Your account is deactivated at once. A plan paid on the web stops renewing; a plan bought in the iPhone app must be cancelled in the iPhone's App Store subscriptions (Settings). Log in again within 30 days to restore everything; after that it is permanently deleted. You cannot delete it while you have upcoming accepted bookings." },
