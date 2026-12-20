@@ -112,6 +112,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
   // ended plan refetches; a failed refetch never keeps the other plan's view.
   const premiumReach = isPremiumViewer(user);
   useEffect(() => {
+    setReach(null); // never the previous profile's numbers while this one loads
     if (!user?.id || user.role === 'AGENT') return; // not shown to agents
     let cancelled = false;
     apiService.getProfileReach(user.id)

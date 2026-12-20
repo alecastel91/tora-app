@@ -133,6 +133,8 @@ const SERVER_ERROR_KEYS = {
   CALENDAR_SYNC_TOO_SOON: 'errors.calendarSyncTooSoon',
   // An offer by email to an artist not on TORA (server: routes/externalOffers.js).
   ALREADY_ON_TORA: 'errors.alreadyOnTora',
+  INVALID_EMAIL: 'externalOffer.invalidEmail',
+  INVALID_NAME: 'externalOffer.nameRequired',
   EXTERNAL_OFFER_ALREADY_SENT: 'errors.externalOfferAlreadySent',
   EXTERNAL_OFFER_DAILY_LIMIT: 'errors.externalOfferDailyLimit',
   // A connection request to someone you're already connected with (server: routes/connections.js).

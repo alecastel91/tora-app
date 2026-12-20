@@ -20,6 +20,7 @@ import FilterSheet, { FilterButton } from '../common/FilterSheet';
 import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters } from '../../utils/describedSearch';
 import { parseQuickSearch, mergeList } from '../../utils/quickSearch';
+import { isLocalPlaceName } from '../../data/placeNames';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { likeFailure } from '../../utils/errors';
 import LimitReachedModal from '../common/LimitReachedModal';
@@ -118,7 +119,7 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
   const onQueryKey = async (e) => {
     if (!isSubmitEnter(e)) return;
     if (!isDescription(query.trim())) {
-      const quick = parseQuickSearch(query);
+      const quick = parseQuickSearch(query, { isPlace: isLocalPlaceName });
       if (!quick) return;
       dropAsk();
       setFilters((f) => ({ ...f, roles: mergeList(f.roles, quick.roles), genres: mergeList(f.genres, quick.genres) }));

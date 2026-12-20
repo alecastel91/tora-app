@@ -31,3 +31,19 @@ export const countryLabel = (country, lang) => {
   const iso = COUNTRY_ISO[appName] || COUNTRY_ALIASES[appName];
   return (iso && regionNamesFor(lang)?.of(iso)) || country;
 };
+
+// Every city and country name in the app's languages, lower case, built on
+// first use (utils/quickSearch: a role followed by a place stays a search).
+const PLACE_LANGS = ['it', 'ja', 'zh', 'zh-Hant', 'ko', 'es', 'fr', 'pt'];
+let localPlaces = null;
+export const isLocalPlaceName = (text) => {
+  if (!localPlaces) {
+    const names = Object.values(CITY_NAMES).flatMap((byLang) => Object.values(byLang));
+    for (const lang of PLACE_LANGS) {
+      const dn = regionNamesFor(lang);
+      if (dn) for (const iso of Object.values(COUNTRY_ISO)) { const n = dn.of(iso); if (n && n !== iso) names.push(n); }
+    }
+    localPlaces = new Set(names.map((n) => n.toLowerCase()));
+  }
+  return localPlaces.has(String(text || '').toLowerCase());
+};

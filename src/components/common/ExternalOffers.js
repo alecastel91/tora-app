@@ -8,7 +8,8 @@ import { formatMoney } from '../../utils/money';
 import Modal from './Modal';
 import MakeOfferModal from './MakeOfferModal';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Close to the server's check (a top-level domain of 2+ letters), so a bad address is caught here.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
 const STATUS_KEYS = {
   WAITING: 'externalOffer.statusWaiting',
   DELIVERED: 'externalOffer.statusDelivered',
@@ -30,6 +31,7 @@ const ExternalOffers = ({ booker, isActive = true }) => {
   const [draft, setDraft] = useState({ name: '', email: '', lang: language });
   const [draftError, setDraftError] = useState('');
   const [outsider, setOutsider] = useState(null);
+  const [formKey, setFormKey] = useState(0); // a fresh offer form for each artist
   const [busy, setBusy] = useState(null); // offer id being withdrawn
 
   const load = useCallback(() => {
@@ -51,6 +53,7 @@ const ExternalOffers = ({ booker, isActive = true }) => {
     else if (!EMAIL.test(email)) setDraftError(t('externalOffer.invalidEmail'));
     else {
       setAskOpen(false);
+      setFormKey((k) => k + 1);
       setOutsider({ name, email, lang: draft.lang });
     }
   };
@@ -59,8 +62,9 @@ const ExternalOffers = ({ booker, isActive = true }) => {
     setBusy(offer.id);
     try {
       await apiService.withdrawExternalOffer(offer.id, booker.id);
-    } catch {
-      showToast('externalOffer.withdrawFailed');
+    } catch (err) {
+      // Delivered or expired meanwhile: the reload shows that, nothing failed.
+      if (err.code !== 'NOT_WAITING') showToast('externalOffer.withdrawFailed');
     }
     setBusy(null);
     load();
@@ -118,6 +122,8 @@ const ExternalOffers = ({ booker, isActive = true }) => {
       </Modal>
 
       <MakeOfferModal
+        // Nothing from an abandoned form carries over to the next artist.
+        key={formKey}
         isOpen={!!outsider}
         outsider={outsider}
         onClose={() => setOutsider(null)}

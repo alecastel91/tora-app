@@ -45,8 +45,8 @@ export const ROLE_LABEL_KEYS = {
 /** A radio station: a promoter of kind RADIO. */
 export const isRadio = (p) => p?.role === 'PROMOTER' && p?.promoterKind === 'RADIO';
 
-/** Books artists: a promoter or a venue, never a radio station (server: routes/externalOffers ownBooker). */
-export const isBooker = (p) => ['PROMOTER', 'VENUE'].includes(p?.role) && !isRadio(p);
+/** Books artists: a promoter (radio stations included) or a venue (server: routes/externalOffers ownBooker). */
+export const isBooker = (p) => ['PROMOTER', 'VENUE'].includes(p?.role);
 
 /** A promoter's kinds, as offered in Add a role and Edit Profile. */
 export const PROMOTER_KIND_KEYS = { PERSON: 'artistPage.promoterPerson', BRAND: 'artistPage.promoterBrand', RADIO: 'artistPage.promoterRadio' };

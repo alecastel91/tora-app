@@ -109,7 +109,7 @@ const AgentArtists = ({ agent, verified, onOpen }) => {
         <div key={r.requestId} className={row}>
           <Avatar profile={{ ...r.artist, role: 'ARTIST' }} className="h-10 w-10 text-[15px]" />
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white">{r.artist.name}</span>
-          <span className="shrink-0 text-[12px] text-white/55">{t('profileOnly.repSentRow')}</span>
+          <span className="shrink-0 text-[12px] text-white/55">{t(r.declined ? 'profileOnly.repDeclined' : 'profileOnly.repSentRow')}</span>
         </div>
       ))}
       {asked.waiting.map((w) => (

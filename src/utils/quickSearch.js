@@ -39,7 +39,11 @@ export const ROLE_WORDS = {
 
 // Zones, countries and cities: a place typed after a role or genre ("Promoters
 // Mexico", "Radio Asia") is still a search, not a capitalised name.
-const PLACES = new Set([...zones, ...Object.values(countriesByZone).flat(), ...Object.values(citiesByCountry).flat()]
+// Zone names in the other languages, as the server matches them (tora-backend utils/placeSearch ZONE_NAMES).
+const ZONE_NAMES = ['南北アメリカ', 'アメリカ大陸', '美洲', '아메리카', 'America', 'Américas', 'Amériques', 'Americhe',
+  'ヨーロッパ', '欧州', '欧洲', '歐洲', '유럽', 'Europa', '中東', '中东', '중동', 'Oriente Medio', 'Moyen-Orient', 'Medio Oriente', 'Oriente Médio',
+  'アフリカ', '非洲', '아프리카', 'África', 'Afrique', 'アジア', '亚洲', '亞洲', '아시아', 'Asie', 'Ásia', 'オセアニア', '大洋洲', '오세아니아', 'Oceanía', 'Océanie'];
+const PLACES = new Set([...zones, ...ZONE_NAMES, ...Object.values(countriesByZone).flat(), ...Object.values(citiesByCountry).flat()]
   .map((p) => p.toLowerCase()));
 
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;
@@ -70,9 +74,12 @@ const ENTRIES = [
  *
  * A name written capitalised ("Disco Lies", "Agent Orange", "Radio Slave")
  * stays a name: only a single word equal to a genre or role ("Techno"), or
- * one followed by a place ("Venues Asia"), reads as one.
+ * one followed by a place ("Venues Asia"), reads as one. `isPlace`: the
+ * screens pass data/placeNames isLocalPlaceName, so a city or country in any
+ * app language counts too ("Clubs México", "Promoters Tokio"); kept out of
+ * this file, which the phone app shares, so it imports no JSON.
  */
-export function parseQuickSearch(q) {
+export function parseQuickSearch(q, { isPlace } = {}) {
   const original = (q || '').trim();
   if (!original) return null;
   let rest = original;
@@ -88,7 +95,8 @@ export function parseQuickSearch(q) {
   const text = rest.replace(/\s+/g, ' ').trim();
   if (!roles.length && !genres.length) return null;
   const words = original.split(/\s+/);
-  if (text && !PLACES.has(text.toLowerCase()) && words.length > 1 && words.every((w) => /^\p{Lu}/u.test(w))) return null;
+  const known = PLACES.has(text.toLowerCase()) || !!isPlace?.(text);
+  if (text && !known && words.length > 1 && words.every((w) => /^\p{Lu}/u.test(w))) return null;
   return { roles, genres, text };
 }
 

@@ -25,6 +25,7 @@ import useBlocksChanged, { isBlockedRow } from '../../hooks/useBlocksChanged';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { NO_EXTRAS, isDescription, extrasParams, extraChips, fitAnswer, askNotes, askDescribed, sameFilters, isNearElsewhere } from '../../utils/describedSearch';
 import { parseQuickSearch, mergeList } from '../../utils/quickSearch';
+import { isLocalPlaceName } from '../../data/placeNames';
 import { roleLabel } from '../../utils/roles';
 // The globe pulls in d3-geo + a world topojson (~150KB) — only load it when the
 // user actually switches to the globe view (matches the PdfViewer lazy pattern).
@@ -359,7 +360,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     const text = searchQuery.trim();
     if (!isDescription(text)) {
       dropAsk();
-      const quick = parseQuickSearch(text);
+      const quick = parseQuickSearch(text, { isPlace: isLocalPlaceName });
       if (quick) runQuick(quick); else handleSearch();
       return;
     }
