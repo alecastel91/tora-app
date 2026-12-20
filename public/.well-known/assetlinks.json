@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.torahub.app",
+      "sha256_cert_fingerprints": [
+        "84:16:25:17:9B:56:2D:FA:DC:1C:D5:CC:2A:1B:E4:ED:43:F6:B2:F2:F5:39:57:4A:DC:53:24:31:E2:E4:E0:11",
+        "55:7F:B1:F4:20:04:24:AB:B1:F5:1F:CB:E4:F2:4A:80:03:02:AA:6A:9A:EF:A8:33:A5:44:14:76:D9:99:49:96",
+        "3E:0D:3A:98:EE:83:DA:37:FA:E0:B9:B6:9A:9B:53:3E:30:6A:B5:5D:15:6B:D0:B1:E2:23:FD:FC:1A:4E:1E:CB"
+      ]
+    }
+  }
+]
