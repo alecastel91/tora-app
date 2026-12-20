@@ -34,6 +34,8 @@ export function renderNotificationText(notif, t, locale) {
     case 'OFFER_RECEIVED':
       return rd.eventName ? withName('OFFER_RECEIVED_EVENT', { event: rd.eventName }) : withName('OFFER_RECEIVED');
     case 'OFFER_ACCEPTED': return withName('OFFER_ACCEPTED');
+    case 'EXTERNAL_OFFER_DELIVERED': return withName('EXTERNAL_OFFER_DELIVERED');
+    case 'EXTERNAL_OFFER_EXPIRED': return rd.artistName ? tr('EXTERNAL_OFFER_EXPIRED', { name: rd.artistName }) : text;
     case 'DEAL_DECLINED': return withName('DEAL_DECLINED');
     case 'COUNTER_OFFER': return withName('COUNTER_OFFER');
     case 'CONTRACT_SENT': return withName('CONTRACT_SENT');

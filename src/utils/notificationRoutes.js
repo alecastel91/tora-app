@@ -48,6 +48,9 @@ const ROUTES = {
   VENUE_EVENT_REQUEST: BOOKINGS,
   VENUE_EVENT_CONFIRMED: BOOKINGS,
   VENUE_EVENT_DECLINED: BOOKINGS,
+  // An offer sent by email: its artist joined (the booking opens), or it expired.
+  EXTERNAL_OFFER_DELIVERED: BOOKINGS,
+  EXTERNAL_OFFER_EXPIRED: BOOKINGS,
   // Legacy names, possibly still stored on old rows
   BOOKING_ACCEPTED: BOOKINGS,
   BOOKING_DECLINED: BOOKINGS,

@@ -31,11 +31,12 @@ import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatTimestamp, formatEventDate, localIsoDay } from '../../utils/dates';
 import { appAlert, appConfirm } from '../../utils/dialogs';
-import { profileRoleLabel, getAvatarClass } from '../../utils/roles';
+import { profileRoleLabel, getAvatarClass, isBooker } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { tabFor, dealDayKey } from '../desktop/dealRow';
 import { serverErrorText } from '../../utils/errors';
 import EventPhotoPicker from '../common/EventPhotoPicker';
+import ExternalOffers from '../common/ExternalOffers';
 
 function validatePaymentProof(file, t) {
   if (!file) return t('bookings.proofRequired');
@@ -1825,6 +1826,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
         </div>
       )}
 
+      {/* Promoters and venues book artists not on TORA by email. */}
+      {activeTab === 'upcoming' && isBooker(currentUser) && <ExternalOffers booker={currentUser} isActive={isActive} />}
+
       <div className="bookings-content">
         {!loading && !error && activeTab === 'upcoming' && pendingConsentDeals.length > 0 && (
           <div className="bookings-list mb-2">
@@ -1848,7 +1852,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               <line x1="8" y1="2" x2="8" y2="6"></line>
               <line x1="3" y1="10" x2="21" y2="10"></line>
             </svg>
-            <h3>No {activeTab === 'upcoming' ? 'upcoming' : activeTab === 'past' ? 'past' : 'declined'} bookings</h3>
+            <h3>{t(activeTab === 'upcoming' ? 'bookings.emptyUpcomingTitle' : activeTab === 'past' ? 'bookings.emptyPastTitle' : 'bookings.emptyDeclinedTitle')}</h3>
             <p>
               {activeTab === 'upcoming'
                 ? t('bookings.emptyUpcoming')

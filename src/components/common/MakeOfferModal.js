@@ -1,7 +1,7 @@
 import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
 import { readAmount, parseAmount } from '../../utils/currencies';
 import { setLength } from '../../utils/setLength';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CURRENCY_OPTIONS } from './CurrencyOptions';
 import ReactDOM from 'react-dom';
 import { appAlert } from '../../utils/dialogs';
@@ -24,8 +24,15 @@ const zoneOf = (country) => Object.keys(countriesByZone).find((z) => countriesBy
 // The final payment can never be due before the deposit.
 const DEADLINE_KEYS = { start: 'depositDeadline', end: 'finalPaymentDeadline' };
 
-const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null, onSuccess, onAgentOnly = null, dockAsDrawer = false, preferCountry = null, tour = null, suggestedDate = null }) => {
+// `outsider` ({ name, email, lang }): an artist not on TORA. The offer goes to
+// them by email and becomes a booking when TORA accepts them (server:
+// routes/externalOffers.js).
+const MakeOfferModal = ({ isOpen, onClose, recipientProfile: recipientProp, outsider = null, presetArtist = null, onSuccess, onAgentOnly = null, dockAsDrawer = false, preferCountry = null, tour = null, suggestedDate = null }) => {
   const { t } = useLanguage();
+  const recipientProfile = useMemo(
+    () => (outsider ? { id: null, role: 'ARTIST', name: outsider.name, location: outsider.email } : recipientProp),
+    [outsider, recipientProp],
+  );
 
   const { user: currentUser, preferredCurrency } = useAppContext();
   // An offer made on a Tour Kickstart tour: its dates bound the date picker.
@@ -432,7 +439,10 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
         entranceFeeNote: formData.entranceFeeNote.trim() || undefined
       };
 
-      const response = await apiService.createDeal(dealData);
+      const response = outsider
+        // The server reads the offer terms only; the artist is the address.
+        ? await apiService.sendExternalOffer({ ...dealData, artistName: outsider.name, email: outsider.email, lang: outsider.lang })
+        : await apiService.createDeal(dealData);
 
       // Close modal on success
       setLoading(false);
@@ -517,7 +527,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
               </svg>
             )}
           </button>
-          <h2>{t('tour.makeAnOffer')}</h2>
+          <h2>{outsider ? t('externalOffer.title') : t('tour.makeAnOffer')}</h2>
           <div style={{ width: '24px' }}></div>
         </div>
 
@@ -534,6 +544,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
             <p>{profileRoleLabel(recipientProfile, t)} • {recipientProfile.location}</p>
           </div>
         </div>
+        {outsider && <p className="mx-5 mb-2 mt-3 text-[12px] leading-[18px] text-white/60">{t('externalOffer.formNote', { name: outsider.name })}</p>}
 
         <form ref={formRef} onSubmit={handleSubmit} className="make-offer-form">
           {error && (
@@ -592,10 +603,11 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile, presetArtist = null
 
             <div className="form-group" data-field="venueName">
               <label>{t('offer.venueName')} *</label>
-              {currentUser.role === 'PROMOTER' ? (
+              {currentUser.role === 'PROMOTER' && !outsider ? (
                 // Promoters run events in other people's rooms — autocomplete
                 // against TORA venues (links eventVenueId); free text stays
-                // valid for off-platform venues.
+                // valid for off-platform venues. An offer by email names the
+                // venue in text only: it has no venue-consent step.
                 <VenueSearch
                   venueName={formData.venueName}
                   venueId={formData.eventVenueId || null}

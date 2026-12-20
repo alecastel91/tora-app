@@ -1527,6 +1527,29 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  // A booking offer by email to an artist not on TORA (server: routes/externalOffers.js).
+  async sendExternalOffer(offerData) {
+    const response = await fetch(`${API_URL}/external-offers`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(offerData)
+    });
+    return this.handleResponse(response);
+  }
+
+  async getExternalOffers(initiatorProfileId) {
+    const response = await fetch(`${API_URL}/external-offers?${toQuery({ initiatorProfileId })}`, { headers: this.getHeaders() });
+    return this.handleResponse(response);
+  }
+
+  async withdrawExternalOffer(offerId, initiatorProfileId) {
+    const response = await fetch(`${API_URL}/external-offers/${offerId}?${toQuery({ initiatorProfileId })}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    });
+    return this.handleResponse(response);
+  }
+
   async getDeals(filters = {}) {
     const queryParams = toQuery(filters);
     const url = queryParams ? `${API_URL}/deals?${queryParams}` : `${API_URL}/deals`;
