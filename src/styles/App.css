@@ -2794,7 +2794,10 @@ select optgroup {
 }
 
 /* Edit Profile Screen - Full Page */
-/* The profile-only page has no app header or tab bar to leave room for. */
+/* The profile-only page has no app header or tab bar to leave room for.
+   Nor an app pane to scroll in: body and #root never scroll (index.css), so
+   the wrapper is the scroller (desktop Edit profile, Add profile, drafts). */
+.profile-only-edit { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
 .profile-only-edit > .edit-profile-screen.screen.active {
   height: 100dvh !important;
   max-height: 100dvh;

@@ -217,8 +217,9 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   const inReview = user?.verifyStatus === 'PENDING_REVIEW';
   const linkButton = 'shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-[12.5px] font-semibold text-infrared';
 
+  // Its own scroller: body and #root never scroll (styles/index.css).
   return (
-    <div className="min-h-[100dvh] bg-black text-white">
+    <div className="h-[100dvh] overflow-y-auto overscroll-contain bg-black text-white">
       <header className="flex items-center justify-between px-4 py-3">
         <img src="/tora_logo_white.png" alt="TORA" className="block h-6 w-auto" />
         <button type="button" onClick={onSignOut} className="cursor-pointer border-0 bg-transparent text-[12.5px] text-white/55 hover:text-white">
