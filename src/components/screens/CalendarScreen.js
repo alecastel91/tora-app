@@ -5,7 +5,7 @@ import { OFF_STATUSES, dealIsForArtist, performanceTypeLabel, formatFee, statusL
 import { profileRoleLabel } from '../../utils/roles';
 import { useAppContext } from '../../contexts/AppContext';
 import { zones, countriesByZone, citiesByCountry } from '../../data/profiles';
-import { CloseIcon, CalendarIcon, ListIcon } from '../../utils/icons';
+import { CloseIcon, CalendarIcon, ListIcon, LockIcon } from '../../utils/icons';
 import Modal from '../common/Modal';
 import apiService from '../../services/api';
 import { clampDateRange, localIsoDay } from '../../utils/dates';
@@ -28,10 +28,14 @@ import { createDateSaveQueue } from '../../utils/dateSaveQueue';
  * profile instead of the active one, and updates flow back through
  * `onTargetUpdated` rather than the app context.
  */
-const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, targetProfile = null, preview = false }) => {
+// limited: the free calendar (founder 2026-12-21). Open dates only; trips,
+// calendar links and visibility show as locked rows that lead to Premium.
+const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, targetProfile = null, limited = false, onUpgrade = null }) => {
   const { t } = useLanguage();
   const { user, updateUser } = useAppContext();
-  const calendarSettings = useCalendarSettings(!preview && user?.id ? user.id : null);
+  // The user's own calendar links and imports; none on the free calendar.
+  const ownerId = !limited && user?.id ? user.id : null;
+  const calendarSettings = useCalendarSettings(ownerId);
   // A target (agent editing a represented artist) is owned here: the parent
   // hands in { id, name, role } and this screen loads and keeps the fresh row.
   // Remounted per artist (key) by the parent, so no cross-artist bleed.
@@ -125,7 +129,6 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
 
 // Refresh travel schedule and available dates from backend when calendar opens
   React.useEffect(() => {
-    if (preview) return undefined; // blurred teaser — no fetches
     let cancelled = false;
     const refreshCalendarData = async () => {
       try {
@@ -169,7 +172,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // Fetch upcoming events (all roles — counterparty differs per side), and
   // again whenever a booking changes (realtime, foreground, slow poll).
   const fetchUpcomingEvents = async () => {
-      if (!profile?.id || preview) return;
+      if (!profile?.id) return;
 
       try {
         // Deals are read as the caller's own profile (an agent's list already
@@ -190,7 +193,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     fetchUpcomingEvents();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
-  useLiveDeals(preview ? null : user?.id, fetchUpcomingEvents);
+  useLiveDeals(user?.id, fetchUpcomingEvents);
 
   const [scheduleForm, setScheduleForm] = useState({
     zone: '',
@@ -207,7 +210,6 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // The viewer's own imported calendar events for the month on screen
   // (owner-only); bumped after an import is added, removed or refreshed.
   const [eventsVersion, setEventsVersion] = useState(0);
-  const ownerId = !preview && user?.id ? user.id : null;
   const externalByDay = useExternalEvents(ownerId, currentYear, currentMonth);
   // Confirmed trips already live in the travel schedule (the bar on the grid): the grid, the rail and the day sheet all skip them.
   const visibleExternal = (key) => (externalByDay[key] || []).filter((e) => !(e.kind === 'TRAVEL' && e.status === 'CONFIRMED'));
@@ -311,6 +313,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     // Save in the background (don't await). The open dates go as a change
     // (each tap already saved its own); the travel schedule as a whole.
     saveDatesToBackend(selectedDates);
+    if (limited) return; // trips are Premium: a free calendar never writes them
     apiService.updateProfile(profileId, { travelSchedule: schedules })
       .catch((error) => console.error('[CalendarScreen] Failed to save calendar data:', error));
   };
@@ -993,16 +996,32 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const todayLocal = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
   const pastSchedules = schedules.filter((sch) => String(sch.endDate || '').slice(0, 10) < todayLocal);
   const listedSchedules = showPastSchedules ? schedules : schedules.filter((sch) => !pastSchedules.includes(sch));
+  // A Premium part of the calendar, as a free member sees it.
+  const lockedSection = (title, hint) => (
+    <div className="dashboard-section">
+      <h3 className="flex items-center gap-2">
+        <LockIcon size={14} />
+        {title}
+      </h3>
+      <p className="form-hint m-0 mb-3">{hint}</p>
+      <button type="button" className="btn btn-outline btn-sm" onClick={onUpgrade || undefined}>{t('tour.upgradeToPremium')}</button>
+    </div>
+  );
+
+  // Free: adding and editing trips is locked, but trips saved while on a
+  // plan can still be removed.
   const travelSection = (
       <div className="travel-schedules-section">
+        {limited ? lockedSection(t('calendar.travelSchedules'), t('tour.featureTravelSchedule')) : (
         <div className="travel-schedules-header">
           <h3>{t('calendar.travelSchedules')}</h3>
           <button className="btn btn-primary btn-sm" onClick={openNewScheduleModal}>
             {t('calendar.addSchedule')}
           </button>
         </div>
+        )}
 
-        {listedSchedules.length === 0 && pastSchedules.length === 0 ? (
+        {listedSchedules.length === 0 && pastSchedules.length === 0 ? (!limited && (
       <div className="no-schedules">
         <p>{t('calendar.noSchedulesYet')}</p>
         <button
@@ -1012,7 +1031,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
           + ADD TRAVEL SCHEDULE
         </button>
       </div>
-    ) : (
+    )) : (
       <div className="travel-schedules-list">
         {listedSchedules.map((schedule) => (
           <div key={schedule.id} className="travel-schedule-item">
@@ -1021,12 +1040,14 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
             </div>
             <div className="schedule-bottom-row">
               {formatDate(schedule.startDate)} - {formatDate(schedule.endDate)}
+              {!limited && (
               <button className="icon-btn-edit" onClick={() => handleEditSchedule(schedule)} title={t('calendar.editSchedule')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
                 </svg>
               </button>
+              )}
               <button className="icon-btn-delete" onClick={() => handleRemoveSchedule(schedule.id)} title={t('calendar.deleteSchedule')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M3 6h18"/>
@@ -1047,7 +1068,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
       </div>
   );
 
-  const visibilitySection = (
+  const visibilitySection = limited ? lockedSection(t('calendar.visibilityTitle'), t('tour.featureCalendarVisibility')) : (
     <div className="dashboard-section">
       <h3>{t('calendar.visibilityTitle')}</h3>
       <div className="flex gap-2">
@@ -1080,7 +1101,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // Calendars: the subscribe link for the VIEWER's own TORA calendar (an
   // agent's covers the whole active roster) and the external calendars they
   // read into TORA — both the user's own, even while editing an artist's
-  // dates. Hidden in the free-tier preview.
+  // dates. Locked on the free calendar.
   const reviewCounts = review ? {
     gigs: review.items.filter((i) => i.kind === 'GIG').length,
     trips: review.items.filter((i) => i.kind === 'TRAVEL').length,
@@ -1088,8 +1109,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const syncData = calendarSettings.data;
   // Calendars: one line of status and one button to the "Calendar link &
   // sync" page; the only thing that stays on this page is what needs a
-  // decision ("Found in your calendar … Review"). Hidden in the free preview.
-  const calendarsSection = ownerId ? (
+  // decision ("Found in your calendar … Review"). Locked on the free calendar.
+  const calendarsSection = limited ? lockedSection(t('calendarSync.title'), t('tour.featureImportCalendar')) : ownerId ? (
     <div className="dashboard-section calendars-section">
       <h3>{t('calendarSync.title')}</h3>
       {review && review.items.length > 0 && (
@@ -1207,7 +1228,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
 
   return (
     <div className={`screen active calendar-screen ${embedded ? 'calendar-embedded' : ''}`}>
-      {/* Phone: the day sheet (also in the free preview, where the calendars section is not rendered). */}
+      {/* Phone: the day sheet (also on the free calendar). */}
       {daySheetInfo && (
         <CalendarDaySheet
           info={daySheetInfo} locationText={getLocationDisplayText}
@@ -1232,7 +1253,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
             everyone stays available at any tier (no lapsed-profile trap).
             Desktop v3 shows this in the rail instead; it is a once-a-year
             setting and does not deserve the top of the page. */}
-        {!nativeDesktop && profile?.role === 'ARTIST' && visibilitySection}
+        {!nativeDesktop && !limited && profile?.role === 'ARTIST' && visibilitySection}
 
         {/* Schedules Display - Conditional based on role */}
         {isPromoterOrVenue ? (
@@ -1460,6 +1481,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
                   Desktop v3 lifts this into the rail beside the grid, so a
                   trip and the nights it covers are visible together. */}
               {!nativeDesktop && travelSection}
+              {/* Free: the locked visibility row follows the trips instead of opening the page. */}
+              {!nativeDesktop && limited && profile?.role === 'ARTIST' && visibilitySection}
             </div>
 
             {/* Upcoming Events — same data the promoter/venue dashboard shows,

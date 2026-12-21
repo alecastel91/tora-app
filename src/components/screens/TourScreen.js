@@ -182,21 +182,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
   // Calendar sub-tab: own availability + travel, or one represented artist's.
   const renderMyDates = () => {
-    if (!isPremiumViewer(user)) {
-      return (
-        <PremiumGate
-          title={t('tour.unlockCalendar')}
-          description={t('tour.unlockCalendarDesc')}
-          onUpgrade={onOpenPremium}
-          features={[
-            { icon: <CalendarIcon />, text: t('tour.featureMarkDates') },
-            { icon: <PlaneIcon />, text: t('tour.featureTravelSchedule') },
-            { icon: <SlidersIcon />, text: t('tour.featureImportCalendar') },
-            { icon: <EyeIcon />, text: t('tour.featureCalendarVisibility') },
-          ]}
-        />
-      );
-    }
+    // Free members mark open dates; the rest of the calendar shows as locked rows.
+    const limited = !isPremiumViewer(user);
     let pane;
     if (isAgent && !roster.length) {
       pane = (
@@ -210,10 +197,10 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       );
     } else if (isAgent) {
       pane = calendarArtist && (
-        <CalendarScreen key={calendarArtist.id} embedded={true} targetProfile={calendarArtist} onSeeMatches={() => setActiveTab('matches')} />
+        <CalendarScreen key={calendarArtist.id} embedded={true} targetProfile={calendarArtist} onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />
       );
     } else {
-      pane = <CalendarScreen embedded={true} onSeeMatches={() => setActiveTab('matches')} />;
+      pane = <CalendarScreen embedded={true} onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />;
     }
     return (
       <div className="tour-kickstart-content">
