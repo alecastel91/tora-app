@@ -31,7 +31,7 @@ import { premiumFeatureRows } from './utils/premiumFeatures';
 import { formatMoney, MEMBER_PRICES, AGENT_PRICES, normalizeCurrency, yearlyPerMonth, yearlySaving } from './utils/money';
 import { useLanguage } from './contexts/LanguageContext';
 import { useAppContext } from './contexts/AppContext';
-import apiService from './services/api';
+import apiService, { invalidateSharedGets } from './services/api';
 import { StarIcon } from './utils/icons';
 import { CURRENCIES } from './utils/currencies';
 import './styles/App.css';
@@ -72,7 +72,7 @@ import { isStandalone } from './services/install';
 import { releasePush, rebindPush } from './services/push';
 import { authErrorText } from './utils/authErrors';
 import { appAlert } from './utils/dialogs';
-import { goManageTab } from './utils/navigation';
+import { goManageTab, goTourSubTab } from './utils/navigation';
 
 // What a finished checkout says, by the server's outcome kind (/billing/refresh
 // kind). Each call site keeps its own default for a new subscription.
@@ -143,10 +143,12 @@ function App() {
       const q = new URL(url, window.location.origin).searchParams;
       const tab = q.get('tab');
       if (tab === 'messages' && q.get('chat')) setPushChat({ chat: q.get('chat'), as: q.get('as') });
+      // /?tab=tour&tour=kickstart: a tour push opens that sub-tab, even before Tour first mounts.
+      if (tab === 'tour' && ['kickstart', 'calendar'].includes(q.get('tour'))) { goTourSubTab(q.get('tour')); return; }
       if (tab) switchTab(tab);
     };
     const onSwMessage = (e) => {
-      if (e.data?.type === 'tora:push-navigate' && e.data.url) toTab(e.data.url);
+      if (e.data?.type === 'tora:push-navigate' && e.data.url) { invalidateSharedGets(); toTab(e.data.url); }
     };
     navigator.serviceWorker?.addEventListener?.('message', onSwMessage);
     // Cold start from a notification tap. The chat params are dropped from the

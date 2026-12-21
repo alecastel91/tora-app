@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { invalidateSharedGets } from './api';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -26,6 +27,8 @@ function listen(topic, event, handler) {
   if (!entry.events.has(event)) {
     entry.events.add(event);
     entry.channel.on('broadcast', { event }, (msg) => {
+      // The server changed something: a refetch must not join a GET from before it.
+      invalidateSharedGets();
       for (const fn of entry.handlers.get(event) || []) fn(msg.payload);
     });
   }

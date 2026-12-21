@@ -23,6 +23,8 @@ const toQuery = (filters) => new URLSearchParams(
 // event or a push goes to the server).
 const SHARE_MS = 300;
 const inFlight = new Map();
+/** Something changed on the server (a realtime event, a push): the next GETs go out fresh. */
+export const invalidateSharedGets = () => inFlight.clear();
 const fetch = (url, options = {}) => {
   const method = (options.method || 'GET').toUpperCase();
   const { method: _m, headers = {}, ...rest } = options;

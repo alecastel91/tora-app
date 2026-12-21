@@ -85,7 +85,7 @@ export function renderNotificationText(notif, t, locale) {
     case 'ARTIST_DRAFT_APPROVED':
     case 'ARTIST_DRAFT_REJECTED':
       // emailed: TORA already sent the artist their invitation (approved only).
-      return rd.artistName ? tr(rd.emailed ? 'ARTIST_DRAFT_APPROVED_EMAILED' : type, { name: rd.artistName }) : text;
+      return rd.artistName ? tr(type === 'ARTIST_DRAFT_APPROVED' && rd.emailed ? 'ARTIST_DRAFT_APPROVED_EMAILED' : type, { name: rd.artistName }) : text;
     // System notices about a booking abroad (no sender: the place and show carry it).
     case 'TRAVEL_RULE_CHANGED':
       return rd.place && rd.summary ? tr('TRAVEL_RULE_CHANGED', { place: rd.place, summary: rd.summary }) : text;

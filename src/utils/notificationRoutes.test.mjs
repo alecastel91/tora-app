@@ -29,7 +29,7 @@ test('likes, referrals, agency and agent edits', () => {
 });
 
 test('tour types carry the tour; unknown types have no route', () => {
-  assert.deepEqual(notificationRoute({ type: 'TOUR_INTEREST_INVITE', relatedData: { tourId: 't1' } }), { tab: 'tour', tourId: 't1' });
+  assert.deepEqual(notificationRoute({ type: 'TOUR_INTEREST_INVITE', relatedData: { tourId: 't1' } }), { tab: 'tour', tourSubTab: 'kickstart', tourId: 't1' });
   assert.equal(notificationRoute({ type: 'TEXT' }), null);
   assert.equal(notificationRoute(null), null);
 });

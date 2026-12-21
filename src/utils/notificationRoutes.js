@@ -20,7 +20,8 @@ const BOOKINGS = { tab: 'bookings' };
 const MESSAGES = { tab: 'messages' };
 const REQUESTS = { tab: 'messages', subtab: 'requests' };
 const PROFILE = { tab: 'profile' };
-const TOUR = { tab: 'tour' };
+// Tour notifications open Tour Kickstart, not the Calendar Tour starts on (founder 2026-12-22).
+const TOUR = { tab: 'tour', tourSubTab: 'kickstart' };
 const NEWS = { tab: 'news' };
 
 const ROUTES = {

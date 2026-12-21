@@ -199,7 +199,8 @@ const ProfileOnlyHome = ({ onSignOut }) => {
 
   // No app shell here (no header, tab bar or pane): .profile-only-edit gives
   // Edit profile the whole phone height and the desktop pane layout.
-  if (editing) return <div className="profile-only-edit"><EditProfileScreen onClose={() => setEditing(false)} /></div>;
+  // `editing` is true, or the section to open at ('links' from Verify).
+  if (editing) return <div className="profile-only-edit"><EditProfileScreen focus={typeof editing === 'string' ? editing : null} onClose={() => setEditing(false)} /></div>;
   // Another role (artist and promoter, say): an application TORA reviews, as on the full app.
   const takenRoles = userProfiles.map((p) => p.role);
   if (addingProfile) return <div className="profile-only-edit"><AddProfileScreen takenRoles={takenRoles} onClose={() => setAddingProfile(false)} /></div>;
@@ -313,7 +314,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         <p className="m-0 mt-4 text-[12.5px] leading-relaxed text-white/45">{t('profileOnly.launchNote')}</p>
       </main>
 
-      {verifying && <VerificationModal onClose={() => setVerifying(false)} onEditProfile={() => setEditing(true)} />}
+      {verifying && <VerificationModal onClose={() => setVerifying(false)} onEditProfile={(focus) => setEditing(focus || true)} />}
     </div>
   );
 };

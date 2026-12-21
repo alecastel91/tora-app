@@ -58,7 +58,13 @@ const VerificationModal = ({ onClose, contextMessage, onEditProfile }) => {
   };
 
   // A missing detail is fixed in Edit profile: take the member there, not back to where they were.
-  const editProfile = () => { onClose(); if (onEditProfile) onEditProfile(); else goProfileThen('tora:open-edit-profile'); };
+  // Instagram and the agency website live in the links section: open there.
+  const editProfile = () => {
+    onClose();
+    if (onEditProfile) { onEditProfile('links'); return; }
+    sessionStorage.setItem('tora:edit-focus-intent', 'links');
+    goProfileThen('tora:open-edit-profile');
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/70 p-5" onClick={onClose}>

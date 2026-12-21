@@ -2,7 +2,7 @@ import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { renderNotificationText } from '../../utils/notificationText';
 import { useAppContext } from '../../contexts/AppContext';
-import { goManageTab } from '../../utils/navigation';
+import { goManageTab, goTourSubTab } from '../../utils/navigation';
 import { notificationRoute } from '../../utils/notificationRoutes';
 
 const NotificationDropdown = ({ onClose, freshIds = [], onMarkAllRead, onSwitchTab }) => {
@@ -31,6 +31,8 @@ const NotificationDropdown = ({ onClose, freshIds = [], onMarkAllRead, onSwitchT
     const route = notificationRoute(notif);
     if (route?.manageTab) {
       goManageTab(route.manageTab);
+    } else if (route?.tourSubTab) {
+      goTourSubTab(route.tourSubTab, { tourId: route.tourId });
     } else if (route?.settings) {
       window.dispatchEvent(new CustomEvent('tora:open-settings', { detail: { section: route.settings } }));
     } else if (route?.tab && onSwitchTab) {
