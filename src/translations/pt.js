@@ -2185,7 +2185,7 @@ const pt = {
       ARTIST_DRAFT_CLAIMED: "{{name}} assumiu o perfil que você criou e entrou no TORA",
       ARTIST_DRAFT_DECLINED: "{{name}} recusou o perfil que você criou, então ele foi excluído",
       ARTIST_DRAFT_APPROVED: "O TORA aprovou o perfil que você criou para {{name}}. O link de convite está disponível no seu roster",
-      ARTIST_DRAFT_APPROVED_EMAILED: "A TORA aprovou o perfil de {{name}} e enviou o convite ao artista por e-mail. Peça ao artista que aceite o convite: assim que aceitar, o perfil passa a ser dele",
+      ARTIST_DRAFT_APPROVED_EMAILED: "O TORA aprovou o perfil de {{name}} e enviou o convite ao artista por e-mail. Peça ao artista que aceite o convite: assim que aceitar, o perfil passa a ser dele",
       ARTIST_DRAFT_REJECTED: "O TORA não aprovou o perfil que você criou para {{name}}, então ele foi excluído",
       CONTRACT_SIGNED: "{{name}} assinou o contrato",
       CONTRACT_FULLY_SIGNED: "Contrato assinado por todas as partes para {{event}}",
