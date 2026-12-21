@@ -2185,6 +2185,7 @@ const es = {
       ARTIST_DRAFT_CLAIMED: "{{name}} tomó el perfil que creaste y se unió a TORA",
       ARTIST_DRAFT_DECLINED: "{{name}} rechazó el perfil que creaste, así que se eliminó",
       ARTIST_DRAFT_APPROVED: "TORA aprobó el perfil que creaste para {{name}}. El enlace de invitación está listo en tu roster",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORA aprobó el perfil de {{name}} y le envió la invitación por email. Pídele que la acepte: cuando lo haga, el perfil será suyo",
       ARTIST_DRAFT_REJECTED: "TORA no aprobó el perfil que creaste para {{name}}, así que se eliminó",
       CONTRACT_SIGNED: "{{name}} firmó el contrato",
       CONTRACT_FULLY_SIGNED: "Contrato firmado por todas las partes para {{event}}",

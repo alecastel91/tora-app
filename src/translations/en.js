@@ -2190,6 +2190,7 @@ const en = {
       ARTIST_DRAFT_CLAIMED: "{{name}} took over the profile you created and joined TORA",
       ARTIST_DRAFT_DECLINED: "{{name}} declined the profile you created, so it was deleted",
       ARTIST_DRAFT_APPROVED: "TORA approved the profile you created for {{name}}. The invitation link is ready in your roster",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORA approved {{name}}'s profile and emailed them the invitation. Ask them to accept it: the profile becomes theirs when they do",
       ARTIST_DRAFT_REJECTED: "TORA did not approve the profile you created for {{name}}, so it was deleted",
       CONTRACT_SIGNED: "{{name}} signed the contract",
       CONTRACT_FULLY_SIGNED: "Contract fully signed for {{event}}",

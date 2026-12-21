@@ -2185,6 +2185,7 @@ const ja = {
       ARTIST_DRAFT_CLAIMED: "{{name}}さんがあなたの作成したプロフィールを引き継ぎ、TORAに参加しました",
       ARTIST_DRAFT_DECLINED: "{{name}}さんがあなたの作成したプロフィールを辞退したため、削除されました",
       ARTIST_DRAFT_APPROVED: "{{name}}のために作成したプロフィールをTORAが承認しました。招待リンクはアーティスト一覧にあります",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORAが{{name}}さんのプロフィールを承認し、招待メールを送信しました。招待を承諾するよう本人に伝えてください。承諾すると、プロフィールは本人のものになります",
       ARTIST_DRAFT_REJECTED: "{{name}}のために作成したプロフィールはTORAに承認されなかったため、削除されました",
       CONTRACT_SIGNED: "{{name}}さんが契約書に署名しました",
       CONTRACT_FULLY_SIGNED: "「{{event}}」の契約書の署名がすべて完了しました",

@@ -2185,6 +2185,7 @@ const zhHant = {
       ARTIST_DRAFT_CLAIMED: "{{name}} 接手了你建立的個人檔案，並加入 TORA",
       ARTIST_DRAFT_DECLINED: "{{name}} 拒絕了你建立的個人檔案，因此該檔案已刪除",
       ARTIST_DRAFT_APPROVED: "TORA 已核准你為 {{name}} 建立的個人檔案。邀請連結已放在你的藝人名單中",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORA 已核准 {{name}} 的個人檔案，並已寄送邀請信給對方。請對方接受邀請：接受後，這份個人檔案就會移交給對方本人",
       ARTIST_DRAFT_REJECTED: "TORA 未核准你為 {{name}} 建立的個人檔案，因此該檔案已刪除",
       CONTRACT_SIGNED: "{{name}} 簽署了合約",
       CONTRACT_FULLY_SIGNED: "{{event}} 的合約已全部簽署",

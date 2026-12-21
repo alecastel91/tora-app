@@ -7,7 +7,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
 const [OUT, EMAIL, LABEL, PLAN] = process.argv.slice(2);
-const LANG = process.env.SWEEP_LANG || 'en'; // the account's language for this run (restored to en at the end)
+const LANG = process.env.SWEEP_LANG || 'en';
+// SWEEP_WINDOWS=1: Windows Chrome look — classic scrollbars that take ~15px of
+// width (macOS hides them), a Windows user agent, and Segoe UI-sized fallback fonts.
+const WINDOWS = !!process.env.SWEEP_WINDOWS; // the account's language for this run (restored to en at the end)
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
@@ -33,7 +36,7 @@ process.on('uncaughtException', (e) => { console.error(e); restoreLang().then(()
 process.on('unhandledRejection', (e) => { console.error(e); restoreLang().then(() => process.exit(1)); });
 
 const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${OUT}/.prof-${port}`, '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${OUT}/.prof-${port}`, ...(WINDOWS ? [] : ['--hide-scrollbars']), 'about:blank'], { stdio: 'ignore' });
 let ws;
 for (let i = 0; i < 60 && !ws; i++) {
   await sleep(200);
@@ -120,7 +123,7 @@ const report = [];
 const plan = (await import(PLAN)).default;
 for (const vp of VIEWPORTS) {
   await cdp('Emulation.setDeviceMetricsOverride', vp);
-  await cdp('Emulation.setUserAgentOverride', { userAgent: vp.mobile ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
+  await cdp('Emulation.setUserAgentOverride', { userAgent: vp.mobile ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : (WINDOWS ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36') });
   await cdp('Page.navigate', { url: 'http://localhost:3002/' });
   await sleep(1200);
   await ev(`(() => { const s = localStorage; s.clear();

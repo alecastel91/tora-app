@@ -2185,6 +2185,7 @@ const ko = {
       ARTIST_DRAFT_CLAIMED: "{{name}} 님이 내가 만든 프로필을 넘겨받고 TORA에 가입했습니다",
       ARTIST_DRAFT_DECLINED: "{{name}} 님이 내가 만든 프로필을 거절해 프로필이 삭제되었습니다",
       ARTIST_DRAFT_APPROVED: "TORA가 {{name}}을(를) 위해 만든 프로필을 승인했습니다. 초대 링크가 내 아티스트에 준비되어 있습니다",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORA가 {{name}} 님의 프로필을 승인하고 초대 이메일을 보냈습니다. 아티스트에게 초대를 수락해 달라고 요청해 주세요. 수락하면 해당 프로필은 아티스트 본인에게 이전됩니다",
       ARTIST_DRAFT_REJECTED: "TORA가 {{name}}을(를) 위해 만든 프로필을 승인하지 않아 삭제되었습니다",
       CONTRACT_SIGNED: "{{name}}님이 계약서에 서명했습니다",
       CONTRACT_FULLY_SIGNED: "{{event}} 계약서 서명이 모두 완료되었습니다",

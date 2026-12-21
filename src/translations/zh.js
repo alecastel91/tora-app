@@ -2185,6 +2185,7 @@ const zh = {
       ARTIST_DRAFT_CLAIMED: "{{name}}接管了你创建的资料并加入了TORA",
       ARTIST_DRAFT_DECLINED: "{{name}}拒绝了你创建的资料，资料已删除",
       ARTIST_DRAFT_APPROVED: "TORA已批准你为{{name}}创建的资料。邀请链接已在你的艺人列表中",
+      ARTIST_DRAFT_APPROVED_EMAILED: "TORA 已批准 {{name}} 的档案，并已向对方发送邀请邮件。请让对方接受邀请：接受后，该档案将转交给对方本人",
       ARTIST_DRAFT_REJECTED: "TORA未批准你为{{name}}创建的资料，资料已删除",
       CONTRACT_SIGNED: "{{name}} 签署了合同",
       CONTRACT_FULLY_SIGNED: "{{event}} 的合同已全部签署",
