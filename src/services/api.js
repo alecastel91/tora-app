@@ -15,28 +15,34 @@ const toQuery = (filters) => new URLSearchParams(
 ).toString();
 
 // One app load used to send ~70 requests, many of them the same GET fired by
-// several screens at once (the tabs pre-warm together). Identical GETs in
-// flight share one request; each caller reads its own clone. Nothing is
-// cached: a GET sent after the first one settles goes to the server again.
+// several screens at once (the tabs pre-warm together). Identical GETs that
+// start within a moment of each other share one request; each caller reads its
+// own clone. Nothing is cached, and a GET never joins one that may predate a
+// change: writes empty the map when they start and again when they finish, and
+// a request older than SHARE_MS is not joined (a refetch after a realtime
+// event or a push goes to the server).
+const SHARE_MS = 300;
 const inFlight = new Map();
 const fetch = (url, options = {}) => {
   const method = (options.method || 'GET').toUpperCase();
   const { method: _m, headers = {}, ...rest } = options;
-  // Only plain GETs are shared: a write, an abortable call or one with any
-  // other option (cache, credentials…) goes out on its own.
-  if (method !== 'GET' || Object.keys(rest).length || headers instanceof Headers) {
-    // A write makes every GET already in flight stale: later readers start fresh.
-    if (method !== 'GET') inFlight.clear();
-    return window.fetch(url, options);
+  if (method !== 'GET') {
+    inFlight.clear();
+    const write = window.fetch(url, options);
+    const clear = () => inFlight.clear();
+    write.then(clear, clear);
+    return write;
   }
+  // Only plain GETs are shared: an abortable call or one with any other option goes out on its own.
+  if (Object.keys(rest).length || headers instanceof Headers) return window.fetch(url, options);
   const key = `${String(url)} ${JSON.stringify(headers)}`;
-  if (!inFlight.has(key)) {
-    const request = window.fetch(url, options);
-    inFlight.set(key, request);
-    const done = () => { if (inFlight.get(key) === request) inFlight.delete(key); };
-    request.then(done, done);
-  }
-  return inFlight.get(key).then((response) => response.clone());
+  const shared = inFlight.get(key);
+  if (shared && Date.now() - shared.at < SHARE_MS) return shared.request.then((response) => response.clone());
+  const request = window.fetch(url, options);
+  inFlight.set(key, { request, at: Date.now() });
+  const done = () => { if (inFlight.get(key)?.request === request) inFlight.delete(key); };
+  request.then(done, done);
+  return request.then((response) => response.clone());
 };
 
 class ApiService {
