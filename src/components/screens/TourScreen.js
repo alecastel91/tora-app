@@ -82,9 +82,9 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
   // Tab state
   // 'calendar' (availability + travel, per artist for agents), 'matches',
-  // 'kickstart'. Opens on Calendar — your data first, the matches it drives
-  // next — unless the viewer would only meet the Premium teaser there.
-  const [activeTab, setActiveTab] = useState(isPremiumViewer(user) ? 'calendar' : 'matches');
+  // 'kickstart'. Opens on Calendar for everyone — your data first, the matches
+  // it drives next; a free member marks open dates there (founder 2026-12-21).
+  const [activeTab, setActiveTab] = useState('calendar');
   // Desktop v3 is a workspace: the calendar is always on the left, and
   // Matches / Tour Kickstart are a side panel whose tab IS activeTab — so
   // every fetch below keeps its gating. 'calendar' has no meaning as a side

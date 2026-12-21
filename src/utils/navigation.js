@@ -5,8 +5,13 @@
  */
 export const goTab = (tab) => window.dispatchEvent(new CustomEvent('tora:navigate-tab', { detail: { tab } }));
 
-/** Switch to the Profile tab, then open one of its sub-screens (edit / roster / …). */
+/**
+ * Switch to the Profile tab, then open one of its sub-screens (edit / roster / …).
+ * The intent is also kept in sessionStorage: a Profile tab that mounts after
+ * the event (first visit, slow phone) opens it from there.
+ */
 export const goProfileThen = (event) => {
+  sessionStorage.setItem('tora:profile-intent', event);
   goTab('profile');
   setTimeout(() => window.dispatchEvent(new CustomEvent(event)), 200);
 };

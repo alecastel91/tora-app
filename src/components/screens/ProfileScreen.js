@@ -299,8 +299,8 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
   const [manageInitialTab, setManageInitialTab] = useState(null);
   const [manageOpenSeq, setManageOpenSeq] = useState(0); // remount key for Manage deep links
   useEffect(() => {
-    const openEdit = () => { closeSubScreens(); setShowEditProfile(true); };
-    const openRoster = () => { closeSubScreens(); setShowRepresentedArtists(true); };
+    const openEdit = () => { sessionStorage.removeItem('tora:profile-intent'); closeSubScreens(); setShowEditProfile(true); };
+    const openRoster = () => { sessionStorage.removeItem('tora:profile-intent'); closeSubScreens(); setShowRepresentedArtists(true); };
     const openManage = (tab) => {
       sessionStorage.removeItem('tora:manage-intent');
       // Bump the key so a link that lands while Manage is already open
@@ -311,6 +311,10 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
     // A goManageTab() fired before this screen first mounted.
     const pending = sessionStorage.getItem('tora:manage-intent');
     if (pending) openManage(pending);
+    // A goProfileThen() fired before this screen first mounted.
+    const intent = sessionStorage.getItem('tora:profile-intent');
+    if (intent === 'tora:open-edit-profile') openEdit();
+    else if (intent === 'tora:open-roster') openRoster();
     window.addEventListener('tora:open-edit-profile', openEdit);
     window.addEventListener('tora:open-roster', openRoster);
     window.addEventListener('tora:open-manage', onOpenManage);
@@ -817,7 +821,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       </Modal>
 
       {showVerification && (
-        <VerificationModal onClose={() => setShowVerification(false)} />
+        <VerificationModal onClose={() => setShowVerification(false)} onEditProfile={() => { closeSubScreens(); setShowEditProfile(true); }} />
       )}
 
       {avatarCropModal}

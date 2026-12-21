@@ -14,6 +14,31 @@ const toQuery = (filters) => new URLSearchParams(
   Object.entries(filters).filter(([, v]) => v !== undefined && v !== null)
 ).toString();
 
+// One app load used to send ~70 requests, many of them the same GET fired by
+// several screens at once (the tabs pre-warm together). Identical GETs in
+// flight share one request; each caller reads its own clone. Nothing is
+// cached: a GET sent after the first one settles goes to the server again.
+const inFlight = new Map();
+const fetch = (url, options = {}) => {
+  const method = (options.method || 'GET').toUpperCase();
+  const { method: _m, headers = {}, ...rest } = options;
+  // Only plain GETs are shared: a write, an abortable call or one with any
+  // other option (cache, credentials…) goes out on its own.
+  if (method !== 'GET' || Object.keys(rest).length || headers instanceof Headers) {
+    // A write makes every GET already in flight stale: later readers start fresh.
+    if (method !== 'GET') inFlight.clear();
+    return window.fetch(url, options);
+  }
+  const key = `${String(url)} ${JSON.stringify(headers)}`;
+  if (!inFlight.has(key)) {
+    const request = window.fetch(url, options);
+    inFlight.set(key, request);
+    const done = () => { if (inFlight.get(key) === request) inFlight.delete(key); };
+    request.then(done, done);
+  }
+  return inFlight.get(key).then((response) => response.clone());
+};
+
 class ApiService {
   constructor() {
     this.token = localStorage.getItem('token');

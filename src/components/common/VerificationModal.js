@@ -4,13 +4,16 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import AgentVerificationPanel from './AgentVerificationPanel';
+import { goProfileThen } from '../../utils/navigation';
 
 /**
  * The verification screen: issue the code, DM it to @tora.verify, mark sent.
  * Opened from the profile nudge and from any gated action (the api.js
  * interceptor fires `tora:verification-required` → App.js opens this).
  */
-const VerificationModal = ({ onClose, contextMessage }) => {
+// onEditProfile: where "Edit profile" goes when a detail is missing (Instagram,
+// agency website). The full app opens Profile > Edit; the pre-launch home passes its own.
+const VerificationModal = ({ onClose, contextMessage, onEditProfile }) => {
   const { t } = useLanguage();
   const { user, reloadProfileData } = useAppContext();
   const [busy, setBusy] = useState(false);
@@ -54,6 +57,9 @@ const VerificationModal = ({ onClose, contextMessage }) => {
     } catch { /* clipboard unavailable — code is visible to copy manually */ }
   };
 
+  // A missing detail is fixed in Edit profile: take the member there, not back to where they were.
+  const editProfile = () => { onClose(); if (onEditProfile) onEditProfile(); else goProfileThen('tora:open-edit-profile'); };
+
   return createPortal(
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/70 p-5" onClick={onClose}>
       <div
@@ -72,13 +78,14 @@ const VerificationModal = ({ onClose, contextMessage }) => {
           // Agencies don't verify by Instagram — a handle proves little about
           // an agency, and an easy weak path means the strong one is never
           // used. Work-email domain proof, or an artist who knows them.
-          <AgentVerificationPanel onClose={onClose} onVerified={() => setStatus('VERIFIED')} />
+          <AgentVerificationPanel onClose={onClose} onVerified={() => setStatus('VERIFIED')} onEditProfile={editProfile} />
         ) : !user?.instagram?.trim() && status !== 'PENDING_REVIEW' ? (
           <div className="mt-5 text-center">
             <p className="text-sm leading-relaxed text-white/70 m-0">
               {t('verify.addInstagramFirst')}
             </p>
-            <button type="button" className="btn btn-outline w-full mt-5" onClick={onClose}>{t('common.close')}</button>
+            <button type="button" className="btn btn-primary w-full mt-5" onClick={editProfile}>{t('profileOnly.editProfile')}</button>
+            <button type="button" className="btn btn-outline w-full mt-2" onClick={onClose}>{t('common.close')}</button>
           </div>
         ) : status === 'PENDING_REVIEW' ? (
           <div className="mt-5 text-center">

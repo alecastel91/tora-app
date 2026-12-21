@@ -313,7 +313,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         <p className="m-0 mt-4 text-[12.5px] leading-relaxed text-white/45">{t('profileOnly.launchNote')}</p>
       </main>
 
-      {verifying && <VerificationModal onClose={() => setVerifying(false)} />}
+      {verifying && <VerificationModal onClose={() => setVerifying(false)} onEditProfile={() => setEditing(true)} />}
     </div>
   );
 };

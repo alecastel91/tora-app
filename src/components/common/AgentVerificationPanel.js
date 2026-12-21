@@ -27,7 +27,7 @@ const VOUCH_REQUEST_ERROR_KEYS = {
  *   1. A work email at the domain the profile already shows as its website.
  *   2. Failing that, an artist who already knows them.
  */
-const AgentVerificationPanel = ({ onClose, onVerified }) => {
+const AgentVerificationPanel = ({ onClose, onVerified, onEditProfile }) => {
   const { t } = useLanguage();
   const { user, reloadProfileData, profileOnly } = useAppContext();
 
@@ -161,6 +161,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
               </span>
             </button>
           )}
+          <button type="button" className="btn btn-outline w-full" onClick={onClose}>{t('common.close')}</button>
         </div>
       )}
 
@@ -169,6 +170,7 @@ const AgentVerificationPanel = ({ onClose, onVerified }) => {
           {!websiteDomain ? (
             <>
               <p className="text-sm leading-relaxed text-white/70 m-0">{t('verify.agentNeedsWebsite')}</p>
+              {onEditProfile && <button type="button" className="btn btn-primary w-full" onClick={onEditProfile}>{t('profileOnly.editProfile')}</button>}
               <button type="button" className="btn btn-outline w-full" onClick={() => setStep('choose')}>
                 {t('common.back')}
               </button>
