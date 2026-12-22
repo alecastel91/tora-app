@@ -139,6 +139,12 @@ const SERVER_ERROR_KEYS = {
   EXTERNAL_OFFER_DAILY_LIMIT: 'errors.externalOfferDailyLimit',
   // A connection request to someone you're already connected with (server: routes/connections.js).
   ALREADY_CONNECTED: 'errors.alreadyConnected',
+  // Agencies (server: routes/organisations.js).
+  ORG_PENDING: 'agency.blocker.ORG_PENDING',
+  ORG_AGENT_PROFILE_REQUIRED: 'agency.agentProfileRequired',
+  ORG_WORK_EMAIL_REQUIRED: 'agency.blocker.ORG_WORK_EMAIL_REQUIRED',
+  ORG_INVITE_EXISTS: 'errors.invitePending',
+  ORG_INVITE_DAILY_LIMIT: 'errors.referralDailyLimit',
 };
 
 // Why an imported calendar could not be read (server: services/calendarFeed

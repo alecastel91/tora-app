@@ -44,7 +44,7 @@ const RenameForm = ({ current, busy, onSave }) => {
   return (
     <form className="agency-panel-field" onSubmit={(e) => { e.preventDefault(); onSave(name.trim()); }}>
       <input className="form-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
-      <button type="submit" className="btn btn-outline" disabled={busy || !name.trim() || name.trim() === current}>{t('agency.save')}</button>
+      <button type="submit" className="btn btn-outline" disabled={busy || name.trim().length < 2 || name.trim() === current}>{t('agency.save')}</button>
     </form>
   );
 };
@@ -83,6 +83,7 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
   if (data.failed) return <LoadError onRetry={reload} />;
   const { organisation: org, invite, request, suggestion, hasAgentProfile } = data;
   const isAdmin = org?.role === 'ADMIN';
+  const verified = agent?.verifyStatus === 'VERIFIED';
   const requested = pendingOf(org, 'REQUESTED');
   const invited = pendingOf(org, 'INVITED');
   const heroPhoto = agencyHeroPhoto(org, fallbackPhoto);
@@ -162,7 +163,7 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
       {hasAgentProfile && !org && !invite && !request && !suggestion && (
         <CreateForm
           agencyName={agent?.agencyName || ''}
-          verified={agent?.verifyStatus === 'VERIFIED'}
+          verified={verified}
           busy={busy}
           onCreate={(name) => run(() => apiService.createOrganisation(name))}
         />
@@ -203,13 +204,16 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
         <RowList title={t('agency.pendingInvites')}>
           {invited.map((p) => (
             <Row key={p.memberId} name={p.invitedEmail}>
-              <button className="btn btn-outline" disabled={busy} onClick={() => run(() => apiService.revokeOrganisationInvite(p.memberId))}>{t('agency.revoke')}</button>
+              <button className="btn btn-outline" disabled={busy} onClick={() => run(async () => {
+                await apiService.revokeOrganisationInvite(p.memberId);
+                setApplyLink((l) => (l?.email.toLowerCase() === p.invitedEmail?.toLowerCase() ? null : l));
+              })}>{t('agency.revoke')}</button>
             </Row>
           ))}
         </RowList>
       )}
 
-      {hasAgentProfile && (!org || isAdmin) && !invite && !request && (
+      {hasAgentProfile && (org ? isAdmin : verified) && !invite && !request && (
         <section>
           <h3 className="agency-team-heading">{t('agency.inviteTitle')}</h3>
           <form
