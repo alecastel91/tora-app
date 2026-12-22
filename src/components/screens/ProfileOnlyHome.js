@@ -16,6 +16,7 @@ import { Avatar } from '../desktop/primitives';
 import { showToast } from '../../utils/toast';
 import AgencySection from '../common/AgencySection';
 import useAgency from '../../hooks/useAgency';
+import LoadError from '../common/LoadError';
 import useBusyAction from '../../hooks/useBusyAction';
 import { pendingOf } from '../../utils/agency';
 import { FlowHeader } from '../common/StepFlow';
@@ -199,6 +200,14 @@ const AgentAgency = ({ agency: [data, reload], onManage }) => {
   const { t } = useLanguage();
   const [busy, run] = useBusyAction(reload);
   if (!data) return null;
+  if (data.failed) {
+    return (
+      <section className="mt-5 flex flex-col gap-2">
+        <h2 className="m-0 text-[17px] font-semibold text-white">{t('agency.homeTitle')}</h2>
+        <LoadError onRetry={reload} />
+      </section>
+    );
+  }
   const { organisation: org, invite, request, suggestion } = data;
   const primary = 'btn btn-primary btn-sm';
   const quiet = 'btn btn-outline btn-sm';

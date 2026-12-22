@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import apiService from '../services/api';
 import { pendingOf } from '../utils/agency';
 
-/** Agency state for Manage: null while loading, then the /organisations/me payload. */
+/** Agency state: null while loading, then the /organisations/me payload, or { failed } when it never loaded. */
 export default function useAgency(enabled) {
   const [data, setData] = useState(null);
   const reload = useCallback(async () => {
-    try { setData(await apiService.getOrganisation()); } catch { setData({ organisation: null }); }
+    // A failed refresh keeps what was loaded: "no agency" is an answer only the server gives.
+    try { setData(await apiService.getOrganisation()); } catch { setData((d) => (d && !d.failed ? d : { failed: true })); }
   }, []);
   useEffect(() => { if (enabled) reload(); }, [enabled, reload]);
   return [data, reload];

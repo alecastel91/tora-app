@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { appConfirm, copyText } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import { Avatar } from '../desktop/primitives';
+import LoadError from './LoadError';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { agencyHeroPhoto, pendingOf } from '../../utils/agency';
 import useBusyAction from '../../hooks/useBusyAction';
@@ -79,6 +80,7 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
   const fileRef = useRef(null);
 
   if (!data) return <p className="action-empty">...</p>;
+  if (data.failed) return <LoadError onRetry={reload} />;
   const { organisation: org, invite, request, suggestion, hasAgentProfile } = data;
   const isAdmin = org?.role === 'ADMIN';
   const requested = pendingOf(org, 'REQUESTED');
