@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
 import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { appConfirm } from '../../utils/dialogs';
+import { appConfirm, copyText } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import { Avatar } from '../desktop/primitives';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { agencyHeroPhoto, pendingOf } from '../../utils/agency';
 import useBusyAction from '../../hooks/useBusyAction';
+import { useAppContext } from '../../contexts/AppContext';
 
 /**
  * Manage → Agency (agents only). Agents of one agency link up to appear as
@@ -47,9 +48,33 @@ const RenameForm = ({ current, busy, onSave }) => {
   );
 };
 
+/** First from the agency on TORA: start it (verified agents only), named after the profile's agency name. */
+const CreateForm = ({ agencyName, verified, busy, onCreate }) => {
+  const { t } = useLanguage();
+  const [name, setName] = useState(agencyName || '');
+  return (
+    <section className="agency-panel-card">
+      <p className="agency-panel-card-title">{t('agency.createTitle')}</p>
+      <p className="agency-panel-card-meta">{t('agency.createBody')}</p>
+      {verified ? (
+        <form className="agency-panel-field" onSubmit={(e) => { e.preventDefault(); onCreate(name.trim()); }}>
+          <input className="form-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} placeholder={t('agency.rename')} aria-label={t('agency.rename')} />
+          <button type="submit" className="btn btn-primary" disabled={busy || name.trim().length < 2}>{t('agency.create')}</button>
+        </form>
+      ) : (
+        <p className="agency-panel-card-meta">{t('agency.createNeedsVerify')}</p>
+      )}
+    </section>
+  );
+};
+
 const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
   const { t } = useLanguage();
+  const { user } = useAppContext();
+  const agent = user?.role === 'AGENT' ? user : null;
   const [email, setEmail] = useState('');
+  // Someone not on TORA yet: the apply link the invitation email carries, to send another way too.
+  const [applyLink, setApplyLink] = useState(null);
   const [busy, run] = useBusyAction(reload);
   const fileRef = useRef(null);
 
@@ -132,6 +157,15 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
         </section>
       )}
 
+      {hasAgentProfile && !org && !invite && !request && !suggestion && (
+        <CreateForm
+          agencyName={agent?.agencyName || ''}
+          verified={agent?.verifyStatus === 'VERIFIED'}
+          busy={busy}
+          onCreate={(name) => run(() => apiService.createOrganisation(name))}
+        />
+      )}
+
       {requested.length > 0 && (
         <RowList title={t('agency.pendingRequests')}>
           {requested.map((p) => (
@@ -181,12 +215,26 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
             onSubmit={(e) => {
               e.preventDefault();
               const sent = email.trim();
-              run(async () => { await apiService.inviteToOrganisation(sent); setEmail(''); showToast('agency.inviteTiming', { email: sent }); });
+              run(async () => {
+                const r = await apiService.inviteToOrganisation(sent);
+                setEmail('');
+                if (r?.applyUrl) setApplyLink({ email: sent, url: r.applyUrl });
+                else { setApplyLink(null); showToast('agency.inviteTiming', { email: sent }); }
+              });
             }}
           >
             <input type="email" className="form-input" placeholder={t('agency.invitePlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
             <button type="submit" className="btn btn-primary" disabled={busy || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)}>{t('agency.inviteSend')}</button>
           </form>
+          {applyLink && (
+            <div className="agency-panel-card mt-3">
+              <p className="agency-panel-card-meta">{t('agency.inviteApplyLink', { email: applyLink.email })}</p>
+              <div className="agency-panel-field">
+                <input className="form-input" readOnly value={applyLink.url} onFocus={(e) => e.target.select()} aria-label={t('agency.copyLink')} />
+                <button type="button" className="btn btn-outline" onClick={async () => { if (await copyText(applyLink.url)) showToast('artistPage.linkCopied'); }}>{t('agency.copyLink')}</button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

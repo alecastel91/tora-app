@@ -502,6 +502,11 @@ class ApiService {
     const response = await fetch(`${API_URL}/organisations/me`, { headers: this.getHeaders() });
     return this.handleResponse(response);
   }
+  /** A verified agent starts their agency alone and is its admin (name: the typed one, else their agency name). */
+  async createOrganisation(name) {
+    const response = await fetch(`${API_URL}/organisations`, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(name ? { name } : {}) });
+    return this.handleResponse(response);
+  }
   async suggestOrganisation() {
     const response = await fetch(`${API_URL}/organisations/suggest`, { headers: this.getHeaders() });
     return this.handleResponse(response);

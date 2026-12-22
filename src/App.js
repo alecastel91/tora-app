@@ -760,7 +760,8 @@ function App() {
     setAccountUser(null);
     updateUser(null);
     // Deep links parked for a screen not yet mounted belong to this session only.
-    try { Object.keys(sessionStorage).filter((k) => /^tora:.*-intent$/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked */ }
+    // (and the tour a Kickstart link named).
+    try { Object.keys(sessionStorage).filter((k) => /^tora:(.*-intent|tour-kickstart-tour)$/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked */ }
     // next login starts fresh on the home tab
     closeAllOverlays();
     setPushChat(null);

@@ -304,7 +304,8 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       // A section asked for with the link (Verify: links), once.
       const focus = sessionStorage.getItem('tora:edit-focus-intent');
       sessionStorage.removeItem('tora:edit-focus-intent');
-      closeSubScreens(); setEditFocus(focus || null); setShowEditProfile(true);
+      // The intent is read once: the event that follows it opens the editor again with no focus, so keep the one set.
+      closeSubScreens(); setEditFocus((current) => focus || current); setShowEditProfile(true);
     };
     const openRoster = () => { sessionStorage.removeItem('tora:profile-intent'); closeSubScreens(); setShowRepresentedArtists(true); };
     const openManage = (tab) => {

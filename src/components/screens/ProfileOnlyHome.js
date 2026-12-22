@@ -14,6 +14,11 @@ import { serverErrorText } from '../../utils/errors';
 import { profileRoleLabel } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { showToast } from '../../utils/toast';
+import AgencySection from '../common/AgencySection';
+import useAgency from '../../hooks/useAgency';
+import useBusyAction from '../../hooks/useBusyAction';
+import { pendingOf } from '../../utils/agency';
+import { FlowHeader } from '../common/StepFlow';
 
 /* Pre-launch profile-only access: the whole app for these members until
    launch. Three steps that make their public page worth sharing — complete,
@@ -186,6 +191,68 @@ const RepresentationRequests = ({ profileId, verified, onVerify }) => {
   );
 };
 
+/* An agent's agency before launch (founder 2026-12-22): one card with where
+   they stand. An invitation is answered here in one tap; anything more opens
+   the same panel as Manage → Agency after launch, full screen. The home owns
+   the fetch (`agency` = useAgency), shared with that screen. */
+const AgentAgency = ({ agency: [data, reload], onManage }) => {
+  const { t } = useLanguage();
+  const [busy, run] = useBusyAction(reload);
+  if (!data) return null;
+  const { organisation: org, invite, request, suggestion } = data;
+  const primary = 'btn btn-primary btn-sm';
+  const quiet = 'btn btn-outline btn-sm';
+  const state = (() => {
+    if (org) {
+      const requests = pendingOf(org, 'REQUESTED').length;
+      return {
+        title: org.name, meta: t('agency.teamSummary', { n: org.members.length, total: org.artistTotal }),
+        actions: <button type="button" className={quiet} onClick={onManage}>{t('agency.manage')}{requests > 0 && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-infrared align-middle" aria-hidden />}</button>,
+      };
+    }
+    if (invite) {
+      return {
+        title: t('agency.invitedYou', { agency: invite.name }), meta: t('agency.promptMembers', { n: invite.memberCount, total: invite.artistTotal }),
+        actions: (
+          <>
+            <button type="button" className={primary} disabled={busy} onClick={() => run(() => apiService.respondOrganisationInvite(invite.memberId, true))}>{t('agency.accept')}</button>
+            <button type="button" className={quiet} disabled={busy} onClick={() => run(() => apiService.respondOrganisationInvite(invite.memberId, false))}>{t('agency.decline')}</button>
+          </>
+        ),
+      };
+    }
+    if (request) return { title: t('agency.requestPending', { agency: request.name }), actions: <button type="button" className={quiet} disabled={busy} onClick={() => run(() => apiService.withdrawOrganisationRequest())}>{t('agency.withdraw')}</button> };
+    if (suggestion) {
+      return {
+        title: t('agency.promptTitle', { agency: suggestion.name }), meta: t('agency.promptMembers', { n: suggestion.memberCount, total: suggestion.artistTotal }),
+        actions: <button type="button" className={primary} disabled={busy} onClick={() => run(() => apiService.requestToJoinOrganisation(), { toast: 'agency.requestSent' })}>{t('agency.join', { agency: suggestion.name })}</button>,
+      };
+    }
+    return { title: t('agency.createTitle'), meta: t('agency.createBody'), actions: <button type="button" className={primary} onClick={onManage}>{t('agency.create')}</button> };
+  })();
+  return (
+    <section className="mt-5 flex flex-col gap-2">
+      <h2 className="m-0 text-[17px] font-semibold text-white">{t('agency.homeTitle')}</h2>
+      <div className="rounded-2xl border border-white/10 bg-[#101015] p-4">
+        <p className="m-0 text-[14px] font-semibold text-white">{state.title}</p>
+        {state.meta && <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-white/55">{state.meta}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">{state.actions}</div>
+      </div>
+    </section>
+  );
+};
+
+/** Manage → Agency, full screen before launch (no app shell to hold it). */
+const AgencyScreen = ({ agency: [data, reload], onClose }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="mx-auto w-full max-w-[640px] px-4 pb-16">
+      <FlowHeader title={t('agency.homeTitle')} onBack={onClose} />
+      <AgencySection data={data} reload={reload} />
+    </div>
+  );
+};
+
 const ProfileOnlyHome = ({ onSignOut }) => {
   const { user, userProfiles, switchProfile } = useAppContext();
   const { t } = useLanguage();
@@ -195,6 +262,9 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   // An agent's artist draft open: {} starts a new one, { artist } continues one.
   const [draft, setDraft] = useState(null);
   const [addingProfile, setAddingProfile] = useState(false);
+  const [agencyOpen, setAgencyOpen] = useState(false);
+  // One agency fetch for the card and its full-screen panel (agents only).
+  const agency = useAgency(user?.role === 'AGENT');
   const pageCardRef = useRef(null);
 
   // No app shell here (no header, tab bar or pane): .profile-only-edit gives
@@ -204,6 +274,8 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   // Another role (artist and promoter, say): an application TORA reviews, as on the full app.
   const takenRoles = userProfiles.map((p) => p.role);
   if (addingProfile) return <div className="profile-only-edit"><AddProfileScreen takenRoles={takenRoles} onClose={() => setAddingProfile(false)} /></div>;
+  // The card shares this panel's fetch and reload.
+  if (agencyOpen) return <div className="profile-only-edit"><AgencyScreen agency={agency} onClose={() => setAgencyOpen(false)} /></div>;
   // The roster below reloads when this closes (it remounts).
   if (draft) {
     return (
@@ -294,6 +366,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
         {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
         {user?.role === 'AGENT' && <AgentArtists key={user.id} agent={user} verified={verified} onOpen={(artist) => setDraft({ artist })} />}
+        {user?.role === 'AGENT' && <AgentAgency agency={agency} onManage={() => setAgencyOpen(true)} />}
 
         {ROLES.some((r) => !takenRoles.includes(r)) && (
           <button
