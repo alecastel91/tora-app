@@ -3319,6 +3319,11 @@ const zhHant = {
     nightVenue: "場地",
     howOften: "頻率",
     addNight: "新增派對",
+    shows: "節目",
+    yourShows: "你的節目",
+    showsHint: "你電台的每個節目：名稱、播出地點和播出頻率。",
+    showName: "節目名稱",
+    addShow: "新增節目",
     agentHighlightsHint: "你引以為豪的演出或巡演：場地或音樂節、藝人和年份。",
   },
   fill: {

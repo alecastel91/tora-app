@@ -35,7 +35,7 @@ process.on('SIGINT', () => restoreLang().then(() => process.exit(130)));
 process.on('uncaughtException', (e) => { console.error(e); restoreLang().then(() => process.exit(1)); });
 process.on('unhandledRejection', (e) => { console.error(e); restoreLang().then(() => process.exit(1)); });
 
-const port = 9400 + Math.floor(Math.random() * 400);
+const port = 9400 + (process.pid % 400); // runs go in parallel: neighbouring pids never share a port
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${OUT}/.prof-${port}`, ...(WINDOWS ? [] : ['--hide-scrollbars']), 'about:blank'], { stdio: 'ignore' });
 let ws;
 for (let i = 0; i < 60 && !ws; i++) {

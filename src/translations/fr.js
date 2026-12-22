@@ -3319,6 +3319,11 @@ const fr = {
     nightVenue: "Lieu",
     howOften: "Fréquence",
     addNight: "Ajouter une soirée",
+    shows: "Émissions",
+    yourShows: "Vos émissions",
+    showsHint: "Chaque émission de votre radio : son nom, son lieu de diffusion et sa fréquence.",
+    showName: "Nom de l’émission",
+    addShow: "Ajouter une émission",
     agentHighlightsHint: "Des bookings ou tournées dont vous êtes fier : le lieu ou festival, l'artiste, l'année.",
   },
   fill: {

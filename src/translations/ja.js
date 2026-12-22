@@ -3319,6 +3319,11 @@ const ja = {
     nightVenue: "ヴェニュー",
     howOften: "頻度",
     addNight: "イベントを追加",
+    shows: "番組",
+    yourShows: "放送している番組",
+    showsHint: "放送している番組ごとに、番組名・放送場所・頻度を入力してください。",
+    showName: "番組名",
+    addShow: "番組を追加",
     agentHighlightsHint: "誇れるブッキングやツアー：ヴェニューまたはフェス、アーティスト、年。",
   },
   fill: {

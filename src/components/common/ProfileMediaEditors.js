@@ -237,8 +237,8 @@ export const PressPhotosEditor = ({ items, onChange }) => {
   );
 };
 
-/** Nights a promoter (as a person) runs: name, where, how often. */
-export const NightsEditor = ({ items, onChange }) => {
+/** Nights a promoter (as a person) runs, or a radio's shows (`radio`): name, where, how often. */
+export const NightsEditor = ({ items, onChange, radio = false }) => {
   const { t } = useLanguage();
   const list = Array.isArray(items) ? items : [];
   const patch = (i, changes) => onChange(list.map((x, j) => (j === i ? { ...x, ...changes } : x)));
@@ -247,14 +247,15 @@ export const NightsEditor = ({ items, onChange }) => {
       {list.map((n, i) => (
         <div key={n.id || i} className="media-row flex-col !items-stretch">
           <span className="flex gap-2">
-            <input type="text" className="form-input min-w-0 flex-1" maxLength={80} value={n.name || ''} placeholder={t('artistPage.nightName')} onChange={(e) => patch(i, { name: e.target.value })} />
+            <input type="text" className="form-input min-w-0 flex-1" maxLength={80} value={n.name || ''} placeholder={t(radio ? 'artistPage.showName' : 'artistPage.nightName')} onChange={(e) => patch(i, { name: e.target.value })} />
             <MoveButtons index={i} count={list.length} onMove={(a, b) => onChange(move(list, a, b))} />
             <RemoveButton index={i} onRemove={(k) => onChange(list.filter((_, j) => j !== k))} />
           </span>
-          <span className="flex gap-2">
-            <input type="text" className="form-input min-w-0 flex-1 !text-[13px]" maxLength={80} value={n.venue || ''} placeholder={t('artistPage.nightVenue')} onChange={(e) => patch(i, { venue: e.target.value })} />
-            <input type="text" className="form-input min-w-0 flex-1 !text-[13px]" maxLength={60} value={n.city || ''} placeholder={t('editProfile.city')} onChange={(e) => patch(i, { city: e.target.value })} />
-            <select className="form-input !w-auto !text-[13px]" value={n.frequency || ''} onChange={(e) => patch(i, { frequency: e.target.value || null })}>
+          {/* On a phone "how often" goes under the other two: side by side they can't be read. */}
+          <span className="flex flex-wrap gap-2">
+            <input type="text" className="form-input min-w-[110px] flex-1 !text-[13px]" maxLength={80} value={n.venue || ''} placeholder={t('artistPage.nightVenue')} onChange={(e) => patch(i, { venue: e.target.value })} />
+            <input type="text" className="form-input min-w-[110px] flex-1 !text-[13px]" maxLength={60} value={n.city || ''} placeholder={t('editProfile.city')} onChange={(e) => patch(i, { city: e.target.value })} />
+            <select className="form-input !w-auto max-sm:!w-full !text-[13px]" value={n.frequency || ''} onChange={(e) => patch(i, { frequency: e.target.value || null })}>
               <option value="">{t('artistPage.howOften')}</option>
               {NIGHT_FREQUENCIES.map((f) => <option key={f} value={f}>{t(`artistPage.freq_${f}`)}</option>)}
             </select>
@@ -263,7 +264,7 @@ export const NightsEditor = ({ items, onChange }) => {
       ))}
       {list.length < MEDIA_CAPS.nights && (
         <button type="button" className="btn btn-outline" onClick={() => onChange([...list, { id: newId(), name: '', venue: '', city: '', frequency: null }])}>
-          + {t('artistPage.addNight')}
+          + {t(radio ? 'artistPage.addShow' : 'artistPage.addNight')}
         </button>
       )}
     </div>

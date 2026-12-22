@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { playerUrl, setsOf, youtubeId } from '../../utils/mediaLinks';
+import { hasNights, isRadio } from '../../utils/roles';
 
 /* The artist-page sections shared by the own profile, a member's view and
    the desktop pages: Sets, Releases, Videos, Press photos, plus the
-   promoter's Nights. Every list is sanitised by the backend
+   promoter's Nights (a radio's Shows). Every list is sanitised by the backend
    (utils/profileMedia.js), so items here always have a url and a provider.
    Sets and videos play in one mini-player bar at the bottom of the screen
    instead of stacked embeds. */
@@ -229,13 +230,13 @@ export const PlayLine = ({ profile }) => {
   );
 };
 
-/** A promoter who runs nights (promoterKind PERSON) lists them; a party brand IS the night. */
+/** The nights a promoter runs, or a radio's shows (hasNights). */
 export const NightsList = ({ profile, onOpenProfile }) => {
   const { t } = useLanguage();
-  const items = profile?.promoterKind === 'PERSON' ? list(profile.nights) : [];
+  const items = hasNights(profile) ? list(profile.nights) : [];
   if (!items.length) return null;
   return (
-    <Section title={t('artistPage.nights')}>
+    <Section title={t(isRadio(profile) ? 'artistPage.shows' : 'artistPage.nights')}>
       <div className="flex flex-col">
         {items.map((n) => {
           const meta = [[n.venue, n.city].filter(Boolean).join(', '), n.frequency && t(`artistPage.freq_${n.frequency}`)].filter(Boolean).join(' · ');

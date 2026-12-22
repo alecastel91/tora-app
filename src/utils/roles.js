@@ -48,6 +48,9 @@ export const isRadio = (p) => p?.role === 'PROMOTER' && p?.promoterKind === 'RAD
 /** Shows sets and releases: an artist, or a promoter, radio or venue with its own podcast or label. */
 export const hasMusic = (p) => ['ARTIST', 'PROMOTER', 'VENUE'].includes(p?.role);
 
+/** Nights a promoter (as a person) runs, or a radio's shows. A party brand IS the night: none. */
+export const hasNights = (p) => p?.role === 'PROMOTER' && ['PERSON', 'RADIO'].includes(p?.promoterKind);
+
 /** Books artists: a promoter (radio stations included) or a venue (server: routes/externalOffers ownBooker). */
 export const isBooker = (p) => ['PROMOTER', 'VENUE'].includes(p?.role);
 

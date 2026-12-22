@@ -3328,6 +3328,11 @@ const en = {
     nightVenue: "Venue",
     howOften: "How often",
     addNight: "Add a night",
+    shows: "Shows",
+    yourShows: "Your shows",
+    showsHint: "Each show on your station: its name, where it's broadcast from and how often.",
+    showName: "Show name",
+    addShow: "Add a show",
     agentHighlightsHint: "Bookings or tours you're proud of: the venue or festival, the artist, the year.",
   },
   fill: {

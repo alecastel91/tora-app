@@ -3319,6 +3319,11 @@ const es = {
     nightVenue: "Sala",
     howOften: "Frecuencia",
     addNight: "Añadir una fiesta",
+    shows: "Programas",
+    yourShows: "Tus programas",
+    showsHint: "Cada programa de tu emisora: nombre, desde dónde se emite y cada cuánto.",
+    showName: "Nombre del programa",
+    addShow: "Añadir un programa",
     agentHighlightsHint: "Contrataciones o giras de las que estás orgulloso: la sala o festival, el artista, el año.",
   },
   fill: {

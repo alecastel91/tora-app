@@ -16,7 +16,7 @@ import { countriesByZone } from '../../data/profiles';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import { CloseIcon } from '../../utils/icons';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { profileRoleLabel } from '../../utils/roles';
+import { hasNights, profileRoleLabel } from '../../utils/roles';
 
 // Many profiles carry a country but no zone; the offer needs both.
 const zoneOf = (country) => Object.keys(countriesByZone).find((z) => countriesByZone[z].includes(country)) || '';
@@ -52,10 +52,10 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile: recipientProp, outs
   const [pickedVenueRooms, setPickedVenueRooms] = useState(null);
   const venueRoomList = ((currentUser?.role === 'VENUE' ? currentUser.venueRoomsSpec : pickedVenueRooms) || [])
     .filter((r) => r && String(r.name || '').trim());
-  // The nights a promoter runs (Edit profile → nights): one tap fills the
+  // The nights a promoter runs, or a radio's shows (Edit profile → nights): one tap fills the
   // event name and venue they retyped on every offer, and the city when it
   // is the promoter's own.
-  const myNights = (Array.isArray(currentUser?.nights) ? currentUser.nights : []).filter((n) => n && String(n.name || '').trim());
+  const myNights = (hasNights(currentUser) && Array.isArray(currentUser.nights) ? currentUser.nights : []).filter((n) => n && String(n.name || '').trim());
   const pickNight = (night) => {
     const ownCity = night.city && currentUser.city && night.city.trim().toLowerCase() === currentUser.city.toLowerCase();
     setFormData((prev) => ({

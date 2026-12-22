@@ -3319,6 +3319,11 @@ const ko = {
     nightVenue: "장소",
     howOften: "빈도",
     addNight: "파티 추가",
+    shows: "프로그램",
+    yourShows: "방송 중인 프로그램",
+    showsHint: "프로그램마다 이름, 방송 장소, 빈도를 입력하세요.",
+    showName: "프로그램 이름",
+    addShow: "프로그램 추가",
     agentHighlightsHint: "자랑할 만한 부킹이나 투어: 공연장 또는 페스티벌, 아티스트, 연도.",
   },
   fill: {
