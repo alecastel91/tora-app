@@ -28,13 +28,13 @@ import { createDateSaveQueue } from '../../utils/dateSaveQueue';
  * profile instead of the active one, and updates flow back through
  * `onTargetUpdated` rather than the app context.
  */
-// limited: the free calendar (founder 2026-12-21). Open dates only; trips,
-// calendar links and visibility show as locked rows that lead to Premium.
+// limited: the free calendar. Open dates and the member's own linked calendars
+// (founder 2026-12-23); trips and visibility show as locked rows that lead to Premium.
 const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, targetProfile = null, limited = false, onUpgrade = null }) => {
   const { t } = useLanguage();
   const { user, updateUser } = useAppContext();
-  // The user's own calendar links and imports; none on the free calendar.
-  const ownerId = !limited && user?.id ? user.id : null;
+  // The user's own calendar links and imports.
+  const ownerId = user?.id || null;
   const calendarSettings = useCalendarSettings(ownerId);
   // A target (agent editing a represented artist) is owned here: the parent
   // hands in { id, name, role } and this screen loads and keeps the fresh row.
@@ -223,9 +223,12 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   useEffect(() => {
     if (!ownerId) { setReview(null); return; }
     let cancelled = false;
-    apiService.getCalendarReview(ownerId).then((r) => { if (!cancelled) setReview(r); }).catch(() => {});
+    apiService.getCalendarReview(ownerId).then((r) => {
+      // Trips are Premium: one recognised before the plan ended waits there.
+      if (!cancelled) setReview(limited ? { ...r, items: r.items.filter((i) => i.kind !== 'TRAVEL') } : r);
+    }).catch(() => {});
     return () => { cancelled = true; };
-  }, [ownerId, eventsVersion]);
+  }, [ownerId, eventsVersion, limited]);
   const recogniseNow = async () => {
     if (recognising) return;
     setRecognising(true);
@@ -1101,7 +1104,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // Calendars: the subscribe link for the VIEWER's own TORA calendar (an
   // agent's covers the whole active roster) and the external calendars they
   // read into TORA — both the user's own, even while editing an artist's
-  // dates. Locked on the free calendar.
+  // dates. Free on every plan (founder 2026-12-23).
   const reviewCounts = review ? {
     gigs: review.items.filter((i) => i.kind === 'GIG').length,
     trips: review.items.filter((i) => i.kind === 'TRAVEL').length,
@@ -1109,8 +1112,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const syncData = calendarSettings.data;
   // Calendars: one line of status and one button to the "Calendar link &
   // sync" page; the only thing that stays on this page is what needs a
-  // decision ("Found in your calendar … Review"). Locked on the free calendar.
-  const calendarsSection = limited ? lockedSection(t('calendarSync.title'), t('tour.featureImportCalendar')) : ownerId ? (
+  // decision ("Found in your calendar … Review").
+  const calendarsSection = ownerId ? (
     <div className="dashboard-section calendars-section">
       <h3>{t('calendarSync.title')}</h3>
       {review && review.items.length > 0 && (
@@ -1133,7 +1136,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         recognising={recognising} onRecognise={recogniseNow} onOpenReview={() => setReviewOpen(true)}
         onEventsChanged={eventsChanged}
       />
-      <CalendarReviewSheet isOpen={reviewOpen} profileId={ownerId} review={review} onClose={() => setReviewOpen(false)} onDecided={onReviewDecided} />
+      <CalendarReviewSheet isOpen={reviewOpen} profileId={ownerId} review={review} tripsLocked={limited} onClose={() => setReviewOpen(false)} onDecided={onReviewDecided} />
     </div>
   ) : null;
 

@@ -14,8 +14,9 @@ import { serverErrorText } from '../../utils/errors';
  * entry; "Not a gig / trip" → the event stays on the grid as an ordinary
  * entry and nothing else happens. Agents pick which roster artist a row is
  * about. Nothing is applied until the member says so.
+ * tripsLocked: trips are Premium, so a free member is only offered "gig".
  */
-const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) => {
+const CalendarReviewSheet = ({ isOpen, profileId, review, tripsLocked = false, onClose, onDecided }) => {
   const { t } = useLanguage();
   const [busyId, setBusyId] = useState(null);
   const [edits, setEdits] = useState({}); // id → { kind, artistProfileId, city, country }
@@ -62,7 +63,7 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
                       <small>{when(it)}{it.location ? ` · ${it.location}` : ''}</small>
                     </div>
                     <div className="calendar-review-kind">
-                      {['GIG', 'TRAVEL'].map((k) => (
+                      {(tripsLocked ? ['GIG'] : ['GIG', 'TRAVEL']).map((k) => (
                         <button key={k} type="button" className={`btn btn-sm ${e.kind === k ? 'btn-liked' : 'btn-outline'}`} onClick={() => setEdit(it.id, { kind: k })}>
                           {t(k === 'GIG' ? 'calendarSync.kindGig' : 'calendarSync.kindTrip')}
                         </button>

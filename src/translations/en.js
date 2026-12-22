@@ -2973,7 +2973,7 @@ const en = {
         id: "calendar",
         title: "Calendar and matches",
         entries: [
-          { q: "Your calendar", a: "Tour → Calendar: mark the dates you are free and add travel schedules. Agents pick the artist at the top. The calendar, Matches and the travel feed are part of Premium; free members see a preview." },
+          { q: "Your calendar", a: "Tour → Calendar: mark the dates you are free and add travel schedules. Agents pick the artist at the top. Marking dates and linking your own calendar are free; travel schedules, Matches and the travel feed are part of Premium." },
           { q: "How matches work", a: "Matches shows people whose open dates overlap with yours, counted where the artist actually is that day — their home country, or a travel schedule covering the date. Only bookable pairs appear: artists with promoters or venues, and promoters with venues. Artists are never matched with artists." },
           { q: "Travel schedules & open dates", a: "Under your matches, TORA lists upcoming travel and open dates for the roles you work with — your connections first, then profiles you liked, then everyone else. Tap a row to open the profile." },
           { q: "Linking your own calendar", a: "On the Calendar page, Calendar link & sync gives you a private link for Google, Apple or Outlook Calendar with your TORA bookings, offers, travel and payment deadlines. You can also import a personal calendar: its events show on your TORA calendar to you alone. All-day events close the open date; timed meetings do not." },
@@ -2987,7 +2987,7 @@ const en = {
         title: "Plans and Premium",
         entries: [
           { q: "What Premium costs", a: "Monthly, or Yearly, which costs less than twelve months of Monthly; the Premium page shows the exact saving in your currency. Agents have their own flat Agent plan. Prices are shown on the Premium page in your billing currency; open it from the top of Settings or from any locked feature." },
-          { q: "What Monthly unlocks", a: "Worldwide search, 5 likes a day, 10 connection requests a month, unlimited offers, your calendar and travel schedule, Matches and the travel feed, Tour Kickstart, invoice and contract templates, and the Insights tab in Manage." },
+          { q: "What Monthly unlocks", a: "Worldwide search, 5 likes a day, 10 connection requests a month, unlimited offers, your travel schedule, Matches and the travel feed, Tour Kickstart, invoice and contract templates, and the Insights tab in Manage." },
           { q: "What Yearly adds", a: "Unlimited likes and connection requests, priority placement in search, calendar privacy, fee privacy on tours, travel alerts for promoters and venues, invoices and contracts built from your own Word or PDF files, Ask for a change on contract drafts, and recognition of gigs and trips in your calendar." },
           { q: "One plan for the whole account", a: "A plan covers every profile on your account, so you never pay twice for your artist and your promoter profile. Likes, requests and offers are still counted per profile." },
           { q: "Your billing currency", a: "It follows your verified country: yen in Japan, euro in the EU, EEA, UK and Switzerland, US dollars everywhere else. It is fixed once you first pay. Prices are fixed per currency, not converted at the day's rate." },
