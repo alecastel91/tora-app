@@ -33,6 +33,16 @@ export function spotifyEmbedUrl(link) {
 /** Both embed URLs for a profile row (null when a link does not embed). */
 export const profileEmbeds = (p) => ({ soundcloud: soundcloudEmbedUrl(p?.mixtape), spotify: spotifyEmbedUrl(p?.spotify) });
 
+const SET_HOSTS = { 'soundcloud.com': 'soundcloud', 'mixcloud.com': 'mixcloud', 'youtube.com': 'youtube', 'youtu.be': 'youtube' };
+
+/** A profile's sets; one saved before the list existed has only `mixtape`, shown as its first set. */
+export function setsOf(p) {
+  if (Array.isArray(p?.sets) && p.sets.length) return p.sets;
+  const u = parse(p?.mixtape);
+  const host = u?.protocol === 'https:' && Object.keys(SET_HOSTS).find((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+  return host ? [{ url: u.toString(), provider: SET_HOSTS[host], title: '', image: null }] : [];
+}
+
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /** youtube.com/watch?v= · youtu.be/ · /live/ · /shorts/ · /embed/ → the 11-char video id; else null. */

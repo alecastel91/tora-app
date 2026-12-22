@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { playerUrl, youtubeId } from '../../utils/mediaLinks';
+import { playerUrl, setsOf, youtubeId } from '../../utils/mediaLinks';
 
 /* The artist-page sections shared by the own profile, a member's view and
    the desktop pages: Sets, Releases, Videos, Press photos, plus the
@@ -110,8 +110,9 @@ export const SetsStrip = ({ sets, onPlay, onAdd }) => {
       <Scroller kind="sets">
         {items.map((s) => (
           <button key={s.id || s.url} type="button" onClick={() => onPlay(s)} className="artist-tile media-item w-[150px] shrink-0">
-            <span className="relative block">
-              <Art src={s.image} label={PROVIDER_LABEL[s.provider]} className="artist-art h-[150px] w-[150px] rounded-xl" />
+            {/* YouTube's still is 4:3 with black bars around the 16:9 picture: enlarged until they fall outside. */}
+            <span className="relative block overflow-hidden rounded-xl">
+              <Art src={s.image} label={PROVIDER_LABEL[s.provider]} className={`artist-art h-[150px] w-[150px] rounded-xl ${/ytimg\.com\/.*\/hqdefault/.test(s.image || '') ? 'scale-[1.34]' : ''}`} />
               <span className="artist-play"><PlayGlyph /></span>
             </span>
             <span className="mt-2 block truncate text-[13px] font-medium text-white">{s.title || PROVIDER_LABEL[s.provider]}</span>
@@ -263,7 +264,7 @@ export const NightsList = ({ profile, onOpenProfile }) => {
 // `onAdd(section)` (own profile only) opens Edit profile at that section.
 export const ArtistMediaTop = ({ profile, onPlay, onAdd }) => (
   <>
-    <SetsStrip sets={profile?.sets} onPlay={onPlay} onAdd={onAdd && (() => onAdd('sets'))} />
+    <SetsStrip sets={setsOf(profile)} onPlay={onPlay} onAdd={onAdd && (() => onAdd('sets'))} />
     <ReleasesRow releases={profile?.releases} onAdd={onAdd && (() => onAdd('releases'))} />
   </>
 );

@@ -19,7 +19,7 @@ import BioTranslate from '../common/BioTranslate';
 import FullBio from '../common/FullBio';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate } from '../../utils/dates';
-import { profileRoleLabel, getAvatarClass, isBooker } from '../../utils/roles';
+import { profileRoleLabel, getAvatarClass, hasMusic, isBooker } from '../../utils/roles';
 import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
 import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import PosterHero from '../common/PosterHero';
@@ -690,7 +690,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
           </div>
         )}
 
-        {profile.role === 'ARTIST' && <ArtistMediaTop profile={profile} onPlay={player.play} />}
+        {hasMusic(profile) && <ArtistMediaTop profile={profile} onPlay={player.play} />}
 
         {/* Active tours — Tour Kickstart is premium; free viewers don't see
             the section at all (founder decision 2026-11-12). */}

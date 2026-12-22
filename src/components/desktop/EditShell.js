@@ -38,7 +38,7 @@ export const EditPreview = ({ draft, genres, photos }) => {
   const role = draft?.role;
   const location = [draft?.city, draft?.country].filter(Boolean).join(', ') || draft?.location;
   const tone = roleChipClass(role);
-  const links = ['website', 'instagram', 'residentAdvisor', 'linkedin', 'mixtape', 'spotify'].filter((k) => draft?.[k]).length;
+  const links = ['website', 'instagram', 'residentAdvisor', 'linkedin', 'mixtape', 'soundcloud', 'bandcamp', 'spotify'].filter((k) => draft?.[k]).length;
   return (
     <aside className="d3-edit-preview">
       <p className="m-0 mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/35">{t('desktop.preview')}</p>

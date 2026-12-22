@@ -21,6 +21,7 @@ import SafetyMenu from '../common/SafetyMenu';
 import AgencyBadge from '../common/AgencyBadge';
 import { capacityLabel } from '../../utils/venueRooms';
 import { ArtistMediaTop, ArtistMediaBottom, PlayLine, NightsList, MiniPlayer, usePlayer } from '../common/ArtistMedia';
+import { hasMusic } from '../../utils/roles';
 
 /* Desktop v3 profile page — designed for a desk, not the phone page split
    into columns. ViewProfileScreen keeps every fetch, flow and modal and hands
@@ -57,6 +58,8 @@ const ProfilePage = ({
   const { t } = useLanguage();
   const locale = t('dateFormat.locale');
   const role = profile.role;
+  // Only an agent still has the single mix; for the others it is in their sets.
+  const oldMix = !hasMusic(profile) && embeds.soundcloud;
   const isBooker = currentUser?.role === 'PROMOTER' || currentUser?.role === 'VENUE';
   const isOwn = profile.id === currentUser?.id;
 
@@ -185,7 +188,7 @@ const ProfilePage = ({
               </Section>
             )}
 
-            {role === 'ARTIST' && <ArtistMediaTop profile={profile} onPlay={player.play} />}
+            {hasMusic(profile) && <ArtistMediaTop profile={profile} onPlay={player.play} />}
 
             {/* Tours: premium viewers only — free viewers don't see the section (2026-11-12). */}
             {role === 'ARTIST' && isBooker && premiumViewer && artistTours.length > 0 && (
@@ -224,10 +227,10 @@ const ProfilePage = ({
               </Section>
             )}
 
-            {role !== 'ARTIST' && (embeds.soundcloud || embeds.spotify) && (
+            {role !== 'ARTIST' && (oldMix || embeds.spotify) && (
               <Section title={t('viewProfile.latestMix')}>
                 <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                  {embeds.soundcloud && (
+                  {oldMix && (
                     <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0e]">
                       <iframe src={embeds.soundcloud} frameBorder="0" className="block h-[166px] w-full" title={t('manageArtist.soundcloudMix')} allow="autoplay" />
                     </div>

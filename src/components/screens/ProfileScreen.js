@@ -24,7 +24,7 @@ import BioTranslate from '../common/BioTranslate';
 import FullBio from '../common/FullBio';
 import ChatScreen from './ChatScreen';
 import apiService from '../../services/api';
-import { getAvatarClass, profileRoleLabel, ROLES } from '../../utils/roles';
+import { getAvatarClass, hasMusic, profileRoleLabel, ROLES } from '../../utils/roles';
 import VerificationModal from '../common/VerificationModal';
 import PhotoGallery from '../common/PhotoGallery';
 import ArtistRosterGrid from '../common/ArtistRosterGrid';
@@ -628,7 +628,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
         </div>
       )}
 
-      {user?.role === 'ARTIST' && <ArtistMediaTop profile={user} onPlay={player.play} onAdd={openEditAt} />}
+      {hasMusic(user) && <ArtistMediaTop profile={user} onPlay={player.play} onAdd={openEditAt} />}
 
       {/* Highlights — the member's own list (public on an artist's page) */}
       {['ARTIST', 'PROMOTER', 'VENUE', 'AGENT'].includes(user?.role) && Array.isArray(user?.pastHighlights) && user.pastHighlights.length > 0 && (

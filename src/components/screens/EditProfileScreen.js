@@ -22,7 +22,8 @@ import { FocusIcon } from '../common/PhotoFocusModal';
 import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
-import { PROMOTER_KIND_KEYS } from '../../utils/roles';
+import { setsOf } from '../../utils/mediaLinks';
+import { hasMusic, PROMOTER_KIND_KEYS } from '../../utils/roles';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
 
@@ -120,6 +121,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
   const [editedUser, setEditedUser] = useState({
     ...user,
     genres: user?.genres || [],
+    ...(hasMusic(user) ? { sets: setsOf(user) } : {}),
     pastHighlights: Array.isArray(user?.pastHighlights) ? user.pastHighlights : [],
     // A venue that only ever typed a room count gets that many empty rooms
     // to fill in; the count stays derived from the list from here on.
@@ -128,6 +130,8 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
     country: initialLocation.country,
     zone: initialLocation.zone
   });
+  const withMusic = hasMusic(editedUser);
+  const isArtist = editedUser.role === 'ARTIST';
   const [selectedGenres, setSelectedGenres] = useState(new Set(user?.genres || []));
   // The form as it opened, in the shape Save builds: Save sends only the
   // fields that differ from it (compared by value), so a field the form merely
@@ -741,7 +745,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
         <div className="edit-section" data-edit-section="links">
           <h3>{t('editProfile.socialLinks')}</h3>
           
-          {editedUser.role !== 'ARTIST' && (
+          {!withMusic && (
           <div className="form-group">
             <label>{t('editProfile.soundcloudMixtape')}</label>
             <input
@@ -756,7 +760,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
           </div>
           )}
 
-          {editedUser.role === 'ARTIST' && (
+          {withMusic && (
             <>
               <div className="form-group">
                 <label>SoundCloud</label>
@@ -769,29 +773,29 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
             </>
           )}
 
-          {editedUser.role === 'ARTIST' && (
+          {withMusic && (
             <div className="form-group">
-              <label>{t('editProfile.spotifyArtist')}</label>
+              <label>{isArtist ? t('editProfile.spotifyArtist') : 'Spotify'}</label>
               <input
                 type="url"
                 value={editedUser.spotify || ''}
                 onChange={(e) => setEditedUser({ ...editedUser, spotify: e.target.value })}
-                placeholder="https://open.spotify.com/artist/..."
+                placeholder={isArtist ? 'https://open.spotify.com/artist/...' : 'https://open.spotify.com/...'}
               />
-              <p className="mt-1 text-[11px] leading-relaxed text-white/40">
+              {isArtist && <p className="mt-1 text-[11px] leading-relaxed text-white/40">
                 {t('editProfile.spotifyHint')}
-              </p>
+              </p>}
             </div>
           )}
 
-          {editedUser.role === 'ARTIST' && (
+          {withMusic && (
             <div className="form-group">
               <label>{t('editProfile.residentAdvisorLabel')}</label>
               <input
                 type="text"
                 value={editedUser.residentAdvisor || ''}
                 onChange={(e) => setEditedUser({ ...editedUser, residentAdvisor: e.target.value })}
-                placeholder={t('editProfile.raArtistName')}
+                placeholder={isArtist ? t('editProfile.raArtistName') : 'https://ra.co/...'}
               />
             </div>
           )}
@@ -829,7 +833,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
           )}
         </div>
 
-        {editedUser.role === 'ARTIST' && (
+        {withMusic && (
           <>
             <div className="edit-section" data-edit-section="sets">
               <h3>{t('artistPage.sets')}</h3>
@@ -841,6 +845,11 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
               <p className="m-0 mb-3 text-xs leading-relaxed text-white/45">{t('artistPage.releasesHint')}</p>
               <ReleasesEditor profileId={user.id} items={editedUser.releases} onChange={(releases) => setEditedUser({ ...editedUser, releases })} />
             </div>
+          </>
+        )}
+
+        {editedUser.role === 'ARTIST' && (
+          <>
             <div className="edit-section" data-edit-section="videos">
               <h3>{t('artistPage.videos')}</h3>
               <p className="m-0 mb-3 text-xs leading-relaxed text-white/45">{t('artistPage.videosHint')}</p>

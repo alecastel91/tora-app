@@ -20,6 +20,7 @@ import AgencyBadge from '../common/AgencyBadge';
 import PublicPageCard from '../common/PublicPageCard';
 import { FocusIcon } from '../common/PhotoFocusModal';
 import { ArtistMediaTop, ArtistMediaBottom, PlayLine, NightsList, MiniPlayer, usePlayer } from '../common/ArtistMedia';
+import { hasMusic } from '../../utils/roles';
 
 /* Desktop v3 — your own profile, designed for the desk. ProfileScreen keeps
    every fetch, flow, sub-screen and modal and hands this component its state
@@ -61,6 +62,8 @@ const OwnProfilePage = ({
   const player = usePlayer();
   const { t } = useLanguage();
   const role = user?.role;
+  // Only an agent still has the single mix; for the others it is in their sets.
+  const oldMix = !hasMusic(user) && user?.mixtape;
 
   const links = profileLinks(user, t);
 
@@ -172,23 +175,21 @@ const OwnProfilePage = ({
             </Section>
           )}
 
-          {role === 'ARTIST' && <ArtistMediaTop profile={user} onPlay={player.play} onAdd={onEditAt} />}
+          {hasMusic(user) && <ArtistMediaTop profile={user} onPlay={player.play} onAdd={onEditAt} />}
 
-          {role !== 'ARTIST' && (user?.mixtape || user?.spotify) && (
+          {role !== 'ARTIST' && (oldMix || embeds.spotify) && (
             <Section title={t('viewProfile.latestMix')}>
               <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                {user?.mixtape && (
+                {oldMix && (
                   <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0e]">
                     {embeds.soundcloud
                       ? <iframe src={embeds.soundcloud} frameBorder="0" className="block h-[166px] w-full" title={t('manageArtist.soundcloudMix')} />
                       : <button onClick={onEdit} className="block w-full cursor-pointer p-5 text-center text-[12.5px] text-white/50">{t('profile.useFullSoundcloudUrl')}</button>}
                   </div>
                 )}
-                {user?.spotify && (
+                {embeds.spotify && (
                   <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0e]">
-                    {embeds.spotify
-                      ? <iframe src={embeds.spotify} frameBorder="0" allowTransparency="true" allow="encrypted-media" className="block h-[166px] w-full" title={t('manageArtist.spotifyArtistProfile')} />
-                      : <button onClick={onEdit} className="block w-full cursor-pointer p-5 text-center text-[12.5px] text-white/50">{t('profile.useFullSpotifyUrl')}</button>}
+                    <iframe src={embeds.spotify} frameBorder="0" allowTransparency="true" allow="encrypted-media" className="block h-[166px] w-full" title={t('manageArtist.spotifyArtistProfile')} />
                   </div>
                 )}
               </div>
