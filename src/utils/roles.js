@@ -50,6 +50,10 @@ export const hasMusic = (p) => ['ARTIST', 'PROMOTER', 'VENUE'].includes(p?.role)
 
 /** Nights a promoter (as a person) runs, or a radio's shows. A party brand IS the night: none. */
 export const hasNights = (p) => p?.role === 'PROMOTER' && ['PERSON', 'RADIO'].includes(p?.promoterKind);
+const NIGHT_KEYS = { title: 'artistPage.nights', yours: 'artistPage.nightsYouRun', hint: 'artistPage.nightsHint', name: 'artistPage.nightName', place: 'artistPage.nightVenue', add: 'artistPage.addNight' };
+const SHOW_KEYS = { title: 'artistPage.shows', yours: 'artistPage.yourShows', hint: 'artistPage.showsHint', name: 'artistPage.showName', place: 'artistPage.showPlace', add: 'artistPage.addShow' };
+/** The i18n keys that list reads with: shows for a radio, nights for a promoter. */
+export const nightsWording = (p) => (isRadio(p) ? SHOW_KEYS : NIGHT_KEYS);
 
 /** Books artists: a promoter (radio stations included) or a venue (server: routes/externalOffers ownBooker). */
 export const isBooker = (p) => ['PROMOTER', 'VENUE'].includes(p?.role);

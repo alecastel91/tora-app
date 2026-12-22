@@ -48,7 +48,7 @@ const CalendarSyncScreen = ({ isOpen, onClose, profileId, isAgent, settings, rev
 
           <section className="dashboard-section">
             <h3>{t('calendarSync.section2Title')}</h3>
-            <p className="form-hint">{t('calendarSync.section2Text')}</p>
+            <p className="form-hint">{t(isAgent ? 'calendarSync.section2TextAgent' : 'calendarSync.section2Text')}</p>
             <CalendarImportsCard profileId={profileId} settings={settings} onChanged={onEventsChanged} />
             <details className="help-details">
               <summary>{t('calendarSync.whereTitle')}</summary>

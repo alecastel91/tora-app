@@ -162,6 +162,7 @@ const CALENDAR_IMPORT_ERROR_KEYS = {
   CALENDAR_FETCH_TOO_LARGE: 'calendarSync.errTooLarge',
   CALENDAR_FETCH_NOT_ICS: 'calendarSync.errNotIcs',
   CALENDAR_FETCH_UNSAFE: 'calendarSync.errUnsafe',
+  CALENDAR_FETCH_OWN_LINK: 'calendarSync.errOwnLink',
 };
 /** The i18n key for an import read failure code; an unknown or missing one is the general sentence. */
 export const calendarImportErrorKey = (code) => CALENDAR_IMPORT_ERROR_KEYS[code] || 'calendarSync.errFailed';

@@ -35,12 +35,12 @@ process.on('SIGINT', () => restoreLang().then(() => process.exit(130)));
 process.on('uncaughtException', (e) => { console.error(e); restoreLang().then(() => process.exit(1)); });
 process.on('unhandledRejection', (e) => { console.error(e); restoreLang().then(() => process.exit(1)); });
 
-const port = 9400 + (process.pid % 400); // runs go in parallel: neighbouring pids never share a port
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${OUT}/.prof-${port}`, ...(WINDOWS ? [] : ['--hide-scrollbars']), 'about:blank'], { stdio: 'ignore' });
+const profileDir = `${OUT}/.prof-${process.pid}`; // runs go in parallel: Chrome picks a free port and writes it here
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${profileDir}`, ...(WINDOWS ? [] : ['--hide-scrollbars']), 'about:blank'], { stdio: 'ignore' });
 let ws;
 for (let i = 0; i < 60 && !ws; i++) {
   await sleep(200);
-  try { const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (page) ws = new WebSocket(page.webSocketDebuggerUrl); } catch { /* not up */ }
+  try { const port = fs.readFileSync(`${profileDir}/DevToolsActivePort`, 'utf8').split('\n')[0]; const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (page) ws = new WebSocket(page.webSocketDebuggerUrl); } catch { /* not up */ }
 }
 await new Promise((r) => ws.addEventListener('open', r));
 let n = 0; const waits = new Map();

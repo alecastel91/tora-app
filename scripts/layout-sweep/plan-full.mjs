@@ -4,7 +4,7 @@ export default async ({ click, check, fresh, viewport }) => {
   if (await click('List')) await check('search-list');
   await tab('TOUR');
   for (const s of ['CALENDAR', 'MATCHES', 'TOUR KICKSTART']) if (await click(s)) await check('tour-' + s.toLowerCase().replace(' ', '-'));
-  await fresh(); await click('TOUR'); await click('CALENDAR');
+  await click('CALENDAR');
   if (await click('Calendar link & sync')) await check('calendar-sync'); else console.log('  (no calendar link)');
   await fresh();
   await tab('BOOKINGS'); await tab('MESSAGES'); await tab('PROFILE');

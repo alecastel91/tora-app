@@ -23,7 +23,7 @@ import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../u
 import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
 import { setsOf } from '../../utils/mediaLinks';
-import { hasMusic, hasNights, isRadio, PROMOTER_KIND_KEYS } from '../../utils/roles';
+import { hasMusic, hasNights, nightsWording, PROMOTER_KIND_KEYS } from '../../utils/roles';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
 
@@ -865,9 +865,9 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
 
         {hasNights(editedUser) && (
           <div className="edit-section" data-edit-section="nights">
-            <h3>{t(isRadio(editedUser) ? 'artistPage.yourShows' : 'artistPage.nightsYouRun')}</h3>
-            <p className="m-0 mb-3 text-xs leading-relaxed text-white/45">{t(isRadio(editedUser) ? 'artistPage.showsHint' : 'artistPage.nightsHint')}</p>
-            <NightsEditor radio={isRadio(editedUser)} items={editedUser.nights} onChange={(nights) => setEditedUser({ ...editedUser, nights })} />
+            <h3>{t(nightsWording(editedUser).yours)}</h3>
+            <p className="m-0 mb-3 text-xs leading-relaxed text-white/45">{t(nightsWording(editedUser).hint)}</p>
+            <NightsEditor wording={nightsWording(editedUser)} items={editedUser.nights} onChange={(nights) => setEditedUser({ ...editedUser, nights })} />
           </div>
         )}
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { playerUrl, setsOf, youtubeId } from '../../utils/mediaLinks';
-import { hasNights, isRadio } from '../../utils/roles';
+import { hasNights, nightsWording } from '../../utils/roles';
 
 /* The artist-page sections shared by the own profile, a member's view and
    the desktop pages: Sets, Releases, Videos, Press photos, plus the
@@ -236,14 +236,14 @@ export const NightsList = ({ profile, onOpenProfile }) => {
   const items = hasNights(profile) ? list(profile.nights) : [];
   if (!items.length) return null;
   return (
-    <Section title={t(isRadio(profile) ? 'artistPage.shows' : 'artistPage.nights')}>
+    <Section title={t(nightsWording(profile).title)}>
       <div className="flex flex-col">
         {items.map((n) => {
           const meta = [[n.venue, n.city].filter(Boolean).join(', '), n.frequency && t(`artistPage.freq_${n.frequency}`)].filter(Boolean).join(' · ');
           const body = (
             <>
-              <span className="min-w-0 flex-1 text-sm text-white">{n.name}</span>
-              {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
+              <span className="min-w-0 flex-1 text-sm text-white [overflow-wrap:anywhere]">{n.name}</span>
+              {meta && <span className="max-w-[60%] text-right text-[11px] text-white/45 [overflow-wrap:anywhere]">{meta}</span>}
             </>
           );
           return n.profileId && onOpenProfile ? (

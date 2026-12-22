@@ -14,9 +14,9 @@ import { serverErrorText } from '../../utils/errors';
  * entry; "Not a gig / trip" → the event stays on the grid as an ordinary
  * entry and nothing else happens. Agents pick which roster artist a row is
  * about. Nothing is applied until the member says so.
- * tripsLocked: trips are Premium, so a free member is only offered "gig".
+ * Trips are Premium: without them (review.tripsAllowed) every row is a gig.
  */
-const CalendarReviewSheet = ({ isOpen, profileId, review, tripsLocked = false, onClose, onDecided }) => {
+const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) => {
   const { t } = useLanguage();
   const [busyId, setBusyId] = useState(null);
   const [edits, setEdits] = useState({}); // id → { kind, artistProfileId, city, country }
@@ -24,7 +24,7 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, tripsLocked = false, o
   if (!isOpen || !review) return null;
   const items = review.items || [];
   const roster = review.roster || [];
-  const edit = (it) => ({ kind: it.kind, artistProfileId: it.artistProfileId || '', city: it.details?.city || '', country: it.details?.country || '', ...(edits[it.id] || {}) });
+  const edit = (it) => ({ kind: it.kind, artistProfileId: roster.some((r) => r.id === it.artistProfileId) ? it.artistProfileId : '', city: it.details?.city || '', country: it.details?.country || '', ...(edits[it.id] || {}) });
   const setEdit = (id, patch) => setEdits((m) => ({ ...m, [id]: { ...(m[id] || {}), ...patch } }));
 
   const decide = async (it, action) => {
@@ -62,13 +62,13 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, tripsLocked = false, o
                       <strong>{it.summary || t('calendarSync.unnamedEvent')}</strong>
                       <small>{when(it)}{it.location ? ` · ${it.location}` : ''}</small>
                     </div>
-                    <div className="calendar-review-kind">
-                      {(tripsLocked ? ['GIG'] : ['GIG', 'TRAVEL']).map((k) => (
+                    {review.tripsAllowed !== false && <div className="calendar-review-kind">
+                      {['GIG', 'TRAVEL'].map((k) => (
                         <button key={k} type="button" className={`btn btn-sm ${e.kind === k ? 'btn-liked' : 'btn-outline'}`} onClick={() => setEdit(it.id, { kind: k })}>
                           {t(k === 'GIG' ? 'calendarSync.kindGig' : 'calendarSync.kindTrip')}
                         </button>
                       ))}
-                    </div>
+                    </div>}
                   </div>
                   {(it.details?.venue || it.details?.artist) && (
                     <small className="calendar-review-read">{[it.details.artist, it.details.venue].filter(Boolean).join(' · ')}</small>

@@ -13,6 +13,7 @@ curl -sf http://localhost:3002 >/dev/null || { echo "app :3002 is not running"; 
 state() { node devState.cjs "$@" >/dev/null || exit 2; }
 run() { node sweep.mjs "$OUT" "$1" "$2" "$PWD/$3" 2>&1 | tee -a "$OUT/sweep.log" | grep -E "^(FAIL|ok)"; [ "${PIPESTATUS[0]}" -eq 0 ] || touch "$OUT/.crashed"; }
 # Accounts don't depend on each other: up to 3 at once (each is a headless Chrome).
+trap 'trap - INT TERM; kill 0; exit 130' INT TERM # background runs ignore Ctrl-C by themselves
 queue() { while [ "$(jobs -rp | wc -l)" -ge 3 ]; do sleep 1; done; "$@" & }
 
 # Phase 1 (pre-launch) as promoter, agent (no roster, then with artists on TORA), artist

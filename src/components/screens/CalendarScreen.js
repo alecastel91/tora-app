@@ -215,6 +215,18 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const visibleExternal = (key) => (externalByDay[key] || []).filter((e) => !(e.kind === 'TRAVEL' && e.status === 'CONFIRMED'));
   // Something changed the imported events: the review list here and every open calendar (the dashboard's 14 days) refetch.
   const eventsChanged = () => { setEventsVersion((v) => v + 1); announceEventsChanged(); };
+  // An import or a refresh also closes the open dates its all-day events cover
+  // (on the member's own profile): show them closed at once.
+  const importsChanged = async () => {
+    eventsChanged();
+    if (targetProfile) return;
+    try {
+      const fresh = await apiService.getProfile(ownerId);
+      if (profileRef.current?.id !== ownerId) return; // the profile changed meanwhile
+      seedDates(fresh.availableDates);
+      applyLatest({ availableDates: fresh.availableDates || [] });
+    } catch (error) { console.error('[CalendarScreen] Failed to refresh the open dates:', error); }
+  };
   // What TORA recognised in those events and still waits for a decision.
   const [review, setReview] = useState(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -223,12 +235,9 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   useEffect(() => {
     if (!ownerId) { setReview(null); return; }
     let cancelled = false;
-    apiService.getCalendarReview(ownerId).then((r) => {
-      // Trips are Premium: one recognised before the plan ended waits there.
-      if (!cancelled) setReview(limited ? { ...r, items: r.items.filter((i) => i.kind !== 'TRAVEL') } : r);
-    }).catch(() => {});
+    apiService.getCalendarReview(ownerId).then((r) => { if (!cancelled) setReview(r); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [ownerId, eventsVersion, limited]);
+  }, [ownerId, eventsVersion]);
   const recogniseNow = async () => {
     if (recognising) return;
     setRecognising(true);
@@ -1134,9 +1143,9 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         isOpen={syncOpen} onClose={() => setSyncOpen(false)}
         profileId={ownerId} isAgent={user.role === 'AGENT'} settings={calendarSettings} review={review}
         recognising={recognising} onRecognise={recogniseNow} onOpenReview={() => setReviewOpen(true)}
-        onEventsChanged={eventsChanged}
+        onEventsChanged={importsChanged}
       />
-      <CalendarReviewSheet isOpen={reviewOpen} profileId={ownerId} review={review} tripsLocked={limited} onClose={() => setReviewOpen(false)} onDecided={onReviewDecided} />
+      <CalendarReviewSheet isOpen={reviewOpen} profileId={ownerId} review={review} onClose={() => setReviewOpen(false)} onDecided={onReviewDecided} />
     </div>
   ) : null;
 
