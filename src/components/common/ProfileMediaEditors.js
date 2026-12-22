@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
-import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, readStoryShared, readLiveMomentSeen, markLiveMomentSeen } from './PublicPageCard';
+import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, announcePublicPage, claimLiveMoment } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
 import { serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
@@ -287,9 +287,9 @@ const SLUG_ERRORS = {
  * Publish / unpublish, the link, the press kit. These save immediately
  * (they are settings, not profile text), so Cancel on the form never undoes
  * a publish the member just confirmed. `managed` = a represented artist's
- * page, set by their agent.
+ * page, set by their agent. `focused` = the form was opened at this section.
  */
-export const PublicPageSettings = ({ profileId, managed = false }) => {
+export const PublicPageSettings = ({ profileId, managed = false, focused = false }) => {
   const { t: translate } = useLanguage();
   const t = agentWording(translate, managed);
   const [state, setState] = useState(null);
@@ -306,8 +306,27 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
     return () => { cancelled = true; };
   }, [profileId]);
 
+  // On desktop the profile's own card, beside the form, can publish too. A
+  // link being typed here stays.
+  useEffect(() => {
+    const onChanged = (e) => {
+      if (e.detail?.profileId !== profileId) return;
+      setState(e.detail.state);
+      setSlug((typed) => typed || e.detail.state.slug || '');
+    };
+    window.addEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+    return () => window.removeEventListener(PUBLIC_PAGE_CHANGED, onChanged);
+  }, [profileId]);
+
+  // The section appears once loaded, after the form has looked for it.
+  const section = useRef(null);
+  const loaded = !!state;
+  useEffect(() => { if (focused && loaded) section.current?.scrollIntoView(); }, [focused, loaded]);
+
   if (!state) return null;
   if (state.problem && state.problem !== 'VERIFICATION_REQUIRED') return null;
+
+  const slugChanged = slug.trim().toLowerCase() !== (state.slug || '');
 
   const save = async (changes) => {
     setBusy(true);
@@ -316,13 +335,11 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
       const next = await apiService.updatePublicPage(profileId, changes);
       // The member's own first publish: the moment to ask for a story. Not
       // when an agent publishes for their artist — the story is the artist's.
-      if (next.enabled && !state.enabled && !managed && PUBLIC_SITE_REACHABLE && !readLiveMomentSeen(profileId) && !readStoryShared(profileId)) {
-        markLiveMomentSeen(profileId);
-        setLiveMoment(true);
-      }
+      if (next.enabled && !state.enabled && !managed && claimLiveMoment(profileId)) setLiveMoment(true);
       setState(next);
-      setSlug(next.slug || '');
-      window.dispatchEvent(new CustomEvent(PUBLIC_PAGE_CHANGED, { detail: { profileId, state: next } }));
+      // Publishing with a typed link not saved yet: it stays, with its Save button.
+      if (changes.slug !== undefined || !slugChanged) setSlug(next.slug || '');
+      announcePublicPage(profileId, next);
     } catch (err) {
       const key = SLUG_ERRORS[err.code];
       if (key) setError(t(key, { date: err.response?.data?.nextSlugChangeAt ? new Date(err.response.data.nextSlugChangeAt).toLocaleDateString(t('dateFormat.locale')) : '' }));
@@ -332,11 +349,9 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
     }
   };
 
-  const slugChanged = slug.trim().toLowerCase() !== (state.slug || '');
-
   // The whole section, heading included: nothing at all when there is no page to keep.
   return (
-    <div className="edit-section">
+    <div ref={section} className={`edit-section ${focused ? 'edit-section-focus' : ''}`} data-edit-section="publicPage">
       <h3>{t('artistPage.publicPage')}</h3>
       <div className="flex flex-col gap-3">
         <div className="media-row">
@@ -362,6 +377,8 @@ export const PublicPageSettings = ({ profileId, managed = false }) => {
               </span>
               {slugChanged && <button type="button" className="btn btn-outline shrink-0" disabled={busy || !slug} onClick={() => save({ slug })}>{t('artistPage.saveLink')}</button>}
             </div>
+            {/* A saved link looks like a page: say it isn't one yet. */}
+            {!state.enabled && !managed && <p className="m-0 mt-1.5 text-[12px] font-semibold text-white/80">{t('artistPage.pageOff')}</p>}
             <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-white/40">{t('artistPage.yourLinkHint')}</p>
           </div>
         )}

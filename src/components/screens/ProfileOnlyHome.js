@@ -9,7 +9,7 @@ import ArtistDraftScreen from './ArtistDraftScreen';
 import AddProfileScreen from './AddProfileScreen';
 import InviteFriendsSection from '../common/InviteFriendsSection';
 import VerificationModal from '../common/VerificationModal';
-import PublicPageCard, { StoryInvite } from '../common/PublicPageCard';
+import PublicPageCard, { StoryInvite, usePublishPage } from '../common/PublicPageCard';
 import { serverErrorText } from '../../utils/errors';
 import { profileRoleLabel } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
@@ -292,6 +292,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   // One agency fetch for the card and its full-screen panel (agents only).
   const agency = useAgency(user?.role === 'AGENT');
   const pageCardRef = useRef(null);
+  const { publish, busy: publishing, moment } = usePublishPage(user, () => setEditing('publicPage'));
 
   // No app shell here (no header, tab bar or pane): .profile-only-edit gives
   // Edit profile the whole phone height and the desktop pane layout.
@@ -354,12 +355,12 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         )}
         <h1 className="m-0 text-[30px] font-bold leading-tight">{t('profileOnly.title')}</h1>
         <p className="m-0 mb-3 text-[14.5px] leading-relaxed text-white/70">{t('profileOnly.intro')}</p>
-        {verified && page?.enabled && <StoryInvite key={user.id} profile={user} slug={page.slug} />}
+        {verified && page?.enabled && <StoryInvite key={`story-${user.id}`} profile={user} slug={page.slug} />}
         {/* An agent asking to represent them needs an answer: first, above the steps,
             whichever of the account's profiles is open (the request is to the artist one). */}
         {artistProfile && (
           <RepresentationRequests
-            key={artistProfile.id}
+            key={`requests-${artistProfile.id}`}
             profileId={artistProfile.id}
             verified={artistProfile.verifyStatus === 'VERIFIED'}
             onVerify={() => { if (artistProfile.id !== user.id) switchProfile(artistProfile.id); setVerifying(true); }}
@@ -389,8 +390,13 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           done={verified && !!page?.enabled}
           title={t('profileOnly.step3Title')}
           body={t('profileOnly.step3Body')}
-          action={verified ? (
-            <button type="button" className={linkButton} onClick={() => pageCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          action={verified ? !page?.problem && (
+            <button
+              type="button"
+              className={linkButton}
+              disabled={publishing}
+              onClick={page?.enabled ? () => pageCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : publish}
+            >
               {t(page?.enabled ? 'profileOnly.step3Share' : 'profileOnly.step3Publish')}
             </button>
           ) : (
@@ -398,8 +404,8 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           )}
         />
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
-        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
-        {user?.role === 'AGENT' && <AgentArtists key={user.id} agent={user} verified={verified} onOpen={(a) => setDraft({ artist: a })} onEdit={setArtist} />}
+        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing('publicPage')} /></div>}
+        {user?.role === 'AGENT' && <AgentArtists key={`artists-${user.id}`} agent={user} verified={verified} onOpen={(a) => setDraft({ artist: a })} onEdit={setArtist} />}
         {user?.role === 'AGENT' && <AgentAgency agency={agency} onManage={() => setAgencyOpen(true)} />}
 
         {ROLES.some((r) => !takenRoles.includes(r)) && (
@@ -421,6 +427,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         <p className="m-0 mt-4 text-[12.5px] leading-relaxed text-white/45">{t('profileOnly.launchNote')}</p>
       </main>
 
+      {moment}
       {verifying && <VerificationModal onClose={() => setVerifying(false)} onEditProfile={(focus) => setEditing(focus || true)} />}
     </div>
   );

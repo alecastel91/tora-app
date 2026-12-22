@@ -118,7 +118,7 @@ const OwnProfilePage = ({
       <div className="d3-op-body">
         {/* ---- main: what needs you, then your work ---- */}
         <main className="flex min-w-0 flex-col gap-6">
-          {<PublicPageCard compact profile={user} onVerify={onVerify} onEdit={onEdit} />}
+          {<PublicPageCard compact profile={user} onVerify={onVerify} onEdit={() => onEditAt('publicPage')} />}
 
           {unverified && (
             <button type="button" onClick={onVerify} className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-infrared/30 bg-infrared/[0.06] p-4 text-left">

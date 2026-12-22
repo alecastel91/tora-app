@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { showToast } from '../../utils/toast';
+import { appAlert } from '../../utils/dialogs';
+import { serverErrorText } from '../../utils/errors';
 import { LinkIcon } from '../../utils/icons';
 import PublicShareSheet, { ShareGlyph, cardUrl } from './PublicShareSheet';
 import OverlayPortal from './OverlayPortal';
@@ -11,8 +13,9 @@ export const publicPageUrl = (slug) => `${PUBLIC_SITE}/@${slug}`;
 // The website only reads prod: on beta every /@slug link and share image 404s,
 // so beta shows a note in their place.
 export const PUBLIC_SITE_REACHABLE = import.meta.env.VITE_TORA_ENV !== 'beta';
-// Fired by the public page settings after a save, with { profileId, state }.
+// Fired after every save of a public page, with { profileId, state }.
 export const PUBLIC_PAGE_CHANGED = 'tora:public-page-changed';
+export const announcePublicPage = (profileId, state) => window.dispatchEvent(new CustomEvent(PUBLIC_PAGE_CHANGED, { detail: { profileId, state } }));
 
 // Per-profile flags in localStorage. Private mode can't keep them: each one
 // then just comes back.
@@ -33,18 +36,22 @@ const focusAfter = (row) => {
 
 /* A member's own profile, any role: is my public page live, my link (one
    tap copies it), and the one step that makes the page work — putting the
-   link in the Instagram bio. Publishing itself lives in Edit profile → Public
-   page; this card only offers it. */
+   link in the Instagram bio. A page that is off is published from here in one
+   tap; the link and the press kit live in Edit profile → Public page. */
 // "Share to your story": TORA grows when members bring their scene in, so a
 // live page invites one story until the member has shared it.
 const STORY_SHARED = 'tora:story-shared';
-export const readStoryShared = (profileId) => readFlag(`${STORY_SHARED}:${profileId}`);
+const readStoryShared = (profileId) => readFlag(`${STORY_SHARED}:${profileId}`);
 // Declined with ✕: the invite goes, but it doesn't count as shared.
 const STORY_OFF = 'tora:story-invite-off';
 const storyInviteHidden = (profileId) => readStoryShared(profileId) || readFlag(`${STORY_OFF}:${profileId}`);
-// The publish moment shows once per profile.
-export const readLiveMomentSeen = (profileId) => readFlag(`tora:page-live-moment:${profileId}`);
-export const markLiveMomentSeen = (profileId) => saveFlag(`tora:page-live-moment:${profileId}`);
+// The publish moment shows once per profile: true for the caller that shows it.
+export const claimLiveMoment = (profileId) => {
+  const key = `tora:page-live-moment:${profileId}`;
+  if (!PUBLIC_SITE_REACHABLE || readFlag(key) || readStoryShared(profileId)) return false;
+  saveFlag(key);
+  return true;
+};
 
 // Every share sheet goes through here. A story shared in it is saved at once,
 // but announced (which hides the invites) only when the sheet closes, not
@@ -169,11 +176,45 @@ export const PageLiveMoment = ({ profile, slug, onClose }) => {
   );
 };
 
+// Publish my own page in one tap, with the link the server suggests when none
+// was chosen. `onEditLink`: that link can't be used, the member has to pick one.
+export const usePublishPage = (profile, onEditLink) => {
+  const { t } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(null); // { profile, slug } while the moment is up
+  // The profile on screen: another one, or none, by the time the server answers
+  // means nothing to show here.
+  const shown = useRef(null);
+  useEffect(() => {
+    shown.current = profile?.id;
+    return () => { shown.current = null; };
+  }, [profile?.id]);
+
+  const publish = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const state = await apiService.updatePublicPage(profile.id, { enabled: true });
+      if (shown.current === profile.id && claimLiveMoment(profile.id)) setLive({ profile, slug: state.slug });
+      announcePublicPage(profile.id, state);
+    } catch (err) {
+      // api.js has already opened the verification screen for that refusal.
+      if (shown.current !== profile.id || err.code === 'VERIFICATION_REQUIRED') return;
+      if (err.code?.startsWith('SLUG_')) onEditLink();
+      else appAlert(serverErrorText(err, t, t('auth.somethingWentWrong')));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { publish, busy, moment: live && <PageLiveMoment {...live} onClose={() => setLive(null)} /> };
+};
+
 const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, storyInvite = true }) => {
   const { t } = useLanguage();
   const [state, setState] = useState(null);
   const [igDone, setIgDone] = useState(() => readIgStep(profile?.id));
   const share = useStoryShare(profile, state?.slug);
+  const { publish, busy, moment } = usePublishPage(profile, onEdit);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,7 +276,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
 
   if (!state.enabled) {
     return (
-      <button type="button" onClick={onEdit} className={`public-page-card w-full cursor-pointer text-left ${compact ? "" : "mb-5"}`}>
+      <button type="button" onClick={publish} disabled={busy} className={`public-page-card w-full cursor-pointer disabled:opacity-60 text-left ${compact ? "" : "mb-5"}`}>
         <span className="public-page-dot bg-white/25" />
         <span className="min-w-0 flex-1 text-[13px] text-white/70">{t('artistPage.pageOff')}</span>
         <span className="shrink-0 text-[12px] font-semibold text-infrared">{t('artistPage.publish')}</span>
@@ -268,6 +309,7 @@ const PublicPageCard = ({ profile, onVerify, onEdit, onState, compact = false, s
         </>)}
       </div>
       {share.sheet()}
+      {moment}
       {!igDone && PUBLIC_SITE_REACHABLE && (
         <div className="public-page-card items-start">
           <button type="button" onClick={markIgDone} aria-label={t('artistPage.igStepDone')} className="public-page-check" />

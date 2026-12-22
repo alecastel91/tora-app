@@ -1048,7 +1048,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
         )}
 
         {/* Every role may publish a page (2026-11-17); an agent, their artist's. */}
-        <PublicPageSettings profileId={user.id} managed={!!managed} />
+        <PublicPageSettings profileId={user.id} managed={!!managed} focused={focus === 'publicPage'} />
 
         {/* Action Buttons */}
         {highlightsBlocked && (

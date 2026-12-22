@@ -14,12 +14,12 @@ state() { node devState.cjs "$@" >/dev/null || exit 2; }
 run() { node sweep.mjs "$OUT" "$1" "$2" "$PWD/$3" 2>&1 | tee -a "$OUT/sweep.log" | grep -E "^(FAIL|ok)"; }
 
 # Phase 1 (pre-launch) as promoter, agent (no roster, then with artists on TORA), artist
-for e in lowhum.fm elliot.marsh jennifer.chang levent.oskay; do state $e@torashoot.local access PROFILE_ONLY; done
+for e in lowhum.fm elliot.marsh jennifer.chang levent.oskay; do state $e@torashoot.local access PROFILE_ONLY; state $e@torashoot.local page OFF; done
 run lowhum.fm@torashoot.local promoter-phase1 plan-phase1.mjs
 run elliot.marsh@torashoot.local agent-phase1 plan-phase1.mjs
 run jennifer.chang@torashoot.local agent-roster-phase1 plan-phase1.mjs
 run levent.oskay@torashoot.local artist-phase1 plan-phase1.mjs
-for e in lowhum.fm elliot.marsh jennifer.chang levent.oskay; do state $e@torashoot.local access FULL; done
+for e in lowhum.fm elliot.marsh jennifer.chang levent.oskay; do state $e@torashoot.local access FULL; state $e@torashoot.local page DEMO; done
 
 # Full app: Yearly artist, agent, promoter, and a Free artist
 state levent.oskay@torashoot.local tier FREE
