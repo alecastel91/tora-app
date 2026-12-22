@@ -101,7 +101,7 @@ export const BETA_UI = {
     typeQ: 'Que tipo de coisa?', howBad: 'Quão grave?',
     placeholder: 'O que aconteceu? Curto e direto é perfeito: "não faço ideia do que este botão faz" é um relato útil.',
     addShot: 'Adicionar captura', autoNote: 'O ecrã, o dispositivo e o último erro são anexados automaticamente: não precisas de os descrever.',
-    send: 'Enviar', received: 'Recebido, obrigado.', receivedSub: 'Cada relato melhora o TORA. Envia quantos quiseres.',
+    send: 'Enviar', received: 'Recebido, obrigado.', receivedSub: 'Cada relato melhora a TORA. Envia quantos quiseres.',
     sendAnother: 'Enviar outro', aboutTask: 'Sobre a tarefa', remove: 'remover', loading: 'A carregar…',
     loadError: 'Não foi possível carregar a tua lista.', retry: 'Tentar de novo',
     severities: { blocked: 'Bloqueou-me', annoyed: 'Irritou-me', noting: 'Só a registar' },
