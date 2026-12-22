@@ -2353,6 +2353,14 @@ const en = {
       ORG_REQUESTED: "Your request to join {{agency}} is waiting for approval.",
       ORG_PENDING: "You already belong to an agency or have a request pending with one.",
     },
+    error: {
+      ORG_LAST_ADMIN: "Make another member an admin before you leave",
+      ORG_ALREADY_MEMBER: "This agent already belongs to an agency",
+      ORG_REQUEST_TOO_SOON: "You asked to join an agency recently. Try again in 24 hours",
+      ORG_INVITE_PENDING_LIMIT: "Your agency already has 20 open invitations. Revoke one to send another",
+      ORG_NO_MATCH: "This agency is no longer available to join",
+      ORG_ADMIN_ONLY: "Only an agency admin can do this",
+    },
   },
 
   manage: {

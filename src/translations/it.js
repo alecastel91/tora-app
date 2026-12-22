@@ -2344,6 +2344,14 @@ const it = {
       ORG_REQUESTED: "La tua richiesta di entrare in {{agency}} è in attesa di approvazione.",
       ORG_PENDING: "Fai già parte di un'agenzia o hai una richiesta in sospeso.",
     },
+    error: {
+      ORG_LAST_ADMIN: "Prima di uscire, rendi amministratore un altro membro",
+      ORG_ALREADY_MEMBER: "Questo agente fa già parte di un'agenzia",
+      ORG_REQUEST_TOO_SOON: "Hai chiesto da poco di entrare in un’agenzia. Riprova tra 24 ore",
+      ORG_INVITE_PENDING_LIMIT: "La tua agenzia ha già 20 inviti in sospeso. Revocane uno per mandarne un altro",
+      ORG_NO_MATCH: "Non è più possibile entrare in questa agenzia",
+      ORG_ADMIN_ONLY: "Solo un amministratore dell'agenzia può farlo",
+    },
   },
 
   manage: {

@@ -145,6 +145,12 @@ const SERVER_ERROR_KEYS = {
   ORG_WORK_EMAIL_REQUIRED: 'agency.blocker.ORG_WORK_EMAIL_REQUIRED',
   ORG_INVITE_EXISTS: 'errors.invitePending',
   ORG_INVITE_DAILY_LIMIT: 'errors.referralDailyLimit',
+  ORG_LAST_ADMIN: 'agency.error.ORG_LAST_ADMIN',
+  ORG_ALREADY_MEMBER: 'agency.error.ORG_ALREADY_MEMBER',
+  ORG_REQUEST_TOO_SOON: 'agency.error.ORG_REQUEST_TOO_SOON',
+  ORG_INVITE_PENDING_LIMIT: 'agency.error.ORG_INVITE_PENDING_LIMIT',
+  ORG_NO_MATCH: 'agency.error.ORG_NO_MATCH',
+  ORG_ADMIN_ONLY: 'agency.error.ORG_ADMIN_ONLY',
 };
 
 // Why an imported calendar could not be read (server: services/calendarFeed

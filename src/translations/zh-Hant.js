@@ -2344,6 +2344,14 @@ const zhHant = {
       ORG_REQUESTED: "你加入 {{agency}} 的申請正在等待審批。",
       ORG_PENDING: "你已屬於某家經紀公司，或有待處理的申請。",
     },
+    error: {
+      ORG_LAST_ADMIN: "退出前，請先將另一位成員設為管理員",
+      ORG_ALREADY_MEMBER: "這位經紀人已加入一家經紀公司",
+      ORG_REQUEST_TOO_SOON: "你最近已申請加入經紀公司，請在 24 小時後再試",
+      ORG_INVITE_PENDING_LIMIT: "你的經紀公司已有 20 份待回覆的邀請，請先撤銷一份再發出新邀請",
+      ORG_NO_MATCH: "已無法加入這家經紀公司",
+      ORG_ADMIN_ONLY: "只有經紀公司管理員可以執行此操作",
+    },
   },
 
   manage: {

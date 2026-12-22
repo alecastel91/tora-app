@@ -2344,6 +2344,14 @@ const es = {
       ORG_REQUESTED: "Tu solicitud para unirte a {{agency}} está pendiente de aprobación.",
       ORG_PENDING: "Ya perteneces a una agencia o tienes una solicitud pendiente con una.",
     },
+    error: {
+      ORG_LAST_ADMIN: "Antes de salir, haz administrador a otro miembro",
+      ORG_ALREADY_MEMBER: "Este agente ya pertenece a una agencia",
+      ORG_REQUEST_TOO_SOON: "Has solicitado unirte a una agencia hace poco. Vuelve a intentarlo en 24 horas",
+      ORG_INVITE_PENDING_LIMIT: "Tu agencia ya tiene 20 invitaciones pendientes. Revoca una para enviar otra",
+      ORG_NO_MATCH: "Ya no es posible unirse a esta agencia",
+      ORG_ADMIN_ONLY: "Solo un administrador de la agencia puede hacerlo",
+    },
   },
 
   manage: {

@@ -2344,6 +2344,14 @@ const pt = {
       ORG_REQUESTED: "Seu pedido para entrar na {{agency}} está aguardando aprovação.",
       ORG_PENDING: "Você já faz parte de uma agência ou tem um pedido pendente.",
     },
+    error: {
+      ORG_LAST_ADMIN: "Antes de sair, defina outro membro como administrador",
+      ORG_ALREADY_MEMBER: "Este agente já faz parte de uma agência",
+      ORG_REQUEST_TOO_SOON: "Você pediu para entrar em uma agência há pouco tempo. Tente novamente em 24 horas",
+      ORG_INVITE_PENDING_LIMIT: "Sua agência já tem 20 convites pendentes. Revogue um para enviar outro",
+      ORG_NO_MATCH: "Não é mais possível entrar nesta agência",
+      ORG_ADMIN_ONLY: "Só um administrador da agência pode fazer isso",
+    },
   },
 
   manage: {

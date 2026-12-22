@@ -2344,6 +2344,14 @@ const zh = {
       ORG_REQUESTED: "你加入 {{agency}} 的申请正在等待审批。",
       ORG_PENDING: "你已属于某家经纪公司，或有待处理的申请。",
     },
+    error: {
+      ORG_LAST_ADMIN: "退出前，请先将另一位成员设为管理员",
+      ORG_ALREADY_MEMBER: "这位经纪人已加入一家经纪公司",
+      ORG_REQUEST_TOO_SOON: "你最近已申请加入经纪公司，请在 24 小时后再试",
+      ORG_INVITE_PENDING_LIMIT: "你的经纪公司已有 20 份待回复的邀请，请先撤销一份再发送新邀请",
+      ORG_NO_MATCH: "已无法加入这家经纪公司",
+      ORG_ADMIN_ONLY: "只有经纪公司管理员可以执行此操作",
+    },
   },
 
   manage: {

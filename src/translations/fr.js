@@ -2344,6 +2344,14 @@ const fr = {
       ORG_REQUESTED: "Votre demande pour rejoindre {{agency}} attend une validation.",
       ORG_PENDING: "Vous faites déjà partie d'une agence ou avez une demande en attente.",
     },
+    error: {
+      ORG_LAST_ADMIN: "Avant de quitter l’agence, nommez un autre membre administrateur",
+      ORG_ALREADY_MEMBER: "Cet agent fait déjà partie d'une agence",
+      ORG_REQUEST_TOO_SOON: "Vous avez demandé récemment à rejoindre une agence. Réessayez dans 24 heures",
+      ORG_INVITE_PENDING_LIMIT: "Votre agence a déjà 20 invitations en attente. Révoquez-en une pour en envoyer une autre",
+      ORG_NO_MATCH: "Il n'est plus possible de rejoindre cette agence",
+      ORG_ADMIN_ONLY: "Seul un administrateur de l'agence peut le faire",
+    },
   },
 
   manage: {

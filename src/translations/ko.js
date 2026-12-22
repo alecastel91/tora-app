@@ -2344,6 +2344,14 @@ const ko = {
       ORG_REQUESTED: "{{agency}} 가입 요청이 승인을 기다리고 있습니다.",
       ORG_PENDING: "이미 다른 에이전시에 소속되어 있거나 대기 중인 요청이 있습니다.",
     },
+    error: {
+      ORG_LAST_ADMIN: "나가기 전에 다른 멤버를 관리자로 지정해 주세요",
+      ORG_ALREADY_MEMBER: "이 에이전트는 이미 에이전시에 소속되어 있습니다",
+      ORG_REQUEST_TOO_SOON: "최근에 에이전시 가입을 요청했습니다. 24시간 후에 다시 시도해 주세요",
+      ORG_INVITE_PENDING_LIMIT: "소속 에이전시에 답변 대기 중인 초대가 이미 20건 있습니다. 새 초대를 보내려면 하나를 취소해 주세요",
+      ORG_NO_MATCH: "이 에이전시에는 더 이상 가입할 수 없습니다",
+      ORG_ADMIN_ONLY: "에이전시 관리자만 할 수 있습니다",
+    },
   },
 
   manage: {
