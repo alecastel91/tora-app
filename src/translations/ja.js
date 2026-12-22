@@ -3321,7 +3321,7 @@ const ja = {
     addNight: "イベントを追加",
     shows: "番組",
     yourShows: "放送している番組",
-    showsHint: "放送している番組ごとに、番組名・放送場所・頻度を入力してください。",
+    showsHint: "放送している番組ごとに、番組名・放送場所・放送頻度を入力してください。",
     showName: "番組名",
     addShow: "番組を追加",
     agentHighlightsHint: "誇れるブッキングやツアー：ヴェニューまたはフェス、アーティスト、年。",
