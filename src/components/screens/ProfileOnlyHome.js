@@ -14,6 +14,7 @@ import { serverErrorText } from '../../utils/errors';
 import { profileRoleLabel } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { showToast } from '../../utils/toast';
+import { appAlert } from '../../utils/dialogs';
 import AgencySection from '../common/AgencySection';
 import useAgency from '../../hooks/useAgency';
 import LoadError from '../common/LoadError';
@@ -53,9 +54,11 @@ const statusKey = (a) => {
 /* An agent builds their roster before launch as artist drafts: TORA reviews
    each one and emails the artist the invitation (backend utils/artistDrafts;
    before launch the roster has no cap, utils/agentTiers). Drafts reopen in
-   the draft screen; an artist who took theirs over is shown as on TORA. */
-const AgentArtists = ({ agent, verified, onOpen }) => {
+   the draft screen; an artist already on TORA opens in Edit profile, where
+   the agent also publishes the page (the server checks the representation). */
+const AgentArtists = ({ agent, verified, onOpen, onEdit }) => {
   const { t } = useLanguage();
+  const [openingId, setOpeningId] = useState(null);
   const [artists, setArtists] = useState(null);
   // Representation requests still unanswered: asked, or held for an application.
   const [asked, setAsked] = useState({ sent: [], waiting: [] });
@@ -78,6 +81,20 @@ const AgentArtists = ({ agent, verified, onOpen }) => {
     return () => { cancelled = true; };
   }, [agent.id]);
 
+  // The editor starts from what the server holds now (an artist this member
+  // blocked comes back as a name only: nothing to edit).
+  const edit = async (id) => {
+    setOpeningId(id);
+    try {
+      const profile = await apiService.getProfile(id);
+      if (profile.blockedByMe) throw new Error('blocked');
+      onEdit(profile);
+    } catch {
+      appAlert(t('manageArtist.loadArtistFailed'));
+      setOpeningId(null);
+    }
+  };
+
   const row = 'flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#101015] px-4 py-3 text-left';
   return (
     <section className="mt-5 flex flex-col gap-2">
@@ -98,18 +115,16 @@ const AgentArtists = ({ agent, verified, onOpen }) => {
       {(artists || []).map((a) => {
         const id = a.profileId || a.id;
         const key = statusKey(a);
-        const inner = (
-          <>
+        return (
+          <button key={id} type="button" className={`${row} cursor-pointer hover:border-white/25`} disabled={!!openingId} onClick={() => (a.draft ? onOpen(a) : edit(id))}>
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold text-white ${a.avatar ? 'bg-[#0a0a0e]' : getAvatarClass('ARTIST')}`}>
               {a.avatar ? <img src={a.avatar} alt="" className="h-full w-full object-cover" /> : (a.name || '?').trim()[0]?.toUpperCase()}
             </span>
             <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white">{a.name}</span>
             {key && <span className={`shrink-0 text-[12px] ${key === 'profileOnly.statusExpired' ? 'text-[#FFB800]' : 'text-white/55'}`}>{t(key)}</span>}
-          </>
+            <span aria-hidden="true" className="shrink-0 text-[16px] leading-none text-white/40">{openingId === id ? '…' : '›'}</span>
+          </button>
         );
-        return a.draft
-          ? <button key={id} type="button" className={`${row} cursor-pointer hover:border-white/25`} onClick={() => onOpen(a)}>{inner}</button>
-          : <div key={id} className={row}>{inner}</div>;
       })}
       {asked.sent.map((r) => (
         <div key={r.requestId} className={row}>
@@ -270,6 +285,8 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   const [page, setPage] = useState(null);
   // An agent's artist draft open: {} starts a new one, { artist } continues one.
   const [draft, setDraft] = useState(null);
+  // A represented artist already on TORA, open in Edit profile.
+  const [artist, setArtist] = useState(null);
   const [addingProfile, setAddingProfile] = useState(false);
   const [agencyOpen, setAgencyOpen] = useState(false);
   // One agency fetch for the card and its full-screen panel (agents only).
@@ -290,6 +307,14 @@ const ProfileOnlyHome = ({ onSignOut }) => {
     return (
       <div className="profile-only-edit">
         <ArtistDraftScreen agentProfileId={user.id} artist={draft.artist || null} onClose={() => setDraft(null)} />
+      </div>
+    );
+  }
+
+  if (artist) {
+    return (
+      <div className="profile-only-edit">
+        <EditProfileScreen managed={artist} onManagedChange={(patch) => setArtist((prev) => prev && { ...prev, ...patch })} onClose={() => setArtist(null)} />
       </div>
     );
   }
@@ -374,7 +399,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
         />
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
         {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing(true)} /></div>}
-        {user?.role === 'AGENT' && <AgentArtists key={user.id} agent={user} verified={verified} onOpen={(artist) => setDraft({ artist })} />}
+        {user?.role === 'AGENT' && <AgentArtists key={user.id} agent={user} verified={verified} onOpen={(a) => setDraft({ artist: a })} onEdit={setArtist} />}
         {user?.role === 'AGENT' && <AgentAgency agency={agency} onManage={() => setAgencyOpen(true)} />}
 
         {ROLES.some((r) => !takenRoles.includes(r)) && (
