@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { cityLabel } from '../../data/placeNames';
 import Globe from 'globe.gl';
 import { MeshPhongMaterial, Color, TOUCH, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three';
-import { geoDistance, geoCentroid } from 'd3-geo';
+import { geoDistance, geoCentroid, geoEquirectangular, geoStream } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
 
 /**
@@ -71,16 +71,19 @@ const swallowNextClick = () => {
 // zooming stutter on phones. `coords(lat, lng, alt)` is the globe's getCoords.
 const borderLines = (lines, coords) => {
   const at = [];
-  const push = (lng, lat) => { const p = coords(lat, lng, LINE_ALT); at.push(p.x, p.y, p.z); };
+  const point = (lng, lat) => coords(lat, lng, LINE_ALT);
   for (const line of lines) {
+    let from = null; // where the line has got to
     for (let i = 1; i < line.length; i++) {
       const [x0, y0] = line[i - 1]; const [x1, y1] = line[i];
-      if (Math.abs(x1 - x0) > 180) continue; // the seam at the date line
+      if (Math.abs(x1 - x0) > 180) { from = null; continue; } // the seam at the date line
       // Long straight borders bend with the globe instead of cutting under it.
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2) || 1;
-      for (let k = 0; k < steps; k++) {
-        push(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps);
-        push(x0 + ((x1 - x0) * (k + 1)) / steps, y0 + ((y1 - y0) * (k + 1)) / steps);
+      if (!from) from = point(x0, y0);
+      for (let k = 1; k <= steps; k++) {
+        const to = point(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps);
+        at.push(from.x, from.y, from.z, to.x, to.y, to.z);
+        from = to;
       }
     }
   }
@@ -90,7 +93,45 @@ const borderLines = (lines, coords) => {
   return obj;
 };
 
-let detailAtlas = null; // { land, lines } once the 1:50m atlas is in
+// A shape across the date line (Russia) sent the library down its slow path:
+// 5 seconds frozen on the detailed one, whenever Seoul, Beijing or Moscow came
+// close. Cut at 180° it takes the fast path, whose cost still grows much faster
+// than the coastline: long ones are cut in strips too. The pieces meet unseen.
+const flat = geoEquirectangular().scale(180 / Math.PI).translate([0, 0]).precision(0);
+const STRIP = 20; // degrees of longitude
+const LONG_RING = 1000; // points
+const cutPolygon = (rings) => {
+  if (rings.length > 1) return [rings];
+  const [ring] = rings;
+  const crosses = ring.some(([x], i) => i && Math.abs(x - ring[i - 1][0]) > 180);
+  if (!crosses && ring.length < LONG_RING) return [rings];
+  const out = [];
+  const collect = {
+    polygonStart() {}, polygonEnd() {},
+    lineStart() { out.push([]); },
+    point(x, y) { out[out.length - 1].push([x, -y]); },
+    lineEnd() { const piece = out[out.length - 1]; piece.push(piece[0]); },
+  };
+  const wide = ring.length < LONG_RING ? 360 : STRIP;
+  const lngs = ring.map(([x]) => x);
+  const [west, east] = crosses ? [-180, 180] : [Math.min(...lngs), Math.max(...lngs)];
+  for (let x = -180; x < 180; x += wide) if (x <= east && x + wide >= west) geoStream({ type: 'Polygon', coordinates: rings }, flat.clipExtent([[x, -90], [x + wide, 90]]).stream(collect));
+  return out.map((piece) => [piece]);
+};
+const POLAR = 'Antarctica'; // round the pole: cannot be cut, and stays coarse
+const shapes = new WeakMap(); // the library rebuilds a shape whose coordinates are a new object
+const shapeOf = (f) => {
+  if (!shapes.has(f)) {
+    const { type, coordinates } = f.geometry;
+    shapes.set(f, f.properties?.name === POLAR ? f.geometry
+      : { type: 'MultiPolygon', coordinates: (type === 'Polygon' ? [coordinates] : coordinates).flatMap(cutPolygon) });
+  }
+  return shapes.get(f);
+};
+const pointsIn = (f) => f.geometry.coordinates.flat(f.geometry.type === 'Polygon' ? 1 : 2).length;
+const SWAP_POINTS = 1500; // detailed coastline built in one go, then a breath
+
+let detailAtlas = null; // { byName, lines } once the 1:50m atlas is in
 const loadDetailAtlas = () => (detailAtlas ? Promise.resolve(detailAtlas)
   : import('world-atlas/countries-50m.json').then(({ default: w }) => {
     const land = feature(w, w.objects.countries).features;
@@ -116,22 +157,19 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
   const handlers = useRef({});
   handlers.current = { onCity, onCountry, onZone, onLocked };
 
+  const fly = (g, pov, ms) => { wakeRef.current(ms); g.pointOfView(pov, ms); settleRef.current(ms); };
   useImperativeHandle(ref, () => ({
     // Mobile: aim a little south so the place sits above the bottom sheet.
     flyTo(lng, lat, sheetBelow) {
       const g = gRef.current; if (!g) return;
       g.controls().autoRotate = false;
       const alt = Math.min(g.pointOfView().altitude, 1.1);
-      wakeRef.current(900);
-      g.pointOfView({ lat: sheetBelow ? lat - 12 * alt : lat, lng, altitude: alt }, 900);
-      settleRef.current(900);
+      fly(g, { lat: sheetBelow ? lat - 12 * alt : lat, lng, altitude: alt }, 900);
     },
     zoomBy(f) {
       const g = gRef.current; if (!g) return;
       const pov = g.pointOfView();
-      wakeRef.current(300);
-      g.pointOfView({ ...pov, altitude: Math.max(MIN_ALT, Math.min(4, pov.altitude * f)) }, 300);
-      settleRef.current(300);
+      fly(g, { ...pov, altitude: Math.max(MIN_ALT, Math.min(4, pov.altitude * f)) }, 300);
     },
   }), []);
 
@@ -139,7 +177,6 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
   useEffect(() => {
     const el = elRef.current;
     const isSel = (f) => selRef.current.names.has(f.properties?.name);
-    let tappedAt = 0;
     let notACountryTap = false; // this press began on a dot or a name, or had two fingers
     const g = Globe({ rendererConfig: { antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' } })(el)
       .backgroundColor('rgba(0,0,0,0)')
@@ -149,13 +186,13 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
       // Countries as solid, slightly raised shapes with hairline borders: each
       // one readable at a glance. Hover lifts it; the selection turns crimson.
       .polygonsData(land)
+      .polygonGeoJsonGeometry(shapeOf)
       // No sides: see-through ones are still drawn, twice each, every frame.
       .polygonSideColor(() => false)
       .polygonStrokeColor(() => false)
       .polygonsTransitionDuration(180)
       // Touch: no hover colour (a passing finger tinted every country it
-      // crossed); only the tapped one turns crimson. Also spares a raycast
-      // on every move while dragging.
+      // crossed); only the tapped one turns crimson.
       .onPolygonHover(COARSE ? null : (f) => {
         if ((f || null) === hoverRef.current) return;
         hoverRef.current = f || null;
@@ -171,7 +208,7 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
         if (l.zone) {
           b.textContent = l.text;
           b.style.cssText = 'pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);padding:4px 11px;border-radius:12px;border:1px solid rgba(255,51,102,.85);background:rgba(7,7,9,.88);color:#fff;font:700 11px Inter,sans-serif;white-space:nowrap';
-          b.onclick = (e) => { e.stopPropagation(); handlers.current.onZone?.(l.ref); };
+          b.__open = () => handlers.current.onZone?.(l.ref);
         } else {
           const size = dotSize(l.count);
           // The button is a finger-sized target around a small dot.
@@ -188,8 +225,7 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
             n.style.cssText = `position:absolute;left:${hit / 2 + size / 2 + 4}px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.9);font:600 12px Inter,sans-serif;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px #040409,0 0 3px #040409`;
             b.appendChild(n);
           }
-          b.onclick = (e) => {
-            e.stopPropagation();
+          b.__open = () => {
             // A tap always opens a list: a merged dot opens its biggest city
             // (the flight to it brings the camera close enough to split the rest).
             if (l.locked) handlers.current.onLocked?.(l.members[0].name);
@@ -202,11 +238,9 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
           };
           l.paint();
         }
-        // A tap opens through the press handling below (b.__open): phones never
-        // get a click here. The click handler stays for the keyboard.
-        const open = b.onclick;
-        b.__open = open;
-        b.onclick = (e) => { if (Date.now() - tappedAt > 600) open(e); else e.stopPropagation(); };
+        // Taps open through the press handling below: phones never get a click
+        // here. This one is for the keyboard.
+        b.onclick = (e) => { e.stopPropagation(); b.__open(); };
         b.__coord = l.coord;
         return b;
       })
@@ -232,30 +266,51 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
 
     // Dots regroup when the zoom has changed enough to matter; close in, the
     // detailed atlas replaces the coarse one (once, loaded on first need).
-    // Detailed shapes only for the countries near the view: all 240 at 1:50m
-    // stalled the render loop, a handful rebuild in a blink. Swapped back to the
-    // coarse ones far out, where the detail is invisible anyway.
-    let landKey = '';
+    // Detailed shapes only for the countries near the view, nearest first and a
+    // few at a time: built all together they froze the globe. A new gesture
+    // stops the rest until it is still again. Far out, back to the coarse ones.
     const centroids = new Map(land.map((f) => [f, geoCentroid(f)]));
+    const detailed = new Set(); // features of `land` now shown with their 1:50m shape
+    let landTimer = 0;
     const refreshLand = (alt) => {
+      clearTimeout(landTimer);
       const { lat, lng } = g.pointOfView();
+      const away = (f) => geoDistance(centroids.get(f), [lng, lat]);
       const near = alt < DETAIL_ALT && detailAtlas
-        ? land.filter((f) => geoDistance(centroids.get(f), [lng, lat]) < DETAIL_REACH && detailAtlas.byName.has(f.properties?.name))
+        ? land.filter((f) => away(f) < DETAIL_REACH && f.properties?.name !== POLAR && detailAtlas.byName.has(f.properties?.name)).sort((a, b) => away(a) - away(b))
         : [];
-      const key = near.map((f) => f.properties?.name).join('|');
-      if (key === landKey) return;
-      landKey = key;
-      const swap = new Set(near);
+      const missing = near.filter((f) => !detailed.has(f));
+      const stale = [...detailed].filter((f) => !near.includes(f));
+      if (!missing.length && !stale.length) return;
+      if (near.length && !borders.detail) { // long enough for a task of its own
+        borders.detail = borderLines(detailAtlas.lines, g.getCoords);
+        borders.detail.visible = false;
+        g.scene().add(borders.detail);
+        landTimer = setTimeout(refreshLand, 0, alt);
+        return;
+      }
+      stale.forEach((f) => detailed.delete(f));
       hoverRef.current = null;
-      g.polygonsData(land.map((f) => (swap.has(f) ? detailAtlas.byName.get(f.properties?.name) : f)));
-      if (near.length && !borders.detail) g.scene().add(borders.detail = borderLines(detailAtlas.lines, g.getCoords));
-      borders.coarse.visible = !near.length;
       if (borders.detail) borders.detail.visible = !!near.length;
-      paintLand(); wake(600);
+      borders.coarse.visible = !near.length;
+      const step = () => {
+        for (let left = SWAP_POINTS; missing.length && left > 0;) {
+          const f = missing.shift();
+          detailed.add(f);
+          left -= pointsIn(detailAtlas.byName.get(f.properties?.name));
+        }
+        g.polygonsData(land.map((f) => (detailed.has(f) ? detailAtlas.byName.get(f.properties?.name) : f)));
+        wake(600);
+        if (missing.length) landTimer = setTimeout(step, 40);
+      };
+      paintLand(); step();
     };
     const recluster = () => {
       const alt = g.pointOfView().altitude;
-      if (alt < DETAIL_ALT && !detailAtlas) loadDetailAtlas().then(() => { if (gRef.current && !fingers.size) settle(); }).catch(() => {}); // fingers down: their lift settles
+      if (alt < DETAIL_ALT && !detailAtlas) {
+        // With fingers down, their lift settles.
+        loadDetailAtlas().then(() => { if (gRef.current === g && !fingers.size) settle(); }).catch(() => {});
+      }
       else refreshLand(alt);
       const prev = altRef.current;
       if (prev && Math.abs(Math.log(alt / prev)) < 0.2) return;
@@ -296,12 +351,12 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
     let flyingUntil = 0;
     const settle = (flight = 0) => {
       if (flight) flyingUntil = Date.now() + flight;
-      clearTimeout(settleTimer);
+      clearTimeout(settleTimer); clearTimeout(landTimer); // recluster picks up what is missing
       settleTimer = setTimeout(recluster, Math.max(flyingUntil - Date.now(), 0) + SETTLE_MS);
     };
     settleRef.current = settle;
     c.addEventListener('start', () => {
-      c.autoRotate = false; wake(); clearTimeout(settleTimer);
+      c.autoRotate = false; wake(); clearTimeout(settleTimer); clearTimeout(landTimer);
       // Fingers win over a flight still under way.
       if (Date.now() < flyingUntil) { flyingUntil = 0; g.pointOfView(g.pointOfView(), 0); }
     });
@@ -310,54 +365,44 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
     c.touches.TWO = TOUCH.DOLLY_ROTATE;
     c.addEventListener('change', () => { calibrate(); povRef.current = g.pointOfView(); });
     el.addEventListener('pointermove', () => wake()); // hover highlights need frames
-    // Dots and names lie above the canvas the controls listen to: a finger or
+    // Dots and names lie beside the canvas the controls listen to: a finger or
     // a wheel that landed on one never moved the globe, and a pinch with one
-    // finger there froze it. Every press goes on to the canvas; one that ends
-    // where it began, alone, is a tap on that dot.
-    const canvas = g.renderer().domElement;
+    // finger there froze it. The controls listen to the box around both.
+    const box = g.renderer().domElement.parentElement;
+    c.connect(box);
+    g.renderer().domElement.style.cursor = ''; // connect() set one, over ours
+    // A press that ends where it began, alone, is a tap on that dot.
     const fingers = new Set();
-    let press = null; // { id, x, y, name }
+    let press = null; // { x, y, name }
     const onDown = (e) => {
-      if (!e.isTrusted) return; // our own copy, below
-      const name = e.target.closest?.('button');
-      // A menu click on a dot stays there: the menu swallows its release, and
-      // the controls would wait for it for ever.
-      if (name && (e.button !== 0 || e.ctrlKey)) { e.stopPropagation(); return; }
+      if (!e.isTrusted) return; // our own, below
       if (e.isPrimary) fingers.clear(); // a lift the page never heard of
       fingers.add(e.pointerId);
       byTouch = e.pointerType === 'touch'; calibrate();
-      if (fingers.size > 1) { press = null; notACountryTap = true; } else {
-        press = name ? { id: e.pointerId, x: e.clientX, y: e.clientY, name } : null;
-        notACountryTap = !!name;
-      }
-      if (!name) return;
-      e.stopPropagation();
-      canvas.dispatchEvent(new PointerEvent('pointerdown', e));
-      // Its moves too, even if the dots are regrouped under the finger.
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
+      const name = e.target.closest?.('button');
+      const alone = fingers.size === 1;
+      press = alone && name && e.button === 0 && !e.ctrlKey ? { x: e.clientX, y: e.clientY, name } : null;
+      notACountryTap = !alone || !!name;
+      // The moves keep coming even if the dots are regrouped under the finger.
+      if (name) try { box.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     };
     const onUp = (e) => {
       if (!e.isTrusted || !fingers.delete(e.pointerId)) return;
-      const tapped = press && press.id === e.pointerId && e.type === 'pointerup' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10 ? press.name : null;
-      if (!fingers.size) press = null;
-      if (tapped) { tappedAt = Date.now(); swallowNextClick(); tapped.__open(e); }
+      // A dot replaced meanwhile would open the members it had before.
+      if (press?.name.isConnected && e.type === 'pointerup' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) {
+        swallowNextClick(); press.name.__open();
+      }
       // The library follows one pointer: after a pinch (or a cancelled touch)
       // it still believed a drag was on and ignored the next tap. Close it.
       if (!fingers.size && (notACountryTap || e.type === 'pointercancel')) {
         notACountryTap = true;
-        const box = canvas.parentElement;
+        c.enabled = false; // for the library alone, not the controls
         for (const type of ['pointerdown', 'pointerup']) box.dispatchEvent(new PointerEvent(type, { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType }));
+        c.enabled = true;
       }
     };
-    const onWheel = (e) => {
-      if (!e.isTrusted) return;
-      byTouch = false; calibrate();
-      if (!e.target.closest?.('button')) return;
-      e.preventDefault(); e.stopPropagation();
-      canvas.dispatchEvent(new WheelEvent('wheel', e));
-    };
     el.addEventListener('pointerdown', onDown, { capture: true });
-    el.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    el.addEventListener('wheel', () => { byTouch = false; calibrate(); }, { capture: true, passive: true });
     document.addEventListener('pointerup', onUp, { capture: true });
     document.addEventListener('pointercancel', onUp, { capture: true });
     // iOS Safari ignores user-scalable=no: a pinch that starts on a dot or a
@@ -384,10 +429,7 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
     return () => {
       document.removeEventListener('pointerup', onUp, { capture: true });
       document.removeEventListener('pointercancel', onUp, { capture: true });
-      el.removeEventListener('pointerdown', onDown, { capture: true });
-      el.removeEventListener('wheel', onWheel, { capture: true });
-      clearTimeout(settleTimer); ro.disconnect(); clearTimeout(idleTimer); g.pauseAnimation();
-      for (const b of [borders.coarse, borders.detail]) { b?.geometry.dispose(); b?.material.dispose(); }
+      clearTimeout(settleTimer); clearTimeout(landTimer); ro.disconnect(); clearTimeout(idleTimer); g.pauseAnimation();
       g._destructor?.(); g.renderer().dispose(); el.innerHTML = ''; gRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -440,7 +482,8 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
     wakeRef.current();
   }, [selectedKey, selectedFeature]);
 
-  return <div ref={elRef} className="absolute inset-0 touch-none" style={{ cursor: 'grab' }} />;
+  // isolate: the dots carry z-indexes of their own and showed through the open sheet.
+  return <div ref={elRef} className="absolute inset-0 isolate touch-none" style={{ cursor: 'grab' }} />;
 });
 
 Globe3DStage.displayName = 'Globe3DStage';
