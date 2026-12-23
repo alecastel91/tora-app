@@ -94,10 +94,13 @@ export const MiniPlayer = ({ item, onClose }) => {
   );
 };
 
+// A link no player can show (a YouTube playlist, a short share link) opens at its own site.
+const playOr = (item, play) => { if (playerUrl(item)) play(); else window.open(item.url, '_blank', 'noopener'); };
+
 /** State for the one mini-player a page has. */
 export const usePlayer = () => {
   const [playing, setPlaying] = useState(null);
-  return { playing, play: setPlaying, stop: () => setPlaying(null) };
+  return { playing, play: (item) => playOr(item, () => setPlaying(item)), stop: () => setPlaying(null) };
 };
 
 export const SetsStrip = ({ sets, onPlay, onAdd }) => {
@@ -172,7 +175,7 @@ export const VideosGrid = ({ videos, onAdd }) => {
               {src ? (
                 <iframe src={src} title={v.title || PROVIDER_LABEL[v.provider]} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen className="block aspect-video w-full rounded-lg border-0 bg-black" />
               ) : (
-                <button type="button" onClick={() => setPlaying(key)} className="artist-tile block w-full text-left">
+                <button type="button" onClick={() => playOr(v, () => setPlaying(key))} className="artist-tile block w-full text-left">
                   <span className="relative block">
                     <Art src={thumb} label={PROVIDER_LABEL[v.provider]} className="aspect-video w-full rounded-lg" />
                     <span className="artist-play artist-play-video"><PlayGlyph /></span>

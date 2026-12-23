@@ -34,14 +34,11 @@ const OnboardingChecklist = () => {
   // switch the graph is empty for a moment and the card would flash.
   if (!user?.id || graphLoadedFor !== user.id) return null;
 
-  // Land directly on the Tour Kickstart sub-tab (same intent flag ViewProfile
-  // uses) — and count the visit immediately.
+  // Land directly on the Tour Kickstart sub-tab — and count the visit immediately.
   const goKickstart = () => {
     localStorage.setItem(visitedKey, '1');
     setVisitedTour(true);
-    sessionStorage.setItem('tora:tour-kickstart-intent', '1');
-    goTab('tour');
-    window.dispatchEvent(new CustomEvent('tora:tour-kickstart'));
+    goTourSubTab('kickstart');
   };
 
   const isAgent = user.role === 'AGENT';

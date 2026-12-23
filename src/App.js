@@ -40,6 +40,7 @@ import './styles/responsive.css';
 // desktop rules. Inert without the desktop-v2 class on <html> (see utils/desktopV2).
 import './styles/desktop-v2.css';
 import './styles/desktop-v3.css';
+import LoadError from './components/common/LoadError';
 import LoadingGlobe from './components/common/LoadingGlobe';
 import AchievementsScreen from './components/screens/AchievementsScreen';
 import InviteFriendsSection from './components/common/InviteFriendsSection';
@@ -87,6 +88,7 @@ function App() {
   // Signed in from the stored token, but the boot /auth/me failed on a
   // transient error (offline, 429, 5xx): no account or profile loaded yet.
   const [sessionPending, setSessionPending] = useState(false);
+  const retrySession = useRef(null);
   // /reset-password?token=... on boot enters the reset flow. URL is stable
   // after mount, so the token is a one-shot const rather than state.
   const resetToken = typeof window !== 'undefined' && window.location.pathname === '/reset-password'
@@ -492,7 +494,7 @@ function App() {
   // sign-out like any other call.
   useEffect(() => {
     if (!isAuthenticated || !sessionPending) return undefined;
-    const BACKOFF_MS = [5000, 15000, 30000, 60000];
+    const BACKOFF_MS = [2000, 5000, 15000, 30000, 60000];
     let alive = true;
     let timer = null;
     let step = 0;
@@ -529,6 +531,7 @@ function App() {
     };
     const onVisible = () => { if (document.visibilityState === 'visible') attempt(); };
     schedule();
+    retrySession.current = attempt;
     window.addEventListener('online', attempt);
     window.addEventListener('focus', attempt);
     document.addEventListener('visibilitychange', onVisible);
@@ -1115,10 +1118,19 @@ function App() {
     );
   }
 
+  // No profile yet: every screen reads one. The retry above brings it in.
+  if (sessionPending && !user) {
+    return (
+      <div className="auth-screen flex min-h-[100dvh] !items-center justify-center">
+        <LoadError onRetry={() => retrySession.current?.()} />
+      </div>
+    );
+  }
+
   if (profileOnly) {
     return (
       <>
-        <ProfileOnlyHome onSignOut={handleLogout} />
+        <ProfileOnlyHome onSignOut={handleLogout} verifyPrompt={verifyPrompt} onVerifyClosed={() => setVerifyPrompt(null)} />
         <AppDialogHost />
         <ToastHost />
       </>

@@ -8,12 +8,13 @@ export const goTab = (tab) => window.dispatchEvent(new CustomEvent('tora:navigat
 /**
  * Switch to the Profile tab, then open one of its sub-screens (edit / roster / …).
  * The intent is also kept in sessionStorage: a Profile tab that mounts after
- * the event (first visit, slow phone) opens it from there.
+ * the event (first visit, slow phone) opens it from there. `focus`: the
+ * section Edit profile opens at.
  */
-export const goProfileThen = (event) => {
-  sessionStorage.setItem('tora:profile-intent', event);
+export const goProfileThen = (event, { focus = null } = {}) => {
+  sessionStorage.setItem('tora:profile-intent', JSON.stringify({ event, focus }));
   goTab('profile');
-  setTimeout(() => window.dispatchEvent(new CustomEvent(event)), 200);
+  setTimeout(() => window.dispatchEvent(new CustomEvent(event, { detail: { focus } })), 200);
 };
 
 /** Open Manage on a tab (e.g. 'agency') from anywhere, even if Profile is not mounted yet. */

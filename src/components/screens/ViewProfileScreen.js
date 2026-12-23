@@ -20,7 +20,8 @@ import FullBio from '../common/FullBio';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate } from '../../utils/dates';
 import { profileRoleLabel, getAvatarClass, hasMusic, isBooker } from '../../utils/roles';
-import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
+import { safeHttpUrl } from '../../utils/urls';
+import { goTourSubTab } from '../../utils/navigation';
 import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import PosterHero from '../common/PosterHero';
 import JumpTabs from '../common/JumpTabs';
@@ -564,10 +565,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
           onToggleTourInterest={handleToggleTourInterest}
           onTourOffer={openOffer}
           onOpenTourKickstart={(tour) => {
-            sessionStorage.setItem('tora:tour-kickstart-intent', '1');
-            if (tour?.id) sessionStorage.setItem('tora:tour-kickstart-tour', tour.id);
-            window.dispatchEvent(new CustomEvent('tora:navigate-tab', { detail: { tab: 'tour' } }));
-            window.dispatchEvent(new CustomEvent('tora:tour-kickstart', { detail: { tourId: tour?.id || null } }));
+            goTourSubTab('kickstart', { tourId: tour?.id });
             onClose && onClose();
           }}
           onOpenPremium={onOpenPremium}
@@ -704,11 +702,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
                   role="button"
                   tabIndex={0}
                   onClick={() => {
-                    // Flag first: if TourScreen isn't mounted yet, it reads
-                    // this on mount; if it is, the event switches it live.
-                    sessionStorage.setItem('tora:tour-kickstart-intent', '1');
-                    window.dispatchEvent(new CustomEvent('tora:navigate-tab', { detail: { tab: 'tour' } }));
-                    window.dispatchEvent(new CustomEvent('tora:tour-kickstart'));
+                    goTourSubTab('kickstart');
                     onClose && onClose();
                   }}
                   className="rounded-xl border border-white/10 bg-[#0a0a0e] px-4 py-3 cursor-pointer hover:border-infrared/40 transition-colors"

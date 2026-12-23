@@ -1782,7 +1782,6 @@ const ko = {
     officialWebsite: '공식 웹사이트',
     links: '링크',
     useFullSoundcloudUrl: 'SoundCloud 전체 URL을 사용하세요',
-    useFullSpotifyUrl: 'Spotify 전체 URL을 사용하세요',
     profilesYouLiked: '좋아요한 프로필',
     noLikedProfiles: '아직 좋아요한 프로필이 없습니다',
     profilesThatLikedYou: '나를 좋아요한 프로필',

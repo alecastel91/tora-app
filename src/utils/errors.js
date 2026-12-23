@@ -153,6 +153,19 @@ const SERVER_ERROR_KEYS = {
   ORG_ADMIN_ONLY: 'agency.error.ORG_ADMIN_ONLY',
 };
 
+// Why a public page link was refused (server: routes/publicPage), else null.
+const SLUG_ERROR_KEYS = {
+  SLUG_TAKEN: 'artistPage.slugTaken',
+  SLUG_RESERVED: 'artistPage.slugReserved',
+  SLUG_INVALID: 'artistPage.slugInvalid',
+  SLUG_RENAME_TOO_SOON: 'artistPage.slugTooSoon',
+};
+export function slugErrorText(error, t) {
+  const key = SLUG_ERROR_KEYS[error?.code];
+  const next = error?.response?.data?.nextSlugChangeAt;
+  return key ? t(key, { date: next ? new Date(next).toLocaleDateString(t('dateFormat.locale')) : '' }) : null;
+}
+
 // Why an imported calendar could not be read (server: services/calendarFeed
 // fetchErrorCode; imports[].lastErrorCode, or `reason` on a refused connect).
 const CALENDAR_IMPORT_ERROR_KEYS = {

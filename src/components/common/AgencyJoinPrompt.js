@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
 import { serverErrorText } from '../../utils/errors';
+import { agencyBlockerText } from '../../hooks/useAgency';
 
 /**
  * "Someone from your agency is already on TORA." Shown on the Profile tab
@@ -40,7 +41,7 @@ const AgencyJoinPrompt = ({ userId }) => {
       <p className="agency-prompt-body">{t('agency.promptBody', { agency: s.name })}</p>
       <p className="agency-prompt-meta">{t('agency.promptMembers', { n: s.memberCount, total: s.artistTotal })}{s.matchedDomain ? ` · ${t('agency.promptDomain', { domain: s.matchedDomain })}` : ''}</p>
       {!s.canRequest && s.requestBlocker && (
-        <p className="agency-prompt-meta">{t(`agency.blocker.${s.requestBlocker}`, { agency: s.name, domain: (s.agencyDomains || []).join(', ') })}</p>
+        <p className="agency-prompt-meta">{agencyBlockerText(s, t)}</p>
       )}
       <div className="flex gap-2 mt-3">
         {s.canRequest && <button className="btn btn-primary btn-sm" disabled={busy} onClick={join}>{t('agency.join', { agency: s.name })}</button>}

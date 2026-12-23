@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { showToast } from '../../utils/toast';
 import { appAlert } from '../../utils/dialogs';
-import { serverErrorText } from '../../utils/errors';
+import { isVerificationGate, serverErrorText, slugErrorText } from '../../utils/errors';
 import { LinkIcon } from '../../utils/icons';
 import PublicShareSheet, { ShareGlyph, cardUrl } from './PublicShareSheet';
 import OverlayPortal from './OverlayPortal';
@@ -199,8 +199,10 @@ export const usePublishPage = (profile, onEditLink) => {
       announcePublicPage(profile.id, state);
     } catch (err) {
       // api.js has already opened the verification screen for that refusal.
-      if (shown.current !== profile.id || err.code === 'VERIFICATION_REQUIRED') return;
-      if (err.code?.startsWith('SLUG_')) onEditLink();
+      if (shown.current !== profile.id || isVerificationGate(err)) return;
+      // The form opens where the link is chosen; say what is wrong with the one TORA could make.
+      const linkProblem = slugErrorText(err, t);
+      if (linkProblem) { onEditLink(); appAlert(linkProblem); }
       else appAlert(serverErrorText(err, t, t('auth.somethingWentWrong')));
     } finally {
       setBusy(false);

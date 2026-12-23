@@ -615,10 +615,10 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
         )}
 
         {/* Events Section - RA Link */}
-        {artistProfile?.role === 'ARTIST' && artistProfile?.residentAdvisor && (
+        {artistProfile?.role === 'ARTIST' && raProfileUrl(artistProfile) && (
           <div className="media-section" style={{ marginBottom: '24px' }}>
             <a
-              href={raProfileUrl(artistProfile.residentAdvisor)}
+              href={raProfileUrl(artistProfile)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-outline"

@@ -8,6 +8,7 @@ import LoadError from './LoadError';
 import { downscaleImageToDataUrl } from '../../utils/image';
 import { agencyHeroPhoto, pendingOf } from '../../utils/agency';
 import useBusyAction from '../../hooks/useBusyAction';
+import { agencyBlockerText } from '../../hooks/useAgency';
 import { useAppContext } from '../../contexts/AppContext';
 
 /**
@@ -49,13 +50,14 @@ const RenameForm = ({ current, busy, onSave }) => {
   );
 };
 
-/** First from the agency on TORA: start it (verified agents only), named after the profile's agency name. */
-const CreateForm = ({ agencyName, verified, busy, onCreate }) => {
+/** Start an agency (verified agents only), named after the profile's agency name: the first one from it on TORA, or one whose match (`blocked`) can't be asked. */
+const CreateForm = ({ agencyName, blocked, verified, busy, onCreate }) => {
   const { t } = useLanguage();
   const [name, setName] = useState(agencyName || '');
   return (
     <section className="agency-panel-card">
-      <p className="agency-panel-card-title">{t('agency.createTitle')}</p>
+      <p className="agency-panel-card-title">{blocked ? t('agency.promptTitle', { agency: blocked.name }) : t('agency.createTitle')}</p>
+      {blocked && <p className="agency-panel-card-meta">{agencyBlockerText(blocked, t)}</p>}
       <p className="agency-panel-card-meta">{t('agency.createBody')}</p>
       {verified ? (
         <form className="agency-panel-field" onSubmit={(e) => { e.preventDefault(); onCreate(name.trim()); }}>
@@ -163,6 +165,7 @@ const AgencySection = ({ data, reload, fallbackPhoto = null }) => {
       {hasAgentProfile && !org && !invite && !request && !suggestion && (
         <CreateForm
           agencyName={agent?.agencyName || ''}
+          blocked={data.blocked}
           verified={verified}
           busy={busy}
           onCreate={(name) => run(() => apiService.createOrganisation(name))}

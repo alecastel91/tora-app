@@ -197,10 +197,10 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       );
     } else if (isAgent) {
       pane = calendarArtist && (
-        <CalendarScreen key={calendarArtist.id} embedded={true} targetProfile={calendarArtist} onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />
+        <CalendarScreen key={calendarArtist.id} targetProfile={calendarArtist} onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />
       );
     } else {
-      pane = <CalendarScreen embedded={true} onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />;
+      pane = <CalendarScreen onSeeMatches={() => setActiveTab('matches')} limited={limited} onUpgrade={onOpenPremium} />;
     }
     return (
       <div className="tour-kickstart-content">

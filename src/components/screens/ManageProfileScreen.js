@@ -33,7 +33,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
   // An agency deep link can land while a non-agent profile is active: the
   // Agency tab does not exist there, so open on Actions instead of a blank pane.
   const [activeTab, setActiveTab] = useState((initialTab === 'agency' && !isAgent ? null : initialTab) || 'actions');
-  const [agency, reloadAgency] = useAgency(isAgent);
+  const [agency, reloadAgency] = useAgency(isAgent, user?.verifyStatus);
   // Agency items that need this agent, shown with the booking actions.
   const agencyRows = agencyActionRows(agency, t);
   const [actionItems, setActionItems] = useState(null); // null until loaded: never a false "nothing to do"

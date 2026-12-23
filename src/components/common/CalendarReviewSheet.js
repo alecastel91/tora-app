@@ -24,7 +24,11 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
   if (!isOpen || !review) return null;
   const items = review.items || [];
   const roster = review.roster || [];
-  const edit = (it) => ({ kind: it.kind, artistProfileId: roster.some((r) => r.id === it.artistProfileId) ? it.artistProfileId : '', city: it.details?.city || '', country: it.details?.country || '', ...(edits[it.id] || {}) });
+  // An artist who left the roster, or a trip once Premium ended, no longer counts as chosen.
+  const edit = (it) => {
+    const e = { kind: it.kind, artistProfileId: it.artistProfileId, city: it.details?.city || '', country: it.details?.country || '', ...(edits[it.id] || {}) };
+    return { ...e, kind: review.tripsAllowed === false ? 'GIG' : e.kind, artistProfileId: roster.some((r) => r.id === e.artistProfileId) ? e.artistProfileId : '' };
+  };
   const setEdit = (id, patch) => setEdits((m) => ({ ...m, [id]: { ...(m[id] || {}), ...patch } }));
 
   const decide = async (it, action) => {

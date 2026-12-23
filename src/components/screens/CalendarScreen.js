@@ -5,7 +5,7 @@ import { OFF_STATUSES, dealIsForArtist, performanceTypeLabel, formatFee, statusL
 import { profileRoleLabel } from '../../utils/roles';
 import { useAppContext } from '../../contexts/AppContext';
 import { zones, countriesByZone, citiesByCountry } from '../../data/profiles';
-import { CloseIcon, CalendarIcon, ListIcon, LockIcon } from '../../utils/icons';
+import { CalendarIcon, ListIcon, LockIcon } from '../../utils/icons';
 import Modal from '../common/Modal';
 import apiService from '../../services/api';
 import { clampDateRange, localIsoDay } from '../../utils/dates';
@@ -30,9 +30,9 @@ import { createDateSaveQueue } from '../../utils/dateSaveQueue';
  */
 // limited: the free calendar. Open dates and the member's own linked calendars
 // (founder 2026-12-23); trips and visibility show as locked rows that lead to Premium.
-const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, targetProfile = null, limited = false, onUpgrade = null }) => {
+const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = false, onUpgrade = null }) => {
   const { t } = useLanguage();
-  const { user, updateUser } = useAppContext();
+  const { user, patchProfile } = useAppContext();
   // The user's own calendar links and imports.
   const ownerId = user?.id || null;
   const calendarSettings = useCalendarSettings(ownerId);
@@ -41,13 +41,13 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // Remounted per artist (key) by the parent, so no cross-artist bleed.
   const [target, setTarget] = useState(targetProfile);
   const profile = targetProfile ? target : user;
-  const applyUpdate = (p) => (targetProfile ? setTarget((cur) => ({ ...cur, ...p, id: cur.id })) : updateUser(p));
+  const applyUpdate = (p) => (targetProfile ? setTarget((cur) => ({ ...cur, ...p, id: cur.id })) : patchProfile(p.id, p));
   // The profile as of the latest render: an answer that lands after an await
   // merges into it, never into the row captured before (other fields may
   // have changed meanwhile and would be put back).
   const profileRef = useRef(profile);
   profileRef.current = profile;
-  const applyLatest = (fields) => applyUpdate({ ...profileRef.current, ...fields });
+  const applyLatest = (fields) => applyUpdate({ ...fields, id: profileRef.current?.id });
   // Calendar privacy: tightening to CONNECTED_ONLY is the Yearly perk;
   // relaxing back to EVERYONE stays available at any tier so a lapsed
   // subscriber is never trapped with a hidden calendar (backend agrees).
@@ -62,7 +62,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     setVisibilitySaving(true);
     try {
       const updatedProfile = await apiService.updateProfile(profile.id, { calendarVisibility: value });
-      applyUpdate(updatedProfile);
+      // Only what changed: its dates and trips may be from before a save still under way.
+      applyUpdate({ id: updatedProfile.id, calendarVisibility: updatedProfile.calendarVisibility });
     } catch (error) {
       console.error('Failed to update calendar visibility:', error);
       appAlert(t('calendar.visibilitySaveFailed'));
@@ -73,7 +74,35 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const [selectedDates, setSelectedDates] = useState(new Set(profile?.availableDates || []));
   // Per-tap delta saving of the open dates (see utils/dateSaveQueue).
   const [saveQueue] = useState(() => createDateSaveQueue(profile?.availableDates));
-  const saveChainRef = useRef(Promise.resolve());
+  // Saves under way, dates and trips apart: a stalled trip never holds the
+  // dates back. `seen` moves when one starts and when it ends: a read that
+  // overlaps it may hold the calendar from before it.
+  const savesRef = useRef({ dates: { busy: 0, seen: 0, chain: Promise.resolve() }, trips: { busy: 0, seen: 0, chain: Promise.resolve() } });
+  const saving = async (what, promise) => {
+    const saves = savesRef.current[what];
+    saves.seen += 1; saves.busy += 1;
+    saves.chain = Promise.allSettled([saves.chain, promise]);
+    try { return await promise; } finally { saves.seen += 1; saves.busy -= 1; }
+  };
+  /**
+   * Read the profile and hand `apply(fresh, clean)` the parts no save
+   * overlapped, reading again for the others once their saves are done.
+   * Stops when the calendar changes owner, or after a few tries (what is on
+   * screen is then the newest there is).
+   */
+  const readSettled = async (profileId, parts, apply) => {
+    let missing = parts;
+    for (let i = 0; missing.length && i < 4; i += 1) {
+      const saves = savesRef.current;
+      if (i) await Promise.all(missing.map((part) => saves[part].chain));
+      const before = missing.map((part) => (saves[part].busy ? null : saves[part].seen));
+      const fresh = await apiService.getProfile(profileId);
+      if (profileRef.current?.id !== profileId) return;
+      const clean = missing.filter((part, k) => saves[part].seen === before[k]);
+      if (clean.length) apply(fresh, clean);
+      missing = missing.filter((part) => !clean.includes(part));
+    }
+  };
   // A burst of failed saves (network down) alerts once: again only after a
   // save succeeds or the queue has drained.
   const saveBurstRef = useRef({ pending: 0, alerted: false });
@@ -127,40 +156,31 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const [dragMode, setDragMode] = useState(null); // 'select' or 'deselect'
   const [hasDragged, setHasDragged] = useState(false); // Track if the user actually dragged
 
-// Refresh travel schedule and available dates from backend when calendar opens
+  // Whose trips the server has answered with: a trip saves the whole list, so
+  // nobody edits it before (an artist opened by their agent starts with none).
+  const tripsReadFor = useRef(null);
+  const refreshCalendar = (profileId, parts = ['trips', 'dates']) => readSettled(profileId, parts, ({ availableDates, travelSchedule, ...rest }, clean) => {
+    // A target profile (agent editing an artist) starts as { id, name, role }:
+    // it needs the whole fresh row so the visibility toggle and tier checks
+    // read the artist, not nothing.
+    const fields = targetProfile ? rest : {};
+    if (clean.includes('dates')) { fields.availableDates = availableDates || []; seedDates(fields.availableDates); }
+    if (clean.includes('trips')) { fields.travelSchedule = travelSchedule || []; setSchedules(fields.travelSchedule); tripsReadFor.current = profileId; }
+    applyLatest(fields);
+  });
+  const tripsReady = async () => {
+    const id = profile?.id;
+    if (id && tripsReadFor.current !== id) {
+      try { await refreshCalendar(id, ['trips']); } catch (error) { appAlert(serverErrorText(error, t, t('common.error'))); return false; }
+    }
+    return !!id && tripsReadFor.current === id && profileRef.current?.id === id;
+  };
+  // On mount and whenever the profile being edited changes.
   React.useEffect(() => {
-    let cancelled = false;
-    const refreshCalendarData = async () => {
-      try {
-        const profileId = profile?.id;
-        if (!profileId) return;
-
-        console.log('[CalendarScreen] Refreshing calendar data from backend...');
-        const freshProfile = await apiService.getProfile(profileId);
-        if (cancelled) return; // the profile changed while this was in flight
-
-        // Update travel schedule
-        setSchedules(freshProfile.travelSchedule || []);
-
-        // Update available dates from backend
-        seedDates(freshProfile.availableDates);
-
-        // Keep the owner in sync. A target profile (agent editing an artist)
-        // starts as { id, name, role } — it needs the whole fresh row so the
-        // visibility toggle and tier checks read the artist, not nothing.
-        if (targetProfile) applyLatest({ ...freshProfile, id: profileId });
-        else applyLatest({ travelSchedule: freshProfile.travelSchedule || [], availableDates: freshProfile.availableDates || [] });
-
-        console.log('[CalendarScreen] Calendar data refreshed successfully');
-      } catch (error) {
-        console.error('[CalendarScreen] Failed to refresh calendar data:', error);
-      }
-    };
-
-    refreshCalendarData();
-    return () => { cancelled = true; };
+    tripsReadFor.current = null;
+    if (profile?.id) refreshCalendar(profile.id).catch((error) => console.error('[CalendarScreen] Failed to refresh calendar data:', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]); // on mount and whenever the profile being edited changes
+  }, [profile?.id]);
 
   // Update schedules when user changes (to keep in sync with context)
   React.useEffect(() => {
@@ -178,6 +198,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         // Deals are read as the caller's own profile (an agent's list already
         // includes their roster's deals); for a target artist keep only theirs.
         const response = await apiService.getDeals({ profileId: user.id });
+        if (profileRef.current?.id !== profile.id) return; // the profile changed meanwhile
 
         if (response && response.deals) {
           if (targetProfile) {
@@ -190,6 +211,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
       }
   };
   useEffect(() => {
+    setDeals([]); // never the previous profile's
     fetchUpcomingEvents();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -221,10 +243,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     eventsChanged();
     if (targetProfile) return;
     try {
-      const fresh = await apiService.getProfile(ownerId);
-      if (profileRef.current?.id !== ownerId) return; // the profile changed meanwhile
-      seedDates(fresh.availableDates);
-      applyLatest({ availableDates: fresh.availableDates || [] });
+      await refreshCalendar(ownerId, ['dates']);
     } catch (error) { console.error('[CalendarScreen] Failed to refresh the open dates:', error); }
   };
   // What TORA recognised in those events and still waits for a decision.
@@ -232,12 +251,14 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   const [reviewOpen, setReviewOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [recognising, setRecognising] = useState(false);
+  useEffect(() => { setReview(null); }, [ownerId]); // never the previous profile's
+  // Again when the plan changes: trips are offered on Premium only.
   useEffect(() => {
-    if (!ownerId) { setReview(null); return; }
+    if (!ownerId) return undefined;
     let cancelled = false;
     apiService.getCalendarReview(ownerId).then((r) => { if (!cancelled) setReview(r); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [ownerId, eventsVersion]);
+  }, [ownerId, eventsVersion, limited]);
   const recogniseNow = async () => {
     if (recognising) return;
     setRecognising(true);
@@ -254,10 +275,12 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   // A decision came back with the target profile's new dates and trips: if
   // that is the calendar on screen, mirror it at once (and into the context).
   const onReviewDecided = ({ target }) => {
-    if (target && profile?.id === target.id) {
+    if (target && profileRef.current?.id === target.id) {
       seedDates(target.availableDates);
       setSchedules(target.travelSchedule || []);
-      applyUpdate({ ...profile, availableDates: target.availableDates || [], travelSchedule: target.travelSchedule || [] });
+      savesRef.current.dates.seen += 1; savesRef.current.trips.seen += 1; // a read that began before this decision is out of date
+      tripsReadFor.current = target.id;
+      applyLatest({ availableDates: target.availableDates || [], travelSchedule: target.travelSchedule || [] });
     }
     eventsChanged();
   };
@@ -312,24 +335,6 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     setCurrentYear(todayDate.getFullYear());
   };
 
-  const handleClose = () => {
-    const profileId = profile?.id;
-    if (!profileId) {
-      console.error('[CalendarScreen] Cannot save - Profile ID is missing. User object:', profile);
-      onClose();
-      return;
-    }
-    // Update context immediately with current state before closing
-    applyUpdate({ ...profile, availableDates: Array.from(selectedDates), travelSchedule: schedules });
-    onClose();
-    // Save in the background (don't await). The open dates go as a change
-    // (each tap already saved its own); the travel schedule as a whole.
-    saveDatesToBackend(selectedDates);
-    if (limited) return; // trips are Premium: a free calendar never writes them
-    apiService.updateProfile(profileId, { travelSchedule: schedules })
-      .catch((error) => console.error('[CalendarScreen] Failed to save calendar data:', error));
-  };
-
   // Save the open dates as a change against the last save (PATCH
   // available-dates, applied by the server under a row lock).
   const showDates = (next) => {
@@ -371,8 +376,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
       }
     };
     saveBurstRef.current.pending += 1;
-    saveChainRef.current = saveChainRef.current.then(send);
-    await saveChainRef.current;
+    await saving('dates', savesRef.current.dates.chain.then(send));
   };
 
   // Handle mouse/touch down on a date (start potential drag).
@@ -540,10 +544,10 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
         // Save to backend
         // Send only the field that changed — a spread of a not-yet-refreshed
         // target would carry the roster's stale name.
-        const updatedProfile = await apiService.updateProfile(profileId, { travelSchedule: updatedSchedules });
+        const updatedProfile = await saving('trips', apiService.updateProfile(profileId, { travelSchedule: updatedSchedules }));
 
-        // Update context with backend response
-        applyUpdate(updatedProfile);
+        // The trips only: its open dates may be from before a tap still saving.
+        applyUpdate({ id: profileId, travelSchedule: updatedProfile.travelSchedule || updatedSchedules });
 
         setShowLocationModal(false);
         setEditingScheduleId(null);
@@ -557,13 +561,14 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
       } catch (error) {
         console.error('Failed to save schedule:', error);
         // Revert local state on error
-        setSchedules(schedules);
+        if (profileRef.current?.id === profile.id) setSchedules(schedules);
         appAlert(t('calendar.saveScheduleFailed'));
       }
     }
   };
 
-  const handleEditSchedule = (schedule) => {
+  const handleEditSchedule = async (schedule) => {
+    if (!(await tripsReady())) return;
     // Format dates for HTML date input (YYYY-MM-DD)
     const formatDateForInput = (dateString) => {
       if (!dateString) return '';
@@ -589,7 +594,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     setShowLocationModal(true);
   };
 
-  const handleRemoveSchedule = (scheduleId) => {
+  const handleRemoveSchedule = async (scheduleId) => {
+    if (!(await tripsReady())) return;
     // Show confirmation dialog
     setScheduleToDelete(scheduleId);
     setShowDeleteConfirmation(true);
@@ -613,11 +619,11 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
       }
 
       // Save to backend
-      const updatedProfile = await apiService.updateProfile(profileId, { travelSchedule: updatedSchedules });
+      const updatedProfile = await saving('trips', apiService.updateProfile(profileId, { travelSchedule: updatedSchedules }));
 
       // Update local state
-      setSchedules(updatedSchedules);
-      applyUpdate(updatedProfile);
+      if (profileRef.current?.id === profileId) setSchedules(updatedSchedules);
+      applyUpdate({ id: profileId, travelSchedule: updatedProfile.travelSchedule || updatedSchedules });
 
       // Close confirmation dialog
       setShowDeleteConfirmation(false);
@@ -635,7 +641,8 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
     setScheduleToDelete(null);
   };
 
-  const openNewScheduleModal = () => {
+  const openNewScheduleModal = async () => {
+    if (!(await tripsReady())) return;
     const today = new Date();
     const dateFormatted = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     setScheduleForm({
@@ -1239,7 +1246,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
   );
 
   return (
-    <div className={`screen active calendar-screen ${embedded ? 'calendar-embedded' : ''}`}>
+    <div className="screen active calendar-screen calendar-embedded">
       {/* Phone: the day sheet (also on the free calendar). */}
       {daySheetInfo && (
         <CalendarDaySheet
@@ -1249,17 +1256,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
           onOpenDeal={(id) => { setDaySheet(null); openDealFromGrid(id); }}
         />
       )}
-      {!embedded && (
-        <div className="calendar-header">
-          <button className="back-btn" onClick={handleClose}>
-            <CloseIcon />
-          </button>
-          <h1>{t('calendar.title')}</h1>
-          <div style={{ width: '40px' }}></div>
-        </div>
-      )}
-
-      <div className={`calendar-content${nativeDesktop ? ' d3-cal' : ''}`} style={embedded ? { padding: '0' } : {}}>
+      <div className={`calendar-content${nativeDesktop ? ' d3-cal' : ''}`} style={{ padding: 0 }}>
         {/* Calendar privacy — who sees availability + travel schedule.
             Restricting to connections-only is the Yearly perk; reopening to
             everyone stays available at any tier (no lapsed-profile trap).
@@ -1439,7 +1436,7 @@ const CalendarScreen = ({ onClose, embedded = false, onSeeMatches = null, target
             </div>
           </>
         ) : (
-          /* Artist/Agent Layout - Old calendar structure for non-embedded */
+          /* Artist/Agent layout */
           <>
             {/* Calendar View Section */}
             <div className="dashboard-section">

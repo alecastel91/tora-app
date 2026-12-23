@@ -40,7 +40,7 @@ import OnboardingChecklist from '../common/OnboardingChecklist';
 import AgencyJoinPrompt from '../common/AgencyJoinPrompt';
 import ProfileListRows from '../common/ProfileListRows';
 import RepresentationSection from '../common/RepresentationSection';
-import { raProfileUrl, safeHttpUrl } from '../../utils/urls';
+import { safeHttpUrl } from '../../utils/urls';
 import { networkSectionsForRole } from '../../utils/networkSections';
 import { useNativeDesktop } from '../../utils/desktopV2';
 import OwnProfilePage from '../desktop/OwnProfilePage';
@@ -292,21 +292,14 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
     setManagingArtist(null);
     setViewingArtistProfile(null);
   };
-  const openEditAt = (section = null) => { closeSubScreens(); setEditFocus(section); setShowEditProfile(true); };
+  const openEditAt = (section = null) => { closeSubScreens(); setEditFocus(section && { section }); setShowEditProfile(true); };
 
   // Onboarding-checklist deep links: open Edit Profile / the roster directly
   // (the checklist first navigates to the Profile tab, then fires).
   const [manageInitialTab, setManageInitialTab] = useState(null);
   const [manageOpenSeq, setManageOpenSeq] = useState(0); // remount key for Manage deep links
   useEffect(() => {
-    const openEdit = () => {
-      sessionStorage.removeItem('tora:profile-intent');
-      // A section asked for with the link (Verify: links), once.
-      const focus = sessionStorage.getItem('tora:edit-focus-intent');
-      sessionStorage.removeItem('tora:edit-focus-intent');
-      // The intent is read once: the event that follows it opens the editor again with no focus, so keep the one set.
-      closeSubScreens(); setEditFocus((current) => focus || current); setShowEditProfile(true);
-    };
+    const openEdit = (e) => { sessionStorage.removeItem('tora:profile-intent'); openEditAt(e?.detail?.focus || null); };
     const openRoster = () => { sessionStorage.removeItem('tora:profile-intent'); closeSubScreens(); setShowRepresentedArtists(true); };
     const openManage = (tab) => {
       sessionStorage.removeItem('tora:manage-intent');
@@ -319,9 +312,10 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
     const pending = sessionStorage.getItem('tora:manage-intent');
     if (pending) openManage(pending);
     // A goProfileThen() fired before this screen first mounted.
-    const intent = sessionStorage.getItem('tora:profile-intent');
-    if (intent === 'tora:open-edit-profile') openEdit();
-    else if (intent === 'tora:open-roster') openRoster();
+    let intent = null;
+    try { intent = JSON.parse(sessionStorage.getItem('tora:profile-intent')); } catch { /* one an older version left */ }
+    if (intent?.event === 'tora:open-edit-profile') openEdit({ detail: intent });
+    else if (intent?.event === 'tora:open-roster') openRoster();
     window.addEventListener('tora:open-edit-profile', openEdit);
     window.addEventListener('tora:open-roster', openRoster);
     window.addEventListener('tora:open-manage', onOpenManage);
@@ -435,7 +429,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
             )}
           </div>
           <div className="mx-auto max-w-xs space-y-2.5">
-            <ActionCard primary icon={<EditIcon />} label={t('profile.editProfile')} onClick={() => { closeSubScreens(); setShowEditProfile(true); }} />
+            <ActionCard primary icon={<EditIcon />} label={t('profile.editProfile')} onClick={() => openEditAt()} />
             {TRAVEL_ENABLED && <ActionCard icon={<GlobeIcon />} label="Travel rules" onClick={() => { closeSubScreens(); setShowTravelReview(true); }} />}
           </div>
         </div>
@@ -529,7 +523,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
 
       {/* ===== Actions (2x2 glass grid) ===== */}
       <div className="poster-own-actions">
-        <ActionCard primary icon={<EditIcon />} label={t('profile.editProfile')} onClick={() => { closeSubScreens(); setShowEditProfile(true); }} />
+        <ActionCard primary icon={<EditIcon />} label={t('profile.editProfile')} onClick={() => openEditAt()} />
         <ActionCard strong icon={<GridIcon />} label={t('profile.manageLabel')} onClick={() => { closeSubScreens(); setShowManageProfile(true); }} dot={ownHasActions} />
         {user?.role === 'AGENT' && (
           <ActionCard icon={<ListIcon />} label={t('roster.title')} onClick={() => { closeSubScreens(); setShowRepresentedArtists(true); }} />
@@ -828,7 +822,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
       </Modal>
 
       {showVerification && (
-        <VerificationModal onClose={() => setShowVerification(false)} onEditProfile={(focus) => { closeSubScreens(); setEditFocus(focus || null); setShowEditProfile(true); }} />
+        <VerificationModal onClose={() => setShowVerification(false)} onEditProfile={openEditAt} />
       )}
 
       {avatarCropModal}

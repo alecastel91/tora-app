@@ -1782,7 +1782,6 @@ const ja = {
     officialWebsite: '公式ウェブサイト',
     links: 'リンク',
     useFullSoundcloudUrl: 'SoundCloudの完全なURLを使用してください',
-    useFullSpotifyUrl: 'Spotifyの完全なURLを使用してください',
     profilesYouLiked: 'いいねしたプロフィール',
     noLikedProfiles: 'いいねしたプロフィールはまだありません',
     profilesThatLikedYou: 'あなたにいいねしたプロフィール',

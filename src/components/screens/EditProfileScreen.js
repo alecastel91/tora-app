@@ -64,7 +64,7 @@ const highlightRowIssue = (h, role) => {
   return null;
 };
 
-// `focus` opens the form at one section (the "+" on your own profile):
+// `focus` ({ section }, a new one each time it is asked) opens the form at one section (the "+" on your own profile):
 // 'links' | 'sets' | 'releases' | 'videos' | 'pressPhotos' | 'nights' | 'highlights' | 'photos'.
 // `managed` = an artist's profile edited by their agent instead of the
 // member's own; what the server saved comes back through `onManagedChange`
@@ -91,7 +91,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
   // it once. If media above it loads and pushes it away, jump back once.
   useLayoutEffect(() => {
     if (!focus) return undefined;
-    const el = document.querySelector(`[data-edit-section="${focus}"]`);
+    const el = document.querySelector(`[data-edit-section="${focus.section}"]`);
     if (!el) return undefined;
     el.scrollIntoView();
     const landedAt = el.getBoundingClientRect().top;
@@ -1048,7 +1048,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
         )}
 
         {/* Every role may publish a page (2026-11-17); an agent, their artist's. */}
-        <PublicPageSettings profileId={user.id} managed={!!managed} focused={focus === 'publicPage'} />
+        <PublicPageSettings profileId={user.id} managed={!!managed} focused={focus?.section === 'publicPage'} />
 
         {/* Action Buttons */}
         {highlightsBlocked && (

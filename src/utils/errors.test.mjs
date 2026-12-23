@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serverErrorText, requestFailureText, likeLimitOf, calendarImportErrorKey } from './errors.js';
+import { serverErrorText, requestFailureText, likeLimitOf, calendarImportErrorKey, slugErrorText } from './errors.js';
 
 const t = (key) => `[${key}]`;
 const serverError = (data, status = 400) => Object.assign(new Error(data.error || 'English from the server'), { response: { status, data } });
@@ -67,4 +67,12 @@ test('calendar import refusals and read failures are translated, never the serve
   // An unknown code (or an import read before codes existed) is the general sentence.
   assert.equal(calendarImportErrorKey('SOMETHING_NEW'), 'calendarSync.errFailed');
   assert.equal(calendarImportErrorKey(undefined), 'calendarSync.errFailed');
+});
+
+test('a refused public page link says why; anything else is not about the link', () => {
+  assert.equal(slugErrorText({ code: 'SLUG_TAKEN' }, t), '[artistPage.slugTaken]');
+  const dated = (key, p) => (key === 'dateFormat.locale' ? 'en-US' : `${key} ${p.date}`);
+  assert.equal(slugErrorText({ code: 'SLUG_RENAME_TOO_SOON', response: { data: { nextSlugChangeAt: '2027-01-15T12:00:00Z' } } }, dated), 'artistPage.slugTooSoon 1/15/2027');
+  assert.equal(slugErrorText({ code: 'VERIFICATION_REQUIRED' }, t), null);
+  assert.equal(slugErrorText(undefined, t), null);
 });

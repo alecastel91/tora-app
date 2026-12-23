@@ -3,7 +3,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import apiService from '../../services/api';
 import { AddIcon } from '../../utils/icons';
-import { getAvatarClass, ROLES } from '../../utils/roles';
+import { ROLES } from '../../utils/roles';
 import EditProfileScreen from './EditProfileScreen';
 import ArtistDraftScreen from './ArtistDraftScreen';
 import AddProfileScreen from './AddProfileScreen';
@@ -16,7 +16,7 @@ import { Avatar } from '../desktop/primitives';
 import { showToast } from '../../utils/toast';
 import { appAlert } from '../../utils/dialogs';
 import AgencySection from '../common/AgencySection';
-import useAgency from '../../hooks/useAgency';
+import useAgency, { agencyBlockerText } from '../../hooks/useAgency';
 import LoadError from '../common/LoadError';
 import useBusyAction from '../../hooks/useBusyAction';
 import { pendingOf } from '../../utils/agency';
@@ -83,13 +83,17 @@ const AgentArtists = ({ agent, verified, onOpen, onEdit }) => {
 
   // The editor starts from what the server holds now (an artist this member
   // blocked comes back as a name only: nothing to edit).
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
   const edit = async (id) => {
     setOpeningId(id);
     try {
       const profile = await apiService.getProfile(id);
+      if (!shown.current) return; // the agent opened something else meanwhile
       if (profile.blockedByMe) throw new Error('blocked');
       onEdit(profile);
     } catch {
+      if (!shown.current) return;
       appAlert(t('manageArtist.loadArtistFailed'));
       setOpeningId(null);
     }
@@ -117,9 +121,7 @@ const AgentArtists = ({ agent, verified, onOpen, onEdit }) => {
         const key = statusKey(a);
         return (
           <button key={id} type="button" className={`${row} cursor-pointer hover:border-white/25`} disabled={!!openingId} onClick={() => (a.draft ? onOpen(a) : edit(id))}>
-            <span className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold text-white ${a.avatar ? 'bg-[#0a0a0e]' : getAvatarClass('ARTIST')}`}>
-              {a.avatar ? <img src={a.avatar} alt="" className="h-full w-full object-cover" /> : (a.name || '?').trim()[0]?.toUpperCase()}
-            </span>
+            <Avatar profile={{ ...a, role: 'ARTIST' }} className="h-10 w-10 text-[15px]" />
             <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white">{a.name}</span>
             {key && <span className={`shrink-0 text-[12px] ${key === 'profileOnly.statusExpired' ? 'text-[#FFB800]' : 'text-white/55'}`}>{t(key)}</span>}
             <span aria-hidden="true" className="shrink-0 text-[16px] leading-none text-white/40">{openingId === id ? '…' : '›'}</span>
@@ -223,7 +225,7 @@ const AgentAgency = ({ agency: [data, reload], onManage }) => {
       </section>
     );
   }
-  const { organisation: org, invite, request, suggestion } = data;
+  const { organisation: org, invite, request, suggestion, blocked } = data;
   const primary = 'btn btn-primary btn-sm';
   const quiet = 'btn btn-outline btn-sm';
   const state = (() => {
@@ -252,7 +254,11 @@ const AgentAgency = ({ agency: [data, reload], onManage }) => {
         actions: <button type="button" className={primary} disabled={busy} onClick={() => run(() => apiService.requestToJoinOrganisation(), { toast: 'agency.requestSent' })}>{t('agency.join', { agency: suggestion.name })}</button>,
       };
     }
-    return { title: t('agency.createTitle'), meta: t('agency.createBody'), actions: <button type="button" className={primary} onClick={onManage}>{t('agency.create')}</button> };
+    return {
+      title: blocked ? t('agency.promptTitle', { agency: blocked.name }) : t('agency.createTitle'),
+      meta: blocked ? agencyBlockerText(blocked, t) : t('agency.createBody'),
+      actions: <button type="button" className={primary} onClick={onManage}>{t('agency.create')}</button>,
+    };
   })();
   return (
     <section className="mt-5 flex flex-col gap-2">
@@ -277,10 +283,12 @@ const AgencyScreen = ({ agency: [data, reload], onClose }) => {
   );
 };
 
-const ProfileOnlyHome = ({ onSignOut }) => {
+// `verifyPrompt`: an action was refused until the profile is verified (App.js);
+// the window opens over whichever screen is up.
+const ProfileOnlyHome = ({ onSignOut, verifyPrompt = null, onVerifyClosed }) => {
   const { user, userProfiles, switchProfile } = useAppContext();
   const { t } = useLanguage();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [verifying, setVerifying] = useState(false);
   const [page, setPage] = useState(null);
   // An agent's artist draft open: {} starts a new one, { artist } continues one.
@@ -290,33 +298,41 @@ const ProfileOnlyHome = ({ onSignOut }) => {
   const [addingProfile, setAddingProfile] = useState(false);
   const [agencyOpen, setAgencyOpen] = useState(false);
   // One agency fetch for the card and its full-screen panel (agents only).
-  const agency = useAgency(user?.role === 'AGENT');
+  const agency = useAgency(user?.role === 'AGENT', user?.verifyStatus);
   const pageCardRef = useRef(null);
-  const { publish, busy: publishing, moment } = usePublishPage(user, () => setEditing('publicPage'));
+  const { publish, busy: publishing, moment } = usePublishPage(user, () => setEditing({ section: 'publicPage' }));
 
   // No app shell here (no header, tab bar or pane): .profile-only-edit gives
   // Edit profile the whole phone height and the desktop pane layout.
-  // `editing` is true, or the section to open at ('links' from Verify).
-  if (editing) return <div className="profile-only-edit"><EditProfileScreen focus={typeof editing === 'string' ? editing : null} onClose={() => setEditing(false)} /></div>;
+  // `editing`: { section } to open at ('links' from Verify), or {}.
+  const verifyModal = (verifying || verifyPrompt) && (
+    <VerificationModal
+      contextMessage={verifyPrompt?.contextMessage}
+      onClose={() => { setVerifying(false); onVerifyClosed?.(); }}
+      onEditProfile={(focus) => { setDraft(null); setArtist(null); setAgencyOpen(false); setAddingProfile(false); setEditing({ section: focus }); }}
+    />
+  );
+  const screen = (content) => <>{content}{verifyModal}</>;
+  if (editing) return screen(<div className="profile-only-edit"><EditProfileScreen focus={editing.section ? editing : null} onClose={() => setEditing(null)} /></div>);
   // Another role (artist and promoter, say): an application TORA reviews, as on the full app.
   const takenRoles = userProfiles.map((p) => p.role);
-  if (addingProfile) return <div className="profile-only-edit"><AddProfileScreen takenRoles={takenRoles} onClose={() => setAddingProfile(false)} /></div>;
+  if (addingProfile) return screen(<div className="profile-only-edit"><AddProfileScreen takenRoles={takenRoles} onClose={() => setAddingProfile(false)} /></div>);
   // The card shares this panel's fetch and reload.
-  if (agencyOpen) return <div className="profile-only-edit"><AgencyScreen agency={agency} onClose={() => setAgencyOpen(false)} /></div>;
+  if (agencyOpen) return screen(<div className="profile-only-edit"><AgencyScreen agency={agency} onClose={() => setAgencyOpen(false)} /></div>);
   // The roster below reloads when this closes (it remounts).
   if (draft) {
-    return (
+    return screen(
       <div className="profile-only-edit">
         <ArtistDraftScreen agentProfileId={user.id} artist={draft.artist || null} onClose={() => setDraft(null)} />
-      </div>
+      </div>,
     );
   }
 
   if (artist) {
-    return (
+    return screen(
       <div className="profile-only-edit">
         <EditProfileScreen managed={artist} onManagedChange={(patch) => setArtist((prev) => prev && { ...prev, ...patch })} onClose={() => setArtist(null)} />
-      </div>
+      </div>,
     );
   }
 
@@ -372,7 +388,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           done={profileComplete(user)}
           title={t('profileOnly.step1Title')}
           body={t('profileOnly.step1Body')}
-          action={<button type="button" className={linkButton} onClick={() => setEditing(true)}>{t('profileOnly.editProfile')}</button>}
+          action={<button type="button" className={linkButton} onClick={() => setEditing({})}>{t('profileOnly.editProfile')}</button>}
         />
         <Step
           n={2}
@@ -404,7 +420,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
           )}
         />
         {/* Once verified: page off (publish) or live (link, share sheet, Instagram step). */}
-        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing('publicPage')} /></div>}
+        {verified && <div ref={pageCardRef}><PublicPageCard key={user.id} profile={user} storyInvite={false} onState={setPage} onVerify={() => setVerifying(true)} onEdit={() => setEditing({ section: 'publicPage' })} /></div>}
         {user?.role === 'AGENT' && <AgentArtists key={`artists-${user.id}`} agent={user} verified={verified} onOpen={(a) => setDraft({ artist: a })} onEdit={setArtist} />}
         {user?.role === 'AGENT' && <AgentAgency agency={agency} onManage={() => setAgencyOpen(true)} />}
 
@@ -428,7 +444,7 @@ const ProfileOnlyHome = ({ onSignOut }) => {
       </main>
 
       {moment}
-      {verifying && <VerificationModal onClose={() => setVerifying(false)} onEditProfile={(focus) => setEditing(focus || true)} />}
+      {verifyModal}
     </div>
   );
 };

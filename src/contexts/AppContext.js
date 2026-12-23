@@ -206,6 +206,14 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  // Fields saved for one of the account's profiles, whichever is open by now:
+  // unlike updateUser it never makes that profile the active one.
+  const patchProfile = (profileId, fields) => {
+    const merge = (p) => (p?.id === profileId ? { ...p, ...fields, id: profileId } : p);
+    setUserProfiles((list) => list.map(merge));
+    setUser(merge);
+  };
+
   const switchProfile = (profileId) => {
     // Re-picking the active profile is not a switch: clearing its graph here
     // would never be refilled (the user?.id reload does not fire).
@@ -740,6 +748,7 @@ export const AppProvider = ({ children }) => {
   const actionsRef = useRef(null);
   actionsRef.current = {
     updateUser,
+    patchProfile,
     switchProfile,
     addProfile,
     deleteProfile,

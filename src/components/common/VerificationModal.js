@@ -62,8 +62,7 @@ const VerificationModal = ({ onClose, contextMessage, onEditProfile }) => {
   const editProfile = () => {
     onClose();
     if (onEditProfile) { onEditProfile('links'); return; }
-    sessionStorage.setItem('tora:edit-focus-intent', 'links');
-    goProfileThen('tora:open-edit-profile');
+    goProfileThen('tora:open-edit-profile', { focus: 'links' });
   };
 
   return createPortal(

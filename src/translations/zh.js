@@ -1782,7 +1782,6 @@ const zh = {
     officialWebsite: '官方网站',
     links: '链接',
     useFullSoundcloudUrl: '请使用完整的 SoundCloud 链接',
-    useFullSpotifyUrl: '请使用完整的 Spotify 链接',
     profilesYouLiked: '你喜欢的档案',
     noLikedProfiles: '还没有喜欢的档案',
     profilesThatLikedYou: '喜欢你的档案',

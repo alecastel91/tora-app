@@ -1782,7 +1782,6 @@ const es = {
     officialWebsite: 'Sitio web oficial',
     links: 'Enlaces',
     useFullSoundcloudUrl: 'Usa la URL completa de SoundCloud',
-    useFullSpotifyUrl: 'Usa la URL completa de Spotify',
     profilesYouLiked: 'Perfiles a los que has dado like',
     noLikedProfiles: 'Aún no has dado like a ningún perfil',
     profilesThatLikedYou: 'Perfiles que te han dado like',

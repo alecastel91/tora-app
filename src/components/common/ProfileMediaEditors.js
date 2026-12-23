@@ -5,7 +5,7 @@ import { downscaleImageToDataUrl } from '../../utils/image';
 import { appAlert } from '../../utils/dialogs';
 import { PUBLIC_PAGE_CHANGED, PUBLIC_SITE_REACHABLE, publicPageUrl, PageLiveMoment, announcePublicPage, claimLiveMoment } from './PublicPageCard';
 import { agentWording } from '../../utils/agentWording';
-import { serverErrorText } from '../../utils/errors';
+import { isVerificationGate, serverErrorText, slugErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 
 /* Edit Profile editors for the artist-page lists and the public page.
@@ -277,13 +277,6 @@ export const Toggle = ({ on, onClick, disabled, label }) => (
   </button>
 );
 
-const SLUG_ERRORS = {
-  SLUG_TAKEN: 'artistPage.slugTaken',
-  SLUG_RESERVED: 'artistPage.slugReserved',
-  SLUG_INVALID: 'artistPage.slugInvalid',
-  SLUG_RENAME_TOO_SOON: 'artistPage.slugTooSoon',
-};
-
 /**
  * Publish / unpublish, the link, the press kit. These save immediately
  * (they are settings, not profile text), so Cancel on the form never undoes
@@ -342,9 +335,9 @@ export const PublicPageSettings = ({ profileId, managed = false, focused = false
       if (changes.slug !== undefined || !slugChanged) setSlug(next.slug || '');
       announcePublicPage(profileId, next);
     } catch (err) {
-      const key = SLUG_ERRORS[err.code];
-      if (key) setError(t(key, { date: err.response?.data?.nextSlugChangeAt ? new Date(err.response.data.nextSlugChangeAt).toLocaleDateString(t('dateFormat.locale')) : '' }));
-      else if (err.code !== 'VERIFICATION_REQUIRED') setError(err.message);
+      const text = slugErrorText(err, t);
+      if (text) setError(text);
+      else if (!isVerificationGate(err)) setError(serverErrorText(err, t, t('auth.somethingWentWrong')));
     } finally {
       setBusy(false);
     }

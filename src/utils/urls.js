@@ -83,13 +83,17 @@ export function contractFileUrl(deal, profileId) {
 }
 
 /**
- * Resolve a stored Resident Advisor value (full URL or artist name) to the
- * public RA profile URL. Name form: "DNG (1)" -> https://ra.co/dj/dng-1.
+ * A profile's Resident Advisor page, or null. The stored value is a link
+ * (with or without https://) or, for an artist, their name: "DNG (1)" ->
+ * https://ra.co/dj/dng-1. A name alone from anyone else gives no link: /dj/
+ * would open an artist of the same name.
  */
-export function raProfileUrl(residentAdvisor) {
-  if (!residentAdvisor) return null;
-  if (residentAdvisor.startsWith('http')) return residentAdvisor;
-  const slug = residentAdvisor
+export function raProfileUrl(profile) {
+  const value = String(profile?.residentAdvisor || '').trim();
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value) || /^([a-z]+\.)?(ra\.co|residentadvisor\.net)\//i.test(value)) return safeHttpUrl(value);
+  if (profile.role !== 'ARTIST') return null;
+  const slug = value
     .toLowerCase()
     .replace(/\s+\(([^)]+)\)/g, '-$1')
     .replace(/\s+/g, '')

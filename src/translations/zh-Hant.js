@@ -1782,7 +1782,6 @@ const zhHant = {
     officialWebsite: "官方網站",
     links: "連結",
     useFullSoundcloudUrl: "請使用完整的 SoundCloud 連結",
-    useFullSpotifyUrl: "請使用完整的 Spotify 連結",
     profilesYouLiked: "你按過讚的個人檔案",
     noLikedProfiles: "你還沒有按讚任何個人檔案",
     profilesThatLikedYou: "按讚你的個人檔案",
