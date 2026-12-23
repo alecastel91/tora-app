@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react
 import { useLanguage } from '../../contexts/LanguageContext';
 import { cityLabel } from '../../data/placeNames';
 import Globe from 'globe.gl';
-import { MeshPhongMaterial, Color } from 'three';
+import { MeshPhongMaterial, Color, TOUCH, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three';
 import { geoDistance, geoCentroid } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
 
@@ -28,6 +28,7 @@ const CRIMSON = '#ff3366';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const WORLD_ALT = 2.3; // camera distance for the whole globe (globe radii)
 const IDLE_MS = 1500; // still this long (no spin, no arcs) → stop rendering
+const SETTLE_MS = 200; // still this long after a gesture → regroup the dots, change atlas
 const FACING = (70 * Math.PI) / 180; // a city name shows within ~70° of the view centre
 const LAND_ALT = 0.006;
 const LINE_ALT = 0.0075; // borders sit just above the land, never in it
@@ -65,6 +66,30 @@ const swallowNextClick = () => {
   setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 400);
 };
 
+// Borders and coasts of a whole atlas as ONE object. The library's own path
+// layer draws every line by itself: 1600 draws a frame close in, which made
+// zooming stutter on phones. `coords(lat, lng, alt)` is the globe's getCoords.
+const borderLines = (lines, coords) => {
+  const at = [];
+  const push = (lng, lat) => { const p = coords(lat, lng, LINE_ALT); at.push(p.x, p.y, p.z); };
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const [x0, y0] = line[i - 1]; const [x1, y1] = line[i];
+      if (Math.abs(x1 - x0) > 180) continue; // the seam at the date line
+      // Long straight borders bend with the globe instead of cutting under it.
+      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2) || 1;
+      for (let k = 0; k < steps; k++) {
+        push(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps);
+        push(x0 + ((x1 - x0) * (k + 1)) / steps, y0 + ((y1 - y0) * (k + 1)) / steps);
+      }
+    }
+  }
+  const obj = new LineSegments(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)),
+    new LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, depthWrite: false }));
+  obj.raycast = () => {}; // a tap on a border is a tap on the country
+  return obj;
+};
+
 let detailAtlas = null; // { land, lines } once the 1:50m atlas is in
 const loadDetailAtlas = () => (detailAtlas ? Promise.resolve(detailAtlas)
   : import('world-atlas/countries-50m.json').then(({ default: w }) => {
@@ -85,7 +110,7 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
   const povRef = useRef({ lat: 0, lng: 0 });
   const itemsRef = useRef([]); // cities + locked hubs, before clustering
   const altRef = useRef(null); // altitude the dots were last clustered at
-  const reclusterRef = useRef(() => {});
+  const settleRef = useRef(() => {});
   const wakeRef = useRef(() => {});
   const repaintRef = useRef(() => {});
   const handlers = useRef({});
@@ -99,14 +124,14 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
       const alt = Math.min(g.pointOfView().altitude, 1.1);
       wakeRef.current(900);
       g.pointOfView({ lat: sheetBelow ? lat - 12 * alt : lat, lng, altitude: alt }, 900);
-      setTimeout(() => reclusterRef.current(), 920);
+      settleRef.current(900);
     },
     zoomBy(f) {
       const g = gRef.current; if (!g) return;
       const pov = g.pointOfView();
       wakeRef.current(300);
       g.pointOfView({ ...pov, altitude: Math.max(MIN_ALT, Math.min(4, pov.altitude * f)) }, 300);
-      setTimeout(() => reclusterRef.current(), 320);
+      settleRef.current(300);
     },
   }), []);
 
@@ -114,6 +139,8 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
   useEffect(() => {
     const el = elRef.current;
     const isSel = (f) => selRef.current.names.has(f.properties?.name);
+    let tappedAt = 0;
+    let notACountryTap = false; // this press began on a dot or a name, or had two fingers
     const g = Globe({ rendererConfig: { antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' } })(el)
       .backgroundColor('rgba(0,0,0,0)')
       .showAtmosphere(false)
@@ -122,16 +149,10 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
       // Countries as solid, slightly raised shapes with hairline borders: each
       // one readable at a glance. Hover lifts it; the selection turns crimson.
       .polygonsData(land)
-      .polygonSideColor(() => 'rgba(0,0,0,0)')
+      // No sides: see-through ones are still drawn, twice each, every frame.
+      .polygonSideColor(() => false)
       .polygonStrokeColor(() => false)
       .polygonsTransitionDuration(180)
-      // Borders and coasts once each, as their own layer just above the land.
-      .pathsData(lines || [])
-      .pathPoints((l) => l)
-      .pathPointLat((p) => p[1]).pathPointLng((p) => p[0]).pathPointAlt(LINE_ALT)
-      .pathColor(() => 'rgba(255,255,255,0.2)')
-      .pathStroke(null)
-      .pathTransitionDuration(0)
       // Touch: no hover colour (a passing finger tinted every country it
       // crossed); only the tapped one turns crimson. Also spares a raycast
       // on every move while dragging.
@@ -141,7 +162,7 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
         el.style.cursor = f ? 'pointer' : 'grab';
         paintLand();
       })
-      .onPolygonClick((f) => { swallowNextClick(); handlers.current.onCountry?.(f); })
+      .onPolygonClick((f) => { if (notACountryTap) return; swallowNextClick(); handlers.current.onCountry?.(f); })
       // Names are HTML, not 3D text: crisp and the same size at any zoom.
       .htmlLat((l) => l.coord[1]).htmlLng((l) => l.coord[0]).htmlAltitude((l) => l.alt)
       .htmlElement((l) => {
@@ -181,23 +202,11 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
           };
           l.paint();
         }
-        // The library picks countries from pointer events on its whole
-        // container; a press on a dot or a zone badge must end here, or on a
-        // phone the country under it wins the tap.
-        for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) {
-          b.addEventListener(type, (e) => e.stopPropagation());
-        }
-        // Phones never get a click from a tap here (the library cancels it), so
-        // a press that ends where it started opens the dot; the click handler
-        // stays for mouse and keyboard, once per press.
-        let down = null; let tappedAt = 0;
-        const open = b.onclick; b.onclick = null;
-        b.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
-        b.addEventListener('pointerup', (e) => {
-          if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) { tappedAt = Date.now(); swallowNextClick(); open?.(e); }
-          down = null;
-        });
-        b.addEventListener('click', (e) => { if (Date.now() - tappedAt > 600) open?.(e); else e.stopPropagation(); });
+        // A tap opens through the press handling below (b.__open): phones never
+        // get a click here. The click handler stays for the keyboard.
+        const open = b.onclick;
+        b.__open = open;
+        b.onclick = (e) => { if (Date.now() - tappedAt > 600) open(e); else e.stopPropagation(); };
         b.__coord = l.coord;
         return b;
       })
@@ -208,6 +217,8 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
         b.style.visibility = inFront && geoDistance(b.__coord, [lng, lat]) < FACING ? 'visible' : 'hidden';
       })
       .htmlTransitionDuration(0);
+    const borders = { coarse: borderLines(lines || [], g.getCoords), detail: null };
+    g.scene().add(borders.coarse);
     g.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 2));
 
     // Land colours: graphite, a lighter hover, crimson for the selection.
@@ -236,13 +247,15 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
       landKey = key;
       const swap = new Set(near);
       hoverRef.current = null;
-      g.polygonsData(land.map((f) => (swap.has(f) ? detailAtlas.byName.get(f.properties?.name) : f)))
-        .pathsData(near.length ? detailAtlas.lines : (lines || []));
+      g.polygonsData(land.map((f) => (swap.has(f) ? detailAtlas.byName.get(f.properties?.name) : f)));
+      if (near.length && !borders.detail) g.scene().add(borders.detail = borderLines(detailAtlas.lines, g.getCoords));
+      borders.coarse.visible = !near.length;
+      if (borders.detail) borders.detail.visible = !!near.length;
       paintLand(); wake(600);
     };
-    reclusterRef.current = () => {
+    const recluster = () => {
       const alt = g.pointOfView().altitude;
-      if (alt < DETAIL_ALT && !detailAtlas) loadDetailAtlas().then(() => gRef.current && refreshLand(g.pointOfView().altitude)).catch(() => {});
+      if (alt < DETAIL_ALT && !detailAtlas) loadDetailAtlas().then(() => { if (gRef.current && !fingers.size) settle(); }).catch(() => {}); // fingers down: their lift settles
       else refreshLand(alt);
       const prev = altRef.current;
       if (prev && Math.abs(Math.log(alt / prev)) < 0.2) return;
@@ -268,16 +281,85 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
     c.enableDamping = false;
     c.minDistance = g.getGlobeRadius() * (1 + MIN_ALT);
     c.maxDistance = g.getGlobeRadius() * (1 + 4);
+    let byTouch = COARSE;
     const calibrate = () => {
       const alt = g.pointOfView().altitude;
       c.rotateSpeed = alt * GRAB; // the library sets alt × 0.3, about twice too fast
-      c.zoomSpeed = Math.min(1, Math.sqrt(alt) * 0.6);
+      // Fingers: 1:1, the two places stay under them. The controls scale the
+      // distance to the centre of the globe, not the altitude.
+      c.zoomSpeed = byTouch ? alt / (1 + alt) : Math.min(1, Math.sqrt(alt) * 0.6);
     };
     calibrate();
-    c.addEventListener('start', () => { c.autoRotate = false; wake(); });
-    c.addEventListener('end', () => { wake(); reclusterRef.current(); });
+    // Regrouping dots and swapping the atlas takes long enough to stall a
+    // zoom (a trackpad ends a gesture at every tick): wait until it is still.
+    let settleTimer = 0;
+    let flyingUntil = 0;
+    const settle = (flight = 0) => {
+      if (flight) flyingUntil = Date.now() + flight;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(recluster, Math.max(flyingUntil - Date.now(), 0) + SETTLE_MS);
+    };
+    settleRef.current = settle;
+    c.addEventListener('start', () => {
+      c.autoRotate = false; wake(); clearTimeout(settleTimer);
+      // Fingers win over a flight still under way.
+      if (Date.now() < flyingUntil) { flyingUntil = 0; g.pointOfView(g.pointOfView(), 0); }
+    });
+    c.addEventListener('end', () => { wake(); settle(); });
+    // Two fingers zoom and move the globe together, as on any map.
+    c.touches.TWO = TOUCH.DOLLY_ROTATE;
     c.addEventListener('change', () => { calibrate(); povRef.current = g.pointOfView(); });
     el.addEventListener('pointermove', () => wake()); // hover highlights need frames
+    // Dots and names lie above the canvas the controls listen to: a finger or
+    // a wheel that landed on one never moved the globe, and a pinch with one
+    // finger there froze it. Every press goes on to the canvas; one that ends
+    // where it began, alone, is a tap on that dot.
+    const canvas = g.renderer().domElement;
+    const fingers = new Set();
+    let press = null; // { id, x, y, name }
+    const onDown = (e) => {
+      if (!e.isTrusted) return; // our own copy, below
+      const name = e.target.closest?.('button');
+      // A menu click on a dot stays there: the menu swallows its release, and
+      // the controls would wait for it for ever.
+      if (name && (e.button !== 0 || e.ctrlKey)) { e.stopPropagation(); return; }
+      if (e.isPrimary) fingers.clear(); // a lift the page never heard of
+      fingers.add(e.pointerId);
+      byTouch = e.pointerType === 'touch'; calibrate();
+      if (fingers.size > 1) { press = null; notACountryTap = true; } else {
+        press = name ? { id: e.pointerId, x: e.clientX, y: e.clientY, name } : null;
+        notACountryTap = !!name;
+      }
+      if (!name) return;
+      e.stopPropagation();
+      canvas.dispatchEvent(new PointerEvent('pointerdown', e));
+      // Its moves too, even if the dots are regrouped under the finger.
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
+    };
+    const onUp = (e) => {
+      if (!e.isTrusted || !fingers.delete(e.pointerId)) return;
+      const tapped = press && press.id === e.pointerId && e.type === 'pointerup' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10 ? press.name : null;
+      if (!fingers.size) press = null;
+      if (tapped) { tappedAt = Date.now(); swallowNextClick(); tapped.__open(e); }
+      // The library follows one pointer: after a pinch (or a cancelled touch)
+      // it still believed a drag was on and ignored the next tap. Close it.
+      if (!fingers.size && (notACountryTap || e.type === 'pointercancel')) {
+        notACountryTap = true;
+        const box = canvas.parentElement;
+        for (const type of ['pointerdown', 'pointerup']) box.dispatchEvent(new PointerEvent(type, { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType }));
+      }
+    };
+    const onWheel = (e) => {
+      if (!e.isTrusted) return;
+      byTouch = false; calibrate();
+      if (!e.target.closest?.('button')) return;
+      e.preventDefault(); e.stopPropagation();
+      canvas.dispatchEvent(new WheelEvent('wheel', e));
+    };
+    el.addEventListener('pointerdown', onDown, { capture: true });
+    el.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    document.addEventListener('pointerup', onUp, { capture: true });
+    document.addEventListener('pointercancel', onUp, { capture: true });
     // iOS Safari ignores user-scalable=no: a pinch that starts on a dot or a
     // name zoomed the whole page (search bar gone, no easy way back).
     const noPageZoom = (e) => e.preventDefault();
@@ -299,7 +381,15 @@ const Globe3DStage = forwardRef(({ land, lines, cities, zones, lockedHubs, selec
       g.width(width).height(height); wake();
     });
     ro.observe(el);
-    return () => { ro.disconnect(); clearTimeout(idleTimer); g.pauseAnimation(); g._destructor?.(); g.renderer().dispose(); el.innerHTML = ''; gRef.current = null; };
+    return () => {
+      document.removeEventListener('pointerup', onUp, { capture: true });
+      document.removeEventListener('pointercancel', onUp, { capture: true });
+      el.removeEventListener('pointerdown', onDown, { capture: true });
+      el.removeEventListener('wheel', onWheel, { capture: true });
+      clearTimeout(settleTimer); ro.disconnect(); clearTimeout(idleTimer); g.pauseAnimation();
+      for (const b of [borders.coarse, borders.detail]) { b?.geometry.dispose(); b?.material.dispose(); }
+      g._destructor?.(); g.renderer().dispose(); el.innerHTML = ''; gRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
