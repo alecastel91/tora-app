@@ -108,7 +108,7 @@ const en = {
     howToOutlook: "Outlook: Add calendar → Subscribe from web → paste the link.",
     howToNote: "Google refreshes subscribed calendars every 12–24 hours; Apple and Outlook within about an hour. Reset the links if one was shared by mistake: the old ones stop working at once.",
     section2Title: "Your calendar app → TORA",
-    section2Text: "Give TORA the private address of a personal calendar and its events appear on your TORA calendar exactly as they are. Only you can see them — never a promoter, never another member, never in any link. An all-day event closes the open date it covers; a meeting with a time does not. TORA re-reads the calendar every 15 minutes.",
+    section2Text: "Give TORA the private address of a personal calendar and its events appear on your TORA calendar exactly as they are. Only you can see them — never a promoter, never another member, never in any link. An all-day event closes the open date it covers, unless your calendar marks it as \"Free\"; a meeting with a time does not. TORA re-reads the calendar every 15 minutes.",
     section2TextAgent: "Give TORA the private address of a personal calendar and its events appear on your TORA calendar exactly as they are. Only you can see them — never a promoter, never another member, never in any link. They don't close your artists' open dates on their own: with the Agent plan TORA recognises the gigs, and a date closes once you confirm. TORA re-reads the calendar every 15 minutes.",
     whereTitle: "Where do I find my calendar's address?",
     whereGoogle: "Google Calendar (on a computer): Settings → your calendar → \"Secret address in iCal format\" → copy.",

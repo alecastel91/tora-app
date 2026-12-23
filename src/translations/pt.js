@@ -108,7 +108,7 @@ const pt = {
     howToOutlook: "Outlook: Adicionar calendário → Assinar da web → cole o link.",
     howToNote: "O Google atualiza calendários assinados a cada 12–24 horas; Apple e Outlook em cerca de uma hora. Compartilhou um link por engano? Redefina os links: os antigos param de funcionar na hora.",
     section2Title: "Seu app de calendário → TORA",
-    section2Text: "Dê à TORA o endereço privado de um calendário pessoal e os eventos dele aparecem no seu calendário TORA exatamente como estão. Só você os vê: nunca um promoter, nunca outro membro, nunca em um link. Um evento de dia inteiro fecha a data livre que cobre; uma reunião com horário, não. A TORA relê o calendário a cada 15 minutos.",
+    section2Text: "Dê à TORA o endereço privado de um calendário pessoal e os eventos dele aparecem no seu calendário TORA exatamente como estão. Só você os vê: nunca um promoter, nunca outro membro, nunca em um link. Um evento de dia inteiro torna indisponível a data livre correspondente, a menos que seu calendário marque o evento como «Disponível». Uma reunião com horário definido não altera a disponibilidade. A TORA relê o calendário a cada 15 minutos.",
     section2TextAgent: "Dê à TORA o endereço privado de um calendário pessoal e os eventos dele aparecem no seu calendário TORA exatamente como estão. Só você os vê: nunca um promoter, nunca outro membro, nunca em um link. Sozinhos, eles não fecham as datas livres dos seus artistas: com o Plano Agente, a TORA reconhece os shows e a data fecha quando você confirma. A TORA relê o calendário a cada 15 minutos.",
     whereTitle: "Onde encontro o endereço do meu calendário?",
     whereGoogle: "Google Agenda (no computador): Configurações → sua agenda → “Endereço secreto no formato iCal” → copiar.",
