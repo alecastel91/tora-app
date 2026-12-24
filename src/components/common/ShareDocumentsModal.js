@@ -75,7 +75,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                             letterSpacing: '0.05em',
                             fontWeight: 600,
                           }}>
-                            Skipped
+                            {t('bookings.docStatusSkipped')}
                           </span>
                         )}
                         <button

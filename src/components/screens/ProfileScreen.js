@@ -847,7 +847,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
                 className="btn btn-outline flex-1"
                 onClick={() => setProfileToDelete(null)}
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 className="btn btn-danger flex-1"

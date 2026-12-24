@@ -108,13 +108,13 @@ const ConnectionChoiceModal = ({ artist, onClose, onConnect }) => {
               className="btn btn-outline btn-modal-cancel"
               onClick={handleBack}
             >
-              Back
+              {t('common.back')}
             </button>
             <button
               className="btn btn-primary btn-modal-send"
               onClick={handleSendRequest}
             >
-              Send
+              {t('messages.send')}
             </button>
           </div>
         </div>
@@ -152,7 +152,7 @@ const ConnectionChoiceModal = ({ artist, onClose, onConnect }) => {
           ))}
 
           <button className="btn btn-secondary btn-full" onClick={() => setStep('choice')}>
-            Back
+            {t('common.back')}
           </button>
         </div>
       </Modal>

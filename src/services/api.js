@@ -714,7 +714,7 @@ class ApiService {
   }
   /** Open / close days by change ({ add, remove } day lists), applied to the stored set → { availableDates }. */
   async changeAvailableDates(profileId, { add = [], remove = [] }) {
-    const response = await fetch(`${API_URL}/profiles/${profileId}/available-dates`, { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify({ add, remove }) });
+    const response = await fetch(`${API_URL}/profiles/${profileId}/available-dates`, { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify({ add, remove }), keepalive: true }); // keepalive: finishes even if the app is closed meanwhile
     return this.handleResponse(response);
   }
   /** The owner's imported events touching [from, to] (YYYY-MM-DD, inclusive). */

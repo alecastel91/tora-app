@@ -280,7 +280,7 @@ const SignupScreen = ({ onSignupSuccess, onSwitchToLogin, initialCode = '' }) =>
               {t('signup.termsBefore')}{' '}
               <a href="https://torahub.io/terms" target="_blank" rel="noopener noreferrer">{t('signup.termsOfService')}</a>
               {' '}{t('signup.and')}{' '}
-              <a href="https://torahub.io/privacy" target="_blank" rel="noopener noreferrer">{t('signup.privacyPolicy')}</a>.
+              <a href="https://torahub.io/privacy" target="_blank" rel="noopener noreferrer">{t('signup.privacyPolicy')}</a>.{' '}
               {t('signup.termsReaffirm')}
             </p>
 

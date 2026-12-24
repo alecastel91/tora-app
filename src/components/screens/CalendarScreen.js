@@ -20,7 +20,7 @@ import useExternalEvents, { announceEventsChanged } from '../../hooks/useExterna
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { serverErrorText } from '../../utils/errors';
 import { ensureCalendarAiConsent } from '../../utils/aiConsent';
-import { createDateSaveQueue } from '../../utils/dateSaveQueue';
+import { createDateSaveQueue, keepUnsaved, takeUnsaved } from '../../utils/dateSaveQueue';
 
 /**
  * Own availability + travel schedule. With `targetProfile` (an agent editing a
@@ -178,6 +178,9 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
   // On mount and whenever the profile being edited changes.
   React.useEffect(() => {
     tripsReadFor.current = null;
+    // Taps the app was closed on before they were saved: first, then the read.
+    const unsaved = profile?.id && takeUnsaved(profile.id);
+    if (unsaved) saving('dates', apiService.changeAvailableDates(profile.id, unsaved)).catch((error) => console.error('[CalendarScreen] Unsaved dates could not be sent:', error));
     if (profile?.id) refreshCalendar(profile.id).catch((error) => console.error('[CalendarScreen] Failed to refresh calendar data:', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -353,6 +356,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     // One request at a time, in tap order: two in flight may reach the
     // server's row lock in either order, and "open A" landing after "close A"
     // would leave A open on the server while the screen shows it closed.
+    keepUnsaved(profileId, saveQueue.pending());
     const send = async () => {
       try {
         const { availableDates } = await apiService.changeAvailableDates(profileId, entry.delta);
@@ -360,11 +364,13 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
         if (profileRef.current?.id !== profileId) return;
         saveBurstRef.current.alerted = false;
         const next = saveQueue.succeed(entry, availableDates, selectedRef.current);
+        keepUnsaved(profileId, saveQueue.pending());
         if (next) showDates(next);
       } catch (error) {
         console.error('[CalendarScreen] Failed to save available dates:', error);
         if (profileRef.current?.id !== profileId) return;
         showDates(saveQueue.fail(entry, selectedRef.current));
+        keepUnsaved(profileId, saveQueue.pending());
         if (!saveBurstRef.current.alerted) {
           saveBurstRef.current.alerted = true;
           appAlert(serverErrorText(error, t, t('calendar.datesSaveFailed')));
@@ -1284,7 +1290,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
               {nativeDesktop ? desktopCalendarCard : (
               <div className="calendar-inline-wrapper">
                 <div className="calendar-header-inline">
-                  <button className="calendar-nav-btn" onClick={goToPreviousMonth}>
+                  <button className="calendar-nav-btn" onClick={goToPreviousMonth} aria-label={t('common.back')}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                       <path d="M12 16L6 10L12 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
@@ -1295,7 +1301,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
                       {t('calendar.markInstructions')}
                     </p>
                   </div>
-                  <button className="calendar-nav-btn" onClick={goToNextMonth}>
+                  <button className="calendar-nav-btn" onClick={goToNextMonth} aria-label={t('common.next')}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                       <path d="M4 10L10 16L16 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" transform="rotate(-90 10 10)"/>
                     </svg>
@@ -1453,7 +1459,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
               {nativeDesktop ? desktopCalendarCard : (
               <div className="calendar-inline-wrapper">
                 <div className="calendar-header-inline">
-                  <button className="calendar-nav-btn" onClick={goToPreviousMonth}>
+                  <button className="calendar-nav-btn" onClick={goToPreviousMonth} aria-label={t('common.back')}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                       <path d="M12 16L6 10L12 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
@@ -1464,7 +1470,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
                       {t('calendar.markInstructions')}
                     </p>
                   </div>
-                  <button className="calendar-nav-btn" onClick={goToNextMonth}>
+                  <button className="calendar-nav-btn" onClick={goToNextMonth} aria-label={t('common.next')}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                       <path d="M4 10L10 16L16 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" transform="rotate(-90 10 10)"/>
                     </svg>
@@ -1667,7 +1673,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
               className="btn btn-secondary"
               onClick={() => setShowLocationModal(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button 
               className="btn btn-primary"
@@ -1692,13 +1698,13 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
               className="btn btn-secondary"
               onClick={cancelDeleteSchedule}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               className="btn btn-danger"
               onClick={confirmDeleteSchedule}
             >
-              Delete
+              {t('common.delete')}
             </button>
           </div>
         </div>

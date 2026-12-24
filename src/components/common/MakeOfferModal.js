@@ -1061,7 +1061,7 @@ const MakeOfferModal = ({ isOpen, onClose, recipientProfile: recipientProp, outs
 
           <div className="make-offer-actions">
             <button type="button" className="btn btn-outline" onClick={onClose} disabled={loading}>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"

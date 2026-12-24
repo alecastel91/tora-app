@@ -39,6 +39,14 @@ export function createDateSaveQueue(initial) {
       return { delta, seq: ++sentSeq };
     },
 
+    /** All that is not answered yet as one change (the last word on each day), or null. */
+    pending() {
+      const open = new Map();
+      for (const { add, remove } of inflight) { for (const d of remove) open.set(d, false); for (const d of add) open.set(d, true); }
+      const days = [...open.keys()];
+      return days.length ? { add: days.filter((d) => open.get(d)), remove: days.filter((d) => !open.get(d)) } : null;
+    },
+
     /**
      * The server answered with its whole set. Returns the set to show: the
      * server's, with the saves still in flight and the unsaved taps on top,
@@ -72,4 +80,26 @@ export function createDateSaveQueue(initial) {
       return undo(selected);
     },
   };
+}
+
+// Saves go one at a time, so closing the app right after a few taps would lose
+// the ones still waiting. What is not answered yet stays on this device and is
+// sent when that calendar next opens, unless it is too old to still be meant.
+const UNSAVED_FOR = 10 * 60 * 1000;
+const unsavedKey = (profileId) => `tora:unsaved-dates:${profileId}`;
+
+export function keepUnsaved(profileId, change) {
+  try {
+    if (change) localStorage.setItem(unsavedKey(profileId), JSON.stringify({ at: Date.now(), change }));
+    else localStorage.removeItem(unsavedKey(profileId));
+  } catch { /* storage full or off: nothing kept */ }
+}
+
+/** The kept change, once, or null. */
+export function takeUnsaved(profileId) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(unsavedKey(profileId)));
+    localStorage.removeItem(unsavedKey(profileId));
+    return kept && Date.now() - kept.at < UNSAVED_FOR ? kept.change : null;
+  } catch { return null; }
 }

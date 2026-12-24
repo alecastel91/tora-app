@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDateSaveQueue } from './dateSaveQueue.js';
+import { createDateSaveQueue, keepUnsaved, takeUnsaved } from './dateSaveQueue.js';
 
 const sorted = (set) => [...set].sort();
 const A = '2027-01-10';
@@ -85,4 +85,30 @@ test('reset (profile switch) drops the previous calendar\'s saves in flight', ()
   q.reset([C]);
   // B is no longer "decided later": a fresh answer shows only the server's set.
   assert.deepEqual(sorted(q.succeed(q.begin(new Set([C, A])), [C, A], new Set([C, A]))), [A, C]);
+});
+
+test('pending: the unanswered saves as one change, the last word on each day', () => {
+  const q = createDateSaveQueue([C]);
+  assert.equal(q.pending(), null);
+  const a = q.begin(new Set([C, A]));
+  q.begin(new Set([C, A, B]));
+  q.begin(new Set([A])); // B closed again, C closed
+  assert.deepEqual(q.pending(), { add: [A], remove: [B, C] });
+  q.succeed(a, [C, A], new Set([A]));
+  assert.deepEqual(q.pending(), { add: [], remove: [B, C] });
+});
+
+test('unsaved taps are kept per calendar, handed out once, and not when old', (t) => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  t.after(() => { delete globalThis.localStorage; });
+  const change = { add: [A], remove: [] };
+  keepUnsaved('one', change);
+  assert.equal(takeUnsaved('two'), null);
+  assert.deepEqual(takeUnsaved('one'), change);
+  assert.equal(takeUnsaved('one'), null);
+  keepUnsaved('one', change); keepUnsaved('one', null);
+  assert.equal(takeUnsaved('one'), null);
+  store.set('tora:unsaved-dates:one', JSON.stringify({ at: Date.now() - 11 * 60 * 1000, change }));
+  assert.equal(takeUnsaved('one'), null);
 });
