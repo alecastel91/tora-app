@@ -3483,6 +3483,7 @@ const ko = {
     dealClosed: "이 부킹은 더 이상 넘길 수 없습니다.",
     contractSigned: "이 계약서는 이미 양측이 서명했습니다.",
     contractChanged: "계약서가 교체되었습니다. 새 계약서를 열어 확인한 후 서명해 주세요",
+    eventDatePassed: "이벤트 날짜가 지나 이 오퍼를 수락하거나 카운터 오퍼를 보낼 수 없습니다",
     alreadyCompleted: "이 부킹은 이미 완료되었습니다.",
     alreadySettled: "이 결제는 이미 정산되었습니다.",
     alreadyCancelled: "이 부킹은 이미 취소되었습니다.",

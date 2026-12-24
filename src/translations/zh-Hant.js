@@ -3483,6 +3483,7 @@ const zhHant = {
     dealClosed: "這場演出已無法轉交給其他經紀人管理。",
     contractSigned: "此合約雙方均已簽署。",
     contractChanged: "此合約已被替換。請先開啟並查看新合約，再進行簽署",
+    eventDatePassed: "活動日期已過，無法再接受此演出邀約或提出還價",
     alreadyCompleted: "此演出已完成。",
     alreadySettled: "此款項已結清。",
     alreadyCancelled: "此演出已取消。",

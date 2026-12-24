@@ -1187,7 +1187,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error submitting counter-offer:', error);
-      appAlert(serverErrorText(error, t, t('chat.failedToSubmitCounterOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToSubmitCounterOffer')));
     } finally {
       setActionBusy(false);
     }

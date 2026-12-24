@@ -3483,6 +3483,7 @@ const ja = {
     dealClosed: "このブッキングはもう引き継げません。",
     contractSigned: "この契約書はすでに双方が署名済みです。",
     contractChanged: "この契約書は差し替えられました。新しい契約書を開いて確認してから署名してください",
+    eventDatePassed: "イベントの日程が過ぎているため、このオファーの承諾やカウンターオファーはできません",
     alreadyCompleted: "このブッキングはすでに完了しています。",
     alreadySettled: "この支払いはすでに解決済みです。",
     alreadyCancelled: "このブッキングはすでにキャンセルされています。",

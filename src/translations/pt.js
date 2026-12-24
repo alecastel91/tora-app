@@ -3483,6 +3483,7 @@ const pt = {
     dealClosed: "Este booking não pode mais ser repassado.",
     contractSigned: "Este contrato já foi assinado pelas duas partes.",
     contractChanged: "Este contrato foi substituído. Abra e revise o novo antes de assinar",
+    eventDatePassed: "A data do evento já passou: esta proposta não pode mais ser aceita nem receber contraproposta",
     alreadyCompleted: "Este booking já foi concluído.",
     alreadySettled: "Este pagamento já foi resolvido.",
     alreadyCancelled: "Este booking já foi cancelado.",

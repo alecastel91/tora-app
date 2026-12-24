@@ -338,7 +338,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       reloadProfileData();
     } catch (err) {
       console.error('Error accepting deal:', err);
-      appAlert(serverErrorText(err, t, t('chat.failedToAcceptOffer')));
+      // The verification gate opens its own screen: no "failed" on top of it.
+      if (!isVerificationGate(err)) appAlert(serverErrorText(err, t, t('chat.failedToAcceptOffer')));
     } finally {
       setActionBusy(false);
     }

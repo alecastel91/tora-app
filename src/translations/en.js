@@ -3492,6 +3492,7 @@ const en = {
     dealClosed: "This booking can no longer be handed over.",
     contractSigned: "This contract is already signed by both sides.",
     contractChanged: "This contract has been replaced. Open and review the new one before signing",
+    eventDatePassed: "The event date has passed, so this offer can no longer be accepted or countered",
     alreadyCompleted: "This booking is already completed.",
     alreadySettled: "This payment is already settled.",
     alreadyCancelled: "This booking is already cancelled.",
