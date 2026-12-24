@@ -11,3 +11,6 @@ frontend.log
 dist-preview
 .env.beta.vercel
 .vite-desktop
+
+# The local test world: database, build and logs (scripts/local-world)
+.local-world/

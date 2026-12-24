@@ -2,14 +2,16 @@
 # Layout sweep: can every screen be scrolled to its end, and is nothing stuck
 # under a bottom bar? Phone 390x844, laptop 1280x650, desktop 1440x900; the
 # pre-launch (profile-only) pages and the full app; artist, agent, promoter
-# and a free artist. Runs on LOCAL DEV only: app on :3002, backend on :5002
-# (VITE_API_URL=http://localhost:5002/api), dev database. Exit 1 on any FAIL.
+# and a free artist. Exit 1 on any FAIL.
+#   npm run sweep   on the local test world: nothing to start, no real database
+#   ./run.sh        on LOCAL DEV: app on :3002, backend on :5002
+#                   (VITE_API_URL=http://localhost:5002/api), dev database
 # Born 2026-12-21 after a member could not scroll the pre-launch home on desktop.
 set -u
 cd "$(dirname "$0")"
 OUT=${1:-/tmp/tora-layout-sweep}; rm -rf "$OUT"; mkdir -p "$OUT"
-curl -sf http://localhost:5002/api/health >/dev/null || { echo "backend :5002 is not running"; exit 2; }
-curl -sf http://localhost:3002 >/dev/null || { echo "app :3002 is not running"; exit 2; }
+[ -n "${TORA_LOCAL_WORLD:-}" ] || curl -sf http://localhost:5002/api/health >/dev/null || { echo "backend :5002 is not running"; exit 2; }
+[ -n "${TORA_LOCAL_WORLD:-}" ] || curl -sf http://localhost:3002 >/dev/null || { echo "app :3002 is not running"; exit 2; }
 state() { node devState.cjs "$@" >/dev/null || exit 2; }
 run() { node sweep.mjs "$OUT" "$1" "$2" "$PWD/$3" 2>&1 | tee -a "$OUT/sweep.log" | grep -E "^(FAIL|ok)"; [ "${PIPESTATUS[0]}" -eq 0 ] || touch "$OUT/.crashed"; }
 # Accounts don't depend on each other: up to 3 at once (each is a headless Chrome).

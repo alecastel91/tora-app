@@ -726,3 +726,11 @@ The `api.js` service class organizes endpoints into these groups:
 Never remove either rule from `build`; add globals to eslint.config.js instead of disabling `no-undef`, and move the declaration instead of disabling `no-use-before-define`.
 
 **What lint still cannot catch:** a component that renders but throws for other reasons. After touching a component that does arithmetic or reads context, render it — dev stack, headless, or a throwaway `renderToString` harness. A green build proves the module parses, not that a screen appears.
+
+## Tests on the local world (since 2026-12-24)
+Before publishing, on this Mac, nothing to start first:
+- `npm run journeys` — a member's main journeys in a real browser, phone and desktop: join by invitation, edit profile, sign out and in, open dates and a trip, offer → acceptance → contract signed by both → chat. `npm run journeys -- booking phone` runs one. A failure leaves a picture and a `.log` of its steps in `.local-world/journeys`.
+- `npm run sweep` — the layout sweep on the same local world.
+- `node scripts/local-world/world.mjs up` — the same world to click around in; `reset` forgets it.
+
+`scripts/local-world` runs its own Postgres, backend, production build of the app, and stand-ins for email, storage and realtime. `tora-backend/.env` is never read and no connection leaves the Mac (`guard.cjs`, checked on every start). Every account is invented (`seed.cjs`). It is not part of `build` or CI.

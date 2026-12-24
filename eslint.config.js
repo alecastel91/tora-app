@@ -22,7 +22,7 @@
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/**', 'dist-preview/**', 'dev-dist/**', 'public/**', '.vite-desktop/**'] },
+  { ignores: ['dist/**', 'dist-preview/**', 'dev-dist/**', 'public/**', '.vite-desktop/**', '.local-world/**'] },
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },
