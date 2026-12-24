@@ -178,9 +178,10 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
   // On mount and whenever the profile being edited changes.
   React.useEffect(() => {
     tripsReadFor.current = null;
-    // Taps the app was closed on before they were saved: first, then the read.
+    // Taps the app was closed on before they were saved: after any save still
+    // under way (a profile left and reopened at once), before the read.
     const unsaved = profile?.id && takeUnsaved(profile.id);
-    if (unsaved) saving('dates', apiService.changeAvailableDates(profile.id, unsaved)).catch((error) => console.error('[CalendarScreen] Unsaved dates could not be sent:', error));
+    if (unsaved) saving('dates', savesRef.current.dates.chain.then(() => apiService.changeAvailableDates(profile.id, unsaved))).catch((error) => console.error('[CalendarScreen] Unsaved dates could not be sent:', error));
     if (profile?.id) refreshCalendar(profile.id).catch((error) => console.error('[CalendarScreen] Failed to refresh calendar data:', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
