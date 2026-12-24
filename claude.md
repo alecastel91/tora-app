@@ -729,7 +729,7 @@ Never remove either rule from `build`; add globals to eslint.config.js instead o
 
 ## Tests on the local world (since 2026-12-24)
 Before publishing, on this Mac, nothing to start first:
-- `npm run journeys` — a member's main journeys in a real browser, phone and desktop: join by invitation, edit profile, sign out and in, open dates and a trip, offer → acceptance → contract signed by both → chat. `npm run journeys -- booking phone` runs one. A failure leaves a picture and a `.log` of its steps in `.local-world/journeys`.
+- `npm run journeys` — a member's main journeys in a real browser, phone and desktop: join by invitation, edit profile, sign out and in, open dates and a trip, offer → acceptance → contract signed by both → chat → show played, payment still open. `npm run journeys -- booking phone` runs one. A failure leaves a picture and a `.log` of its steps in `.local-world/journeys`.
 - `npm run sweep` — the layout sweep on the same local world.
 - `node scripts/local-world/world.mjs up` — the same world to click around in; `reset` forgets it.
 

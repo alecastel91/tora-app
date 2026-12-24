@@ -1725,16 +1725,6 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async signContract(dealId, profileId) {
-    const response = await fetch(`${API_URL}/deals/${dealId}/sign-contract`, {
-      method: 'PUT',
-      headers: this.getHeaders(),
-      body: JSON.stringify({ profileId })
-    });
-
-    return this.handleResponse(response);
-  }
-
   async sendAndSignContract(dealId, profileId, documentData, signatureData) {
     const response = await fetch(`${API_URL}/deals/${dealId}/send-and-sign-contract`, {
       method: 'PUT',

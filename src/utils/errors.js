@@ -114,6 +114,7 @@ const SERVER_ERROR_KEYS = {
   SAME_ACCOUNT_REPRESENTATION: 'errors.sameAccount',
   // Booking steps another tab or the other side already took (server: routes/deals.js, contracts.js).
   CONTRACT_SIGNED: 'errors.contractSigned',
+  CONTRACT_CHANGED: 'errors.contractChanged',
   ALREADY_COMPLETED: 'errors.alreadyCompleted',
   ALREADY_SETTLED: 'errors.alreadySettled',
   ALREADY_CANCELLED: 'errors.alreadyCancelled',

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { API_KEY, API_URL, BACKEND, PASSWORD } from '../local-world/env.mjs';
+import { API_KEY, API_URL, BACKEND, PASSWORD, dbUrl } from '../local-world/env.mjs';
 
 const later = (days) => { const d = new Date(Date.now() + days * 864e5); return d.toISOString().slice(0, 10); };
 // The bar on the phone, the side menu on the desktop.
@@ -18,6 +18,15 @@ async function testPdf(outDir) {
   const file = path.join(outDir, 'Performance agreement.pdf');
   fs.writeFileSync(file, await doc.save());
   return file;
+}
+
+/** The night of this event was two days ago. */
+async function letTheShowPass(eventName, artistName) {
+  const { Client } = createRequire(path.join(BACKEND, 'package.json'))('pg');
+  const db = new Client({ connectionString: dbUrl('tora') }); await db.connect();
+  const { rowCount } = await db.query("update deals set date = current_date - 2 where event_name = $1 and artist_id = (select id from profiles where name = $2)", [eventName, artistName]);
+  await db.end();
+  if (rowCount !== 1) throw new Error(`moved ${rowCount} bookings to the past, not 1`);
 }
 
 export const JOURNEYS = {
@@ -91,7 +100,7 @@ export const JOURNEYS = {
     await page.tap(next); await page.see(day(10, true)); await page.gone(day(11, true));
   },
 
-  /** Search → offer → accepted → contract sent signed → countersigned → chat. */
+  /** Search → offer → accepted → contract sent signed → countersigned → chat → played → payment still open. */
   async booking({ open, size, outDir }) {
     const [promoter, artist] = [await open('promoter'), await open('artist')];
     await Promise.all([promoter.signIn(`promoter.${size}@journey.local`, PASSWORD), artist.signIn(`artist.${size}@journey.local`, PASSWORD)]);
@@ -134,6 +143,18 @@ export const JOURNEYS = {
     }
     await artist.open(); await go(artist, 'Bookings');
     await artist.see('Journey night', { partial: true });
+
+    await letTheShowPass('Journey night', `Artist ${size}`);
+    const openPast = async (page) => {
+      await page.open(); await go(page, 'Bookings');
+      await page.tap({ text: 'Past', css: 'button' }, { partial: true }); await page.tap('Journey night', { partial: true });
+    };
+    await openPast(artist);
+    await artist.tap({ text: 'Mark as completed', css: 'button' });
+    await artist.gone({ text: 'Mark as completed', css: 'button' });
+    await openPast(promoter);
+    await promoter.see({ text: 'Update Payment', css: 'button' }, { partial: true });
+    await Promise.all([artist.shot('completed'), promoter.shot('completed')]);
   },
 };
 

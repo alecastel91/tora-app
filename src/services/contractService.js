@@ -45,7 +45,7 @@ export const getContractFileUrl = (filename, profileId, token) => {
  * Sign a contract
  * @param {string} dealId - The deal ID
  * @param {string} profileId - The profile ID signing the contract
- * @param {Object} signatureData - Signature data (fullName, consentGiven, viewingTime)
+ * @param {Object} signatureData - Signature data (fullName, consentGiven, viewingTime) and documentUrl, the contract the signer has in front of them (409 CONTRACT_CHANGED when the booking holds another one)
  * @param {string} token - Authentication token
  * @returns {Promise<Object>} Signature response
  */
@@ -63,12 +63,7 @@ export const signContract = async (dealId, profileId, signatureData, token) => {
     })
   });
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to sign contract');
-  }
-
-  return response.json();
+  return apiService.handleResponse(response);
 };
 
 /**

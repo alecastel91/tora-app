@@ -7,6 +7,7 @@ const serverError = (data, status = 400) => Object.assign(new Error(data.error |
 
 test('a known server code gets its own translated sentence', () => {
   assert.equal(serverErrorText(serverError({ code: 'TOUR_CLOSED_TO_OFFERS' }), t, 'fallback'), '[errors.tourClosedToOffers]');
+  assert.equal(serverErrorText(serverError({ code: 'CONTRACT_CHANGED' }), t), '[errors.contractChanged]');
   assert.equal(serverErrorText(serverError({ code: 'ALREADY_SETTLED' }), t, 'fallback'), '[errors.alreadySettled]');
   assert.equal(serverErrorText(serverError({ code: 'TOUR_DATE_OUT_OF_RANGE' }), t, 'fallback'), '[errors.tourDateOutOfRange]');
   assert.equal(serverErrorText(serverError({ code: 'AI_READ_LIMIT', scope: 'day' }), t, 'fallback'), '[errors.aiReadLimitDay]');

@@ -67,3 +67,8 @@ export function signatureIsArtistSide(sig, deal) {
   if (sig?.role) return sig.role === 'ARTIST';
   return (sig?.profileId || sig?.signedBy) === deal?.artistId;
 }
+
+/** The profile opened THIS contract: a view from before it was sent was of an earlier one. */
+export function hasViewedContract(contract, profileId) {
+  return (contract?.viewedBy || []).some((v) => v.profile === profileId && (!contract.sentAt || v.viewedAt >= contract.sentAt));
+}

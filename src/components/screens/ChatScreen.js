@@ -12,7 +12,6 @@ import contractService from '../../services/contractService';
 import { subscribeToChat } from '../../services/realtime';
 import OfferFlow, { prefetchOfferRoute } from '../common/OfferFlow';
 import SignContractModal from '../common/SignContractModal';
-import ContractViewer from '../common/ContractViewer';
 import AddContractModal from '../common/AddContractModal';
 import DraftContractModal from '../common/DraftContractModal';
 import ShareDocumentsModal from '../common/ShareDocumentsModal';
@@ -20,7 +19,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import ImageLightbox from '../common/ImageLightbox';
 import SafetyMenu from '../common/SafetyMenu';
 import EventLogisticsDetails from '../common/EventLogisticsDetails';
-import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
+import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide, hasViewedContract } from '../../utils/contractSigner';
 import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
 import { PlaneIcon } from '../../utils/icons';
@@ -31,6 +30,7 @@ import { performanceTypeLabel } from '../../utils/dealStatus';
 import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { dealDeadlines } from '../../utils/paymentSummary';
+import { counterExtras, dealExtras, extraLabel, parseExtras } from '../../utils/offerExtras';
 import { setLength } from '../../utils/setLength';
 import { readContractModification } from '../../utils/contractModification';
 
@@ -79,22 +79,13 @@ const TRANSLATE_BUTTON_STYLE = {
 // The final payment can never be due before the deposit (same rule as MakeOffer).
 const DEADLINE_KEYS = { start: 'depositDeadline', end: 'finalPaymentDeadline' };
 
-/* The terms on the table now: a counter writes its extras (JSON in
-   additionalTerms) and deadlines to the newest offerHistory entry, while
-   deal.extras keeps the original offer's. */
+/* The terms on the table now: a counter writes its extras and deadlines to
+   the newest offerHistory entry, while deal.extras keeps the original offer's. */
 const latestTerms = (deal) => {
   const history = Array.isArray(deal?.offerHistory) ? deal.offerHistory : [];
   const last = history[history.length - 1] || {};
-  let extras = deal?.extras || {};
-  const raw = last.additionalTerms ?? deal?.additionalTerms;
-  if (raw) {
-    try {
-      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (parsed && typeof parsed === 'object') extras = parsed;
-    } catch { /* free-text terms: keep the original extras */ }
-  }
   return {
-    extras,
+    extras: dealExtras(deal),
     depositDeadline: last.depositDeadline || deal?.depositDeadline || '',
     finalPaymentDeadline: last.finalPaymentDeadline || deal?.finalPaymentDeadline || '',
   };
@@ -179,7 +170,6 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   const [selectedArtistForDocs, setSelectedArtistForDocs] = useState(null);
   const [loadingArtistDocs, setLoadingArtistDocs] = useState(false);
   const [showSignContractModal, setShowSignContractModal] = useState(false);
-  const [showContractViewer, setShowContractViewer] = useState(false);
   const [selectedContractData, setSelectedContractData] = useState(null);
   const [showAddContractModal, setShowAddContractModal] = useState(false);
   const [pendingContractToSign, setPendingContractToSign] = useState(null);
@@ -194,10 +184,10 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
   // Bumped when the PdfViewer reports a successful PDF load — used as a
   // "really viewed" signal to gate the sign modal's submit.
   const [viewConfirmedSignal, setViewConfirmedSignal] = useState(0);
-  // Deal IDs whose contract the user opened from a chat card during this
+  // Contract files the user opened from a chat card during this
   // session. Used to unlock the sign modal immediately without waiting for
   // the async trackContractView round-trip to land in the DB.
-  const [locallyViewedDealIds, setLocallyViewedDealIds] = useState(() => new Set());
+  const [locallyViewedUrls, setLocallyViewedUrls] = useState(() => new Set());
 
   // Every Sign button in the thread opens the full signing flow (name,
   // consent, certificate, emails) — never a one-tap signature.
@@ -210,12 +200,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     // a user who just clicked Open seconds ago.
     // The deal also says in which capacity the viewer signs (an agent signs
     // on behalf of the artist), as on the booking page.
-    let initiallyViewed = locallyViewedDealIds.has(msg.dealId);
+    let initiallyViewed = locallyViewedUrls.has(msg.documentAttachment.url);
     let deal = null;
     try {
-      deal = await apiService.getDeal(msg.dealId, currentUser.id);
-      const viewedBy = deal?.contract?.viewedBy || [];
-      initiallyViewed = initiallyViewed || viewedBy.some((v) => v.profile === currentUser.id);
+      const fresh = await apiService.getDeal(msg.dealId, currentUser.id);
+      deal = fresh.deal || fresh;
+      initiallyViewed = initiallyViewed || hasViewedContract(deal.contract, currentUser.id);
     } catch (_) { /* default to not viewed, no capacity line */ }
     setSelectedContractData({
       dealId: msg.dealId,
@@ -833,6 +823,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           ...deal,
           currentFee: original.fee,
           currency: original.currency || deal.currency,
+          extras: original.extras || deal.extras,
           additionalTerms: original.additionalTerms || null,
           notes: original.notes || null,
           isHistoricalView: true
@@ -940,8 +931,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     const prev = history[history.length - 2] || {};
     if (field === 'fee') return last.fee !== prev.fee || last.currency !== prev.currency;
     if (field === 'extras') {
-      const norm = (e) => JSON.stringify(e.additionalTerms ?? e.extras ?? null);
-      return norm(last) !== norm(prev);
+      const upTo = (n) => JSON.stringify(dealExtras({ offerHistory: history.slice(0, n), extras: history[0]?.extras }));
+      return upTo(history.length) !== upTo(history.length - 1);
     }
     // Counters omit untouched fields (null) — absence is not a change.
     if (last[field] === null || last[field] === undefined) return false;
@@ -1089,7 +1080,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
         ? String(roundAmount(Number(deal.currentFee), deal.currency || counterOfferData.currency))
         : counterOfferData.fee.replace(/,/g, ''),
       currency: deal?.currency || counterOfferData.currency,
-      extras: counterOfferData.extras,
+      extras: latest.extras,
       depositDeadline: latest.depositDeadline,
       finalPaymentDeadline: latest.finalPaymentDeadline,
       notes: ''
@@ -1179,18 +1170,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
     setActionBusy(true);
     try {
-      const extras = {};
-      if (reviewData.extras && Object.keys(reviewData.extras).length > 0) {
-        Object.entries(reviewData.extras).forEach(([key, value]) => {
-          if (value) extras[key] = value;
-        });
-      }
-
       await apiService.counterDeal(dealId, {
         profileId: currentUser.id,
         fee: feeValue,
         currency: reviewData.currency,
-        additionalTerms: Object.keys(extras).length > 0 ? JSON.stringify(extras) : null,
+        additionalTerms: counterExtras(reviewData.extras, dealExtras(selectedOffer)),
         depositDeadline: reviewData.depositDeadline || null,
         finalPaymentDeadline: reviewData.finalPaymentDeadline || null,
         notes: reviewData.notes || null
@@ -1703,10 +1687,10 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             // onLoaded — closing before load shouldn't count.
                             setPdfViewerTrackDealId(msg.dealId || null);
                             if (msg.dealId) {
-                              setLocallyViewedDealIds((prev) => {
-                                if (prev.has(msg.dealId)) return prev;
+                              setLocallyViewedUrls((prev) => {
+                                if (prev.has(msg.documentAttachment.url)) return prev;
                                 const next = new Set(prev);
-                                next.add(msg.dealId);
+                                next.add(msg.documentAttachment.url);
                                 return next;
                               });
                             }
@@ -2513,7 +2497,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                       {Object.entries(selectedOffer.extras).map(([key, value]) => (
                         <div key={key} className="extra-item-row">
                           <span className="extra-tick">✓</span>
-                          <span className="extra-name">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                          <span className="extra-name">{extraLabel(key, t)}</span>
                           {value && value !== 'Included' && value !== true && (
                             <span className="extra-note-inline">{value}</span>
                           )}
@@ -2523,24 +2507,17 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   </div>
                 )}
                 {selectedOffer.additionalTerms && (() => {
-                  let parsedTerms = null;
-                  try {
-                    const parsed = typeof selectedOffer.additionalTerms === 'string'
-                      ? JSON.parse(selectedOffer.additionalTerms)
-                      : selectedOffer.additionalTerms;
-                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                      parsedTerms = parsed;
-                    }
-                  } catch (e) { /* not JSON */ }
+                  const parsedTerms = parseExtras(selectedOffer.additionalTerms);
+                  if (parsedTerms && Object.keys(parsedTerms).length === 0) return null;
 
                   return parsedTerms ? (
                     <div className="offer-detail-row">
                       <span className="detail-label">{t('chat.extrasLabel')}</span>
                       <div className="detail-value extras-list">
-                        {Object.entries(parsedTerms).filter(([, v]) => v).map(([key, value]) => (
+                        {Object.entries(parsedTerms).map(([key, value]) => (
                           <div key={key} className="extra-item-row">
                             <span className="extra-tick">✓</span>
-                            <span className="extra-name">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            <span className="extra-name">{extraLabel(key, t)}</span>
                             {value && value !== 'Included' && value !== true && (
                               <span className="extra-note-inline">{value}</span>
                             )}
@@ -3056,7 +3033,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             {Object.entries(counterOfferData.extras).map(([key, value]) => (
                               <div key={key} className="extra-item-row">
                                 <span className="extra-tick">✓</span>
-                                <span className="extra-name">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                                <span className="extra-name">{extraLabel(key, t)}</span>
                                 {value && value !== 'Included' && value !== true && (
                                   <span className="extra-note-inline">{value}</span>
                                 )}
@@ -3471,7 +3448,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               await contractService.signContract(
                 selectedContractData.dealId,
                 currentUser.id,
-                signatureData,
+                { ...signatureData, documentUrl: selectedContractData.contractUrl },
                 token
               );
               appAlert(t('chat.contractSignedSuccess'));
@@ -3479,6 +3456,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               setShowSignContractModal(false);
               setSelectedContractData(null);
             } catch (err) {
+              if (isVerificationGate(err)) return; // its own screen opens; the modal closes
+              if (err.code === 'CONTRACT_CHANGED') {
+                fetchMessages();
+                appAlert(serverErrorText(err, t));
+                return;
+              }
               throw new Error(serverErrorText(err, t, t('chat.failedToSignContract')));
             }
           }}
@@ -3504,32 +3487,6 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
             }
           }}
           onOpenContract={() => setPdfViewerUrl(getFullUrl(selectedContractData.contractUrl))}
-        />
-      )}
-
-      {/* Contract Viewer Modal */}
-      {showContractViewer && selectedContractData && (
-        <ContractViewer
-          isOpen={showContractViewer}
-          onClose={() => {
-            setShowContractViewer(false);
-            setSelectedContractData(null);
-          }}
-          contractUrl={selectedContractData.contractUrl}
-          dealId={selectedContractData.dealId}
-          onTrackView={async (viewDuration) => {
-            try {
-              const token = localStorage.getItem('token');
-              await contractService.trackContractView(
-                selectedContractData.dealId,
-                currentUser.id,
-                viewDuration,
-                token
-              );
-            } catch (err) {
-              console.error('Failed to track contract view:', err);
-            }
-          }}
         />
       )}
 
@@ -3610,6 +3567,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
               await fetchMessages();
               appAlert(t('chat.contractSentAndSignedSuccess'));
             } catch (err) {
+              if (isVerificationGate(err)) return; // its own screen opens; the modal closes
               throw new Error(serverErrorText(err, t, t('chat.failedToSendAndSignContract')));
             }
           }}

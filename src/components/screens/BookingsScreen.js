@@ -15,7 +15,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import ImageLightbox from '../common/ImageLightbox';
 import TravelPermitPanel from '../common/TravelPermitPanel';
 
-import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide } from '../../utils/contractSigner';
+import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide, hasViewedContract } from '../../utils/contractSigner';
 import { toRepEntries, repEntryId, repEntryName, findRepEntry } from '../../utils/representation';
 import { DOC_CATEGORIES, categoryStatus, documentsStillDue } from '../../utils/documentCategories';
 import { getDealDisplayStatus, DEAL_DISPLAY_STATUSES } from '../../utils/dealDisplayStatus';
@@ -34,7 +34,8 @@ import { appAlert, appConfirm } from '../../utils/dialogs';
 import { profileRoleLabel, getAvatarClass, isBooker } from '../../utils/roles';
 import { Avatar } from '../desktop/primitives';
 import { tabFor, dealDayKey } from '../desktop/dealRow';
-import { serverErrorText } from '../../utils/errors';
+import { isVerificationGate, serverErrorText } from '../../utils/errors';
+import { dealExtras, extraLabel, parseExtras } from '../../utils/offerExtras';
 import EventPhotoPicker from '../common/EventPhotoPicker';
 import ExternalOffers from '../common/ExternalOffers';
 
@@ -85,7 +86,6 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
   const [declineReason, setDeclineReason] = useState('');
 
   // Workflow state
-  const [showContractModal, setShowContractModal] = useState(false);
   const [showAddContractModal, setShowAddContractModal] = useState(false);
   const [showDocumentModal, setShowDocumentModal] = useState(false);
   const [invoiceDeal, setInvoiceDeal] = useState(null);
@@ -192,18 +192,18 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
   useLiveDeals(currentUser?.id, () => fetchDeals(), { active: isActive });
 
   useEffect(() => {
-    if (showContractModal || showDocumentModal) {
+    if (showDocumentModal) {
       reloadProfileData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showContractModal, showDocumentModal]);
+  }, [showDocumentModal]);
 
   // Fetch artist profile when ANY workflow modal opens that needs the
   // artist's library — contracts, document-sharing, and the add-contract
   // picker. Depend on stable ids to avoid rate-limit bursts.
   useEffect(() => {
     const fetchArtistProfile = async () => {
-      if ((showContractModal || showAddContractModal) && selectedDealForWorkflow?.artistId) {
+      if (showAddContractModal && selectedDealForWorkflow?.artistId) {
         try {
           const profile = await apiService.getProfile(selectedDealForWorkflow.artistId);
           setArtistProfile(profile);
@@ -217,7 +217,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     };
     fetchArtistProfile();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showContractModal, showAddContractModal, selectedDealForWorkflow?.artistId]);
+  }, [showAddContractModal, selectedDealForWorkflow?.artistId]);
 
   const [hasMoreDeals, setHasMoreDeals] = useState(false);
   const [loadingOlderDeals, setLoadingOlderDeals] = useState(false);
@@ -702,17 +702,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       hospitalityRider: t('chat.hospitalityRider'),
       invoice: t('chat.invoice'),
     },
-    extra: {
-      travelIn: t('chat.travelIn'),
-      travelOut: t('chat.travelOut'),
-      transportation: t('chat.transportation'),
-      accommodation: t('chat.accommodation'),
-      meals: t('chat.meals'),
-    },
   }), [t]);
   const statusLabel = (s) => labelMaps.status[s] || s;
   const docCatLabel = (cat) => labelMaps.docCat[cat.key] || cat.label;
-  const extraLabel = (key) => labelMaps.extra[key] || key.replace(/([A-Z])/g, ' $1').trim();
 
   // Minimal venue awareness/consent card. The promoter↔venue conversation
   // happened offline — the venue is only giving a greenlight, so this shows NO
@@ -1032,15 +1024,16 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                             setActionBusy(true);
                             try {
                               let initiallyViewed = false;
+                              let current = deal; // the contract as it is now, not as listed
                               try {
                                 const fresh = await apiService.getDeal(deal.id, currentUser.id);
-                                const viewedBy = fresh?.contract?.viewedBy || [];
-                                initiallyViewed = viewedBy.some((v) => v.profile === currentUser.id);
+                                current = fresh.deal || fresh;
+                                initiallyViewed = hasViewedContract(current.contract, currentUser.id);
                               } catch (_) { /* default false */ }
                               setRecipientSignData({
-                                deal,
+                                deal: current,
                                 // A stored file or a documentId-only contract: both are signable.
-                                contractUrl: contractFileUrl(deal, currentUser.id),
+                                contractUrl: contractFileUrl(current, currentUser.id),
                                 senderName: otherPartyName,
                                 initiallyViewed,
                               });
@@ -1305,7 +1298,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     const canRespond = (lastOffer ? lastOffer.offeredBy !== currentUser.id : !isOutgoing)
       && !hideWorkflow && (deal.status === 'PENDING' || deal.status === 'NEGOTIATING');
     // Buttons for what is due now live in the Next step box.
-    const timelineShown = deal.status === 'ACCEPTED' && !hideWorkflow;
+    const live = deal.status === 'ACCEPTED' && !hideWorkflow;
+    // After "Completed" only the payment can still move.
+    const timelineShown = live || (deal.status === 'COMPLETED' && !hideWorkflow);
     const artistSide = isArtistSideForDeal(deal, currentUser);
     // Sending, signing and withdrawing live in the Next step box until both have signed.
     const contractOpen = deal.contract?.status !== 'FULLY_SIGNED' && !deal.contract?.skipped;
@@ -1388,19 +1383,12 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     // colon the older card layout used).
     const lbl = (key) => t(key).replace(/\s*[:：]\s*$/, '');
     const extrasText = (() => {
-      let extras = null;
-      if (deal.additionalTerms) {
-        try {
-          const parsed = typeof deal.additionalTerms === 'string' ? JSON.parse(deal.additionalTerms) : deal.additionalTerms;
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) extras = parsed;
-        } catch (e) { /* free text, shown as additional terms */ }
-      }
-      if (!extras && deal.extras && Object.keys(deal.extras).length > 0) extras = deal.extras;
-      if (!extras) return null;
-      return Object.entries(extras).filter(([, v]) => v)
-        .map(([k, v]) => (v === 'Included' || v === true ? extraLabel(k) : `${extraLabel(k)}: ${v}`)).join(', ');
+      const extras = dealExtras(deal);
+      if (Object.keys(extras).length === 0) return null;
+      return Object.entries(extras)
+        .map(([k, v]) => (v === 'Included' || v === true ? extraLabel(k, t) : `${extraLabel(k, t)}: ${v}`)).join(', ');
     })();
-    const freeTerms = !extrasText && deal.additionalTerms && typeof deal.additionalTerms === 'string' ? deal.additionalTerms : null;
+    const freeTerms = !extrasText && !parseExtras(deal.additionalTerms) && typeof deal.additionalTerms === 'string' ? deal.additionalTerms : null;
     const lineupNames = Array.isArray(deal.lineup) ? deal.lineup.map((a) => (typeof a === 'string' ? a : a?.name)).filter(Boolean) : [];
     const { depositDeadline, finalPaymentDeadline } = dealDeadlines(deal);
     const facts = [
@@ -1498,7 +1486,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               <p className="booking-next-text">{statusLine.text}</p>
               {timelineShown && (
                 <div className="workflow-actions booking-next-actions">
-                  {contractOpen && contractSlot()}
+                  {live && contractOpen && contractSlot()}
                   {statusLine.key === 'shareDocs' && (
                     <>
                       <button className="btn btn-primary" onClick={() => { setSelectedDealForWorkflow(deal); setShowDocumentModal(true); }}>
@@ -1510,7 +1498,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     </>
                   )}
                   {paymentSlot()}
-                  {eventPassed && artistSide && (
+                  {live && eventPassed && artistSide && (
                     <button className="btn btn-primary" disabled={actionBusy} onClick={() => handleCompleteDeal(deal)}>
                       {actionBusy ? '...' : t('bookings.markCompleted')}
                     </button>
@@ -1681,7 +1669,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           })()}
 
           {/* Closing a confirmed booking early stays available, quietly. */}
-          {timelineShown && (
+          {live && (
             <button type="button" className="booking-page-cancel" disabled={actionBusy} onClick={() => { setDealToCancel(deal); setCancelReason(''); }}>
               {t('bookings.cancelBooking')}
             </button>
@@ -1816,7 +1804,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             onChange={(e) => setSelectedArtistFilter(e.target.value)}
             className="agent-artist-select"
           >
-            <option value="all">All Artists ({deals.length})</option>
+            <option value="all">{t('tour.allArtists')} ({deals.length})</option>
             {representedArtists.map(artist => (
               <option key={artist.profileId} value={artist.profileId}>
                 {artist.name}
@@ -2047,86 +2035,6 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             </div>
           </div>
         </div>
-      )}
-
-      {/* Send Contract Modal */}
-      {showContractModal && selectedDealForWorkflow && (
-        <OverlayPortal><div className="delete-modal-overlay" onClick={() => {
-          setShowContractModal(false);
-          setSelectedDealForWorkflow(null);
-        }}>
-          <div className="delete-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="delete-modal-header">
-              <h3>{t('chat.sendContract')}</h3>
-            </div>
-            <div className="delete-modal-content">
-              <p style={{ marginBottom: '16px' }}>
-                {artistProfile ? t('bookings.selectContractFrom', { name: artistProfile.name }) : t('bookings.selectContractYours')}
-              </p>
-              <div className="document-list" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                {(() => {
-                  // Use artist's documents if available (agent booking), otherwise use current user's
-                  const documentsSource = artistProfile || currentUser;
-                  const contracts = documentsSource.documents?.contracts;
-
-                  return contracts && Array.isArray(contracts) && contracts.length > 0 ? (
-                    contracts.map(doc => (
-                      <div
-                        key={doc.id}
-                        className="document-item"
-                        style={{
-                          padding: '12px',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
-                          borderRadius: '8px',
-                          marginBottom: '8px',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s'
-                        }}
-                        onClick={() => {
-                          // Sign-and-send: open the sign modal first; submission
-                          // will fire send + sender's signature in one transaction.
-                          setPendingContractToSign({
-                            documentData: doc,
-                            deal: selectedDealForWorkflow,
-                          });
-                          setShowContractModal(false);
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = 'rgba(255, 51, 102, 0.1)';
-                          e.currentTarget.style.borderColor = 'var(--primary-pink)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = 'transparent';
-                          e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                        }}
-                      >
-                        <div style={{ fontWeight: '600', marginBottom: '4px' }}>{doc.title}</div>
-                        <div style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.5)' }}>
-                          {doc.addedDate ? new Date(doc.addedDate).toLocaleDateString(t('dateFormat.locale')) : t('bookings.noDate')}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <p style={{ color: 'rgba(255, 255, 255, 0.5)', textAlign: 'center', padding: '20px' }}>
-                      No contracts available. Please add contracts to {artistProfile ? artistProfile.name + "'s" : 'your'} profile first.
-                    </p>
-                  );
-                })()}
-              </div>
-            </div>
-            <div className="delete-modal-actions">
-              <button
-                className="btn btn-outline"
-                onClick={() => {
-                  setShowContractModal(false);
-                  setSelectedDealForWorkflow(null);
-                }}
-              >
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-        </div></OverlayPortal>
       )}
 
       <DraftContractModal
@@ -2446,13 +2354,19 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               await contractService.signContract(
                 recipientSignData.deal.id,
                 currentUser.id,
-                signatureData,
+                { ...signatureData, documentUrl: recipientSignData.deal.contract?.documentUrl },
                 localStorage.getItem('token'),
               );
               setRecipientSignData(null);
               fetchDeals();
               appAlert(t('chat.contractSignedSuccess'));
             } catch (err) {
+              if (isVerificationGate(err)) return; // its own screen opens; the modal closes
+              if (err.code === 'CONTRACT_CHANGED') {
+                fetchDeals();
+                appAlert(serverErrorText(err, t));
+                return;
+              }
               throw new Error(serverErrorText(err, t, t('chat.failedToSignContract')));
             }
           }}
@@ -2486,6 +2400,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               fetchDeals();
               appAlert(t('chat.contractSentAndSignedSuccess'));
             } catch (err) {
+              if (isVerificationGate(err)) return; // its own screen opens; the modal closes
               throw new Error(serverErrorText(err, t, t('chat.failedToSendAndSignContract')));
             }
           }}
@@ -2504,7 +2419,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           overflow:hidden + max-width:428px doesn't clip the overlay on iOS. */}
       {depositHistoryDeal && createPortal((() => {
         const summary = summarizeDealPayment(depositHistoryDeal);
-        const { history, currency, totalFee, totalMarked, totalConfirmed, fullPaymentAmount } = summary;
+        const { history, currency, totalFee, totalConfirmed, fullPaymentAmount } = summary;
         const fullProof = depositHistoryDeal.payment?.fullPaymentProof;
         // On an agent-led booking the agent confirms; the artist only reads.
         const onArtistSide = isArtistSideForDeal(depositHistoryDeal, currentUser) && !isArtistViaAgent(depositHistoryDeal, currentUser);
@@ -2525,7 +2440,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               </div>
               {confirmedAt && (
                 <div style={{ fontSize: '10px', color: 'rgba(67,233,123,1)', marginTop: '2px' }}>
-                  ✓ Receipt confirmed · {new Date(confirmedAt).toLocaleDateString(t('dateFormat.locale'), { day: '2-digit', month: 'short' })}
+                  ✓ {t('chat.sys.receiptConfirmedShort', { amount: new Date(confirmedAt).toLocaleDateString(t('dateFormat.locale'), { day: '2-digit', month: 'short' }) })}
                 </div>
               )}
             </div>
@@ -2564,10 +2479,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               </div>
               <div className="delete-modal-content">
                 <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginBottom: '16px' }}>
-                  Confirmed received: <strong style={{ color: '#fff' }}>{totalConfirmed} {currency}</strong>
-                  {totalFee > 0 && <> of <strong style={{ color: '#fff' }}>{totalFee} {currency}</strong></>}
-                  {totalMarked > totalConfirmed && (
-                    <span style={{ color: 'rgba(67,233,123,0.85)' }}> · {totalMarked - totalConfirmed} {currency} awaiting confirmation</span>
+                  {t('bookings.paidSoFar')} <strong style={{ color: '#fff' }}>{formatFee(totalConfirmed)}{totalFee > 0 && ` / ${formatFee(totalFee)}`} {currency}</strong>
+                  {summary.pendingConfirmation > 0 && (
+                    <span style={{ color: 'rgba(67,233,123,0.85)' }}> · {formatFee(summary.pendingConfirmation)} {currency} {t('bookings.awaitingConfirmationShort')}</span>
                   )}
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '50dvh', overflowY: 'auto' }}>
@@ -2648,11 +2562,11 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                 marginBottom: '16px'
               }}>
                 <p style={{ margin: 0, fontSize: '14px', lineHeight: '1.5' }}>
-                  This will remove the contract from the booking. The other party will be notified.
+                  {t('bookings.withdrawWarning')}
                 </p>
               </div>
               <p style={{ marginBottom: '16px', fontSize: '14px', color: 'rgba(255,255,255,0.6)' }}>
-                Are you sure you want to withdraw the contract for <strong>{dealToWithdraw.eventName || 'this event'}</strong>?
+                <strong>{dealToWithdraw.eventName || dealToWithdraw.venueName || t('bookings.booking')}</strong>
               </p>
               <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', marginBottom: 0 }}>
                 {t('bookings.withdrawNotice')}

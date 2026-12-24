@@ -52,6 +52,7 @@ const SignContractModal = ({
   const [consentGiven, setConsentGiven] = useState(false);
   const [viewingStartTime, setViewingStartTime] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false); // set at once: state would let a fast second tap through
   const [error, setError] = useState('');
   const [hasDrawn, setHasDrawn] = useState(false);
   const sigPadRef = useRef(null);
@@ -92,6 +93,7 @@ const SignContractModal = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError('');
 
     if (!isSendAndSign && !hasViewedContract) {
@@ -115,6 +117,7 @@ const SignContractModal = ({
 
     const viewingTime = viewingStartTime ? Math.floor((Date.now() - viewingStartTime) / 1000) : 0;
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       await onSign({
@@ -129,9 +132,12 @@ const SignContractModal = ({
     } catch (err) {
       setError(err.message || t('contract.signFailed'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
+  // Closing mid-signature would let it be opened and signed a second time.
+  const close = () => { if (!submittingRef.current) onClose(); };
 
   if (!isOpen) return null;
 
@@ -139,13 +145,13 @@ const SignContractModal = ({
   // #root; screens animate) re-anchors position:fixed and leaves the modal
   // clipped under the header/tab bar on iOS. Same cure as PdfViewerModal.
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={close}>
       <div className="modal-content" style={{ maxWidth: '500px' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
             {isSendAndSign ? t('contract.signAndSend') : t('contract.signContract')}
           </h2>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <button className="modal-close" onClick={close} disabled={isSubmitting}>×</button>
         </div>
 
         <div className="modal-body" style={{ padding: '20px' }}>
@@ -337,7 +343,7 @@ const SignContractModal = ({
             </div>
 
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" onClick={onClose} className="btn btn-secondary" style={{ flex: 1 }} disabled={isSubmitting}>
+              <button type="button" onClick={close} className="btn btn-secondary" style={{ flex: 1 }} disabled={isSubmitting}>
                 {t('common.cancel')}
               </button>
               <button

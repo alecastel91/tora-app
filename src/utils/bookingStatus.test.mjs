@@ -86,3 +86,26 @@ test('an amount awaiting confirmation is rounded and grouped, never a float tail
     payment: { depositHistory: [{ amount: 200.1, confirmedAt: null }, { amount: 0.1, confirmedAt: null }, { amount: 1000, confirmedAt: null }], currency: 'EUR' } };
   assert.equal(bookingStatusLine(deal, artist, t).text, `bookings.line.confirmPayment|name=CIRCUIT,amount=${(1200.2).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} EUR`);
 });
+
+test('a counter reads as a counter from a list that carries only the newest entry', () => {
+  const deal = { ...base, status: 'NEGOTIATING', offerHistory: [{ offeredBy: 'A', fee: 900 }] };
+  assert.equal(bookingStatusLine(deal, booker, t).key, 'counterToAnswer');
+  assert.equal(bookingStatusLine(deal, artist, t).key, 'waitingCounter');
+});
+
+test('completed: only an open payment still asks', () => {
+  const done = { ...base, status: 'COMPLETED', contract: { status: 'FULLY_SIGNED' } };
+  assert.equal(bookingStatusLine(done, booker, t).key, 'sendPayment');
+  assert.equal(bookingStatusLine(done, booker, t).mine, true);
+  assert.equal(bookingStatusLine(done, artist, t, { hasPendingDocs: true }).key, 'waitingPayment');
+  const marked = { ...done, payment: { depositHistory: [{ amount: 200, confirmedAt: null }], currency: 'EUR' } };
+  assert.equal(bookingStatusLine(marked, artist, t).key, 'confirmPayment');
+  assert.equal(bookingStatusLine(marked, booker, t).key, 'waitingConfirm');
+  const paid = { ...done, payment: { depositHistory: [{ amount: 800, confirmedAt: '2026-12-01' }], currency: 'EUR' } };
+  const settled = { ...done, payment: { settlement: { outcome: 'waived' } } };
+  const noContract = { ...base, status: 'COMPLETED' };
+  for (const deal of [paid, settled, noContract]) {
+    assert.deepEqual([bookingStatusLine(deal, booker, t).key, bookingStatusLine(deal, booker, t).mine], ['completed', false]);
+    assert.equal(bookingStatusLine(deal, artist, t).key, 'completed');
+  }
+});

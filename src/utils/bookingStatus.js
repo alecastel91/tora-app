@@ -61,7 +61,7 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
   if (deal.status === 'PENDING' || deal.status === 'NEGOTIATING') {
     const history = Array.isArray(deal.offerHistory) ? deal.offerHistory : [];
     const last = history[history.length - 1];
-    const isCounter = history.length > 1;
+    const isCounter = deal.status === 'NEGOTIATING'; // lists carry only the newest offerHistory entry
     // Agents offer on the artist's behalf: anyone who is not the booker is artist side.
     const lastFromArtistSide = last ? last.offeredBy !== deal.venueId : deal.initiator?.id !== deal.venueId;
     const mine = artistSide !== lastFromArtistSide;
@@ -69,20 +69,29 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
     return line(isCounter ? 'waitingCounter' : 'waitingAnswer', false);
   }
 
-  if (deal.status === 'COMPLETED') return line('completed', false);
-  if (deal.status !== 'ACCEPTED') return null;
-
   const contract = deal.contract || {};
   const status = contract.status || 'NOT_SENT';
+  const confirmLine = () => (artistSide
+    ? line('confirmPayment', true, { amount: amountOf(awaiting) })
+    : line('waitingConfirm', false, { amount: amountOf(awaiting) }));
+  // An invoice the artist side shared is easy to miss in chat: name it here.
+  const payLine = () => (artistSide ? line('waitingPayment', false)
+    : line(categoryStatus(deal.sharedDocuments, 'invoice') === 'shared' ? 'sendPaymentInvoice' : 'sendPayment', true));
+
+  if (deal.status === 'COMPLETED') {
+    // The show is over, the money may not be. Contract and documents no longer ask.
+    if (summary.isFullyConfirmed || deal.payment?.settlement) return line('completed', false);
+    if (awaiting > 0) return confirmLine();
+    const committed = contract.skipped || ['ARTIST_SIGNED', 'VENUE_SIGNED', 'FULLY_SIGNED'].includes(status);
+    return committed ? payLine() : line('completed', false);
+  }
+  if (deal.status !== 'ACCEPTED') return null;
+
   if (status === 'NOT_SENT' && !contract.skipped) return artistSide ? line('sendContract', true) : line('waitingContract', false);
 
   // Money already marked beats a missing signature: the booker may pay a
   // deposit as soon as the artist side has signed (same gate as the backend).
-  if (awaiting > 0) {
-    return artistSide
-      ? line('confirmPayment', true, { amount: amountOf(awaiting) })
-      : line('waitingConfirm', false, { amount: amountOf(awaiting) });
-  }
+  if (awaiting > 0) return confirmLine();
 
   if (status !== 'FULLY_SIGNED' && !contract.skipped) {
     // Whose signature is missing: the side that did not send it, then the side that has not signed.
@@ -96,7 +105,5 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
 
   if (artistSide && hasPendingDocs) return line('shareDocs', true);
   if (summary.isFullyConfirmed) return line('paid', false);
-  if (artistSide) return line('waitingPayment', false);
-  // An invoice the artist side shared is easy to miss in chat: name it here.
-  return line(categoryStatus(deal.sharedDocuments, 'invoice') === 'shared' ? 'sendPaymentInvoice' : 'sendPayment', true);
+  return payLine();
 }
