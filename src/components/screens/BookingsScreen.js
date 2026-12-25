@@ -1621,7 +1621,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                           <>
                             {' · '}
                             <em className="cancelled-payment-awaiting">
-                              {t('bookings.awaitingConfirmation', { amount: `${formatFee(awaiting)} ${summary.currency}` })}
+                              {canConfirm
+                                ? t('bookings.awaitingConfirmation', { amount: `${formatFee(awaiting)} ${summary.currency}` })
+                                : `${formatFee(awaiting)} ${summary.currency} ${t('bookings.awaitingConfirmationShort')}`}
                             </em>
                           </>
                         )}
