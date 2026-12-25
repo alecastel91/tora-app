@@ -116,6 +116,7 @@ const SERVER_ERROR_KEYS = {
   CONTRACT_SIGNED: 'errors.contractSigned',
   CONTRACT_CHANGED: 'errors.contractChanged',
   EVENT_DATE_PASSED: 'errors.eventDatePassed',
+  GENRE_FROM_LIST_REQUIRED: 'editProfile.genreFromList',
   ALREADY_COMPLETED: 'errors.alreadyCompleted',
   ALREADY_SETTLED: 'errors.alreadySettled',
   ALREADY_CANCELLED: 'errors.alreadyCancelled',

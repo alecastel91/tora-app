@@ -56,7 +56,15 @@ export const JOURNEYS = {
     await openOwnProfile(page);
     await page.tap({ text: 'Edit profile', css: 'button' });
     await page.fill('textarea', 'Edited by the journey', { nth: 0 });
+    // Genres from outside the list alone: said there, and Save waits.
+    await page.fill('input[placeholder^="Other genre"]', 'Gqom');
+    await page.tap({ text: '+ Add', css: 'button' });
+    await page.tap({ text: 'Techno', css: 'button' });
+    await page.see('Select at least one genre from the list');
+    await page.see({ text: 'Save changes', css: 'button:disabled' });
+    await page.shot('edit-genre-rule');
     await page.tap({ text: 'Ambient', css: 'button' });
+    await page.gone('Select at least one genre from the list');
     await page.fill('input[placeholder^="Other genre"]', 'dnb, acid h');
     await page.tap({ text: '+ Acid House', css: 'button' });
     await page.tap({ text: 'Add highlight', css: 'button' }, { partial: true });

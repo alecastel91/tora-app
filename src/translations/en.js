@@ -1888,6 +1888,7 @@ const en = {
     agencyName: 'Agency Name',
     agencyNamePlaceholder: 'Your agency name',
     tapGenres: 'Tap the genres you play',
+    genreFromList: 'Select at least one genre from the list',
     yourGenres: "Chosen genres · drag to reorder",
     otherGenre: "Other genre, not on the list",
     genresOrderHint: "The first {{n}} lead the profile and share image; tap +N on the profile to see the rest",

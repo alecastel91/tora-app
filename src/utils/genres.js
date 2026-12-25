@@ -40,6 +40,15 @@ export const canonicalGenre = (typed) => {
   return BY_KEY.get(genreKey(clean)) ?? clean;
 };
 
+/** Genres from outside the main list only: the server refuses them on a profile. None at all is fine. */
+export const onlyOtherGenres = (genres) => genres.length > 0 && !genres.some((g) => GENRES.includes(canonicalGenre(g)));
+
+/** The same genres, whatever their order or spelling. */
+export const sameGenres = (a, b) => {
+  const keys = (list) => [...new Set(list.map(canonicalGenre))].sort().join();
+  return keys(a) === keys(b);
+};
+
 export const sameGenre = (a, b) => a === b || (genreKey(a) !== '' && genreKey(a) === genreKey(b));
 
 /** What was typed as separate genres: 'Rave, breakbeat' is two. */

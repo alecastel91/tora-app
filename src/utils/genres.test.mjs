@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { genresList } from '../data/profiles.js';
-import { OTHER_GENRES, canonicalGenre, sameGenre, suggestGenres, typedGenres } from './genres.js';
+import { OTHER_GENRES, canonicalGenre, onlyOtherGenres, sameGenre, sameGenres, suggestGenres, typedGenres } from './genres.js';
 
 test('a known genre takes its usual spelling, an unknown one stays as typed', () => {
   assert.equal(canonicalGenre(' ACID  house '), 'Acid House');
@@ -25,4 +25,11 @@ test('suggestions: from two letters, six at most, picked ones left out, none in 
   assert.equal(suggestGenres('ho', []).length, 6);
   assert.deepEqual(OTHER_GENRES.filter((g) => genresList.includes(g)), []);
   assert.ok(!sameGenre('テクノ', 'ハウス'));
+});
+
+test('at least one genre of the main list, whatever its spelling; none at all is fine', () => {
+  assert.ok(onlyOtherGenres(['Gqom', 'Acid House']));
+  assert.ok(!onlyOtherGenres(['Gqom', 'TECHNO']));
+  assert.ok(!onlyOtherGenres([]));
+  assert.ok(sameGenres(['RAVE', 'Gqom'], ['Gqom', 'Rave']) && !sameGenres(['Rave'], ['Gqom', 'Rave']));
 });

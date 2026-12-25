@@ -1888,6 +1888,7 @@ const zh = {
     agencyName: '经纪公司名称',
     agencyNamePlaceholder: '你的经纪公司名称',
     tapGenres: '点选你演奏的音乐风格',
+    genreFromList: '请从列表中至少选择一种音乐类型',
     yourGenres: "已选风格 · 拖动排序",
     otherGenre: "列表中没有的其他风格",
     genresOrderHint: "前 {{n}} 个显示在主页和分享图片最前面，其余点击 +N 查看",

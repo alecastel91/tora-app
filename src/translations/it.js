@@ -1888,6 +1888,7 @@ const it = {
     agencyName: "Nome dell'agenzia",
     agencyNamePlaceholder: 'Il nome della tua agenzia',
     tapGenres: 'Tocca i generi che suoni',
+    genreFromList: 'Seleziona almeno un genere dalla lista',
     yourGenres: "Generi scelti · trascina per riordinare",
     otherGenre: "Altro genere, non in elenco",
     genresOrderHint: "I primi {{n}} aprono il profilo e l'immagine da condividere; gli altri si vedono con +N",

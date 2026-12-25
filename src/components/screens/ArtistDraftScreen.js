@@ -4,6 +4,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { showToast } from '../../utils/toast';
 import { appConfirm, copyText } from '../../utils/dialogs';
 import { agentActionErrorText, isDraftGone } from '../../utils/errors';
+import { onlyOtherGenres, sameGenres } from '../../utils/genres';
 import { downscaleImageToBlob } from '../../utils/image';
 import { getAvatarClass } from '../../utils/roles';
 import CitySearch from '../common/CitySearch';
@@ -262,8 +263,12 @@ const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreat
 
   const saveStep = (key) => (key === 'contact' ? saveContact(CONTACT_FIELDS) : STEP_FIELDS[key] ? saveProfileStep(key) : null);
 
+  // At least one genre of the main list (the server refuses the save too).
+  const genresBlocked = onlyOtherGenres(form.genres) && !sameGenres(form.genres, savedProfile.genres);
+
   const goNext = () => {
     if (stepKey === 'identity' && !form.name.trim()) { setError(t('drafts.nameRequired')); return; }
+    if (stepKey === 'identity' && genresBlocked) return; // said by the genres
     run('save', async () => {
       if (stepDirty(stepKey) || !artistId) {
         await saveStep(stepKey);
@@ -426,6 +431,7 @@ const ArtistDraftScreen = ({ agentProfileId, artist: givenArtist = null, onCreat
                 selected={form.genres}
                 onToggle={(g) => setForm((f) => ({ ...f, genres: f.genres.includes(g) ? f.genres.filter((x) => x !== g) : [...f.genres, g] }))}
               />
+              {genresBlocked && <p className="mt-2 mb-0 text-[11px] text-role-venue/90" role="alert">{t('editProfile.genreFromList')}</p>}
             </div>
           </>
         );

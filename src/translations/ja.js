@@ -1888,6 +1888,7 @@ const ja = {
     agencyName: 'エージェンシー名',
     agencyNamePlaceholder: 'エージェンシー名を入力',
     tapGenres: 'プレイするジャンルをタップ',
+    genreFromList: 'リストから少なくとも1つのジャンルを選択してください',
     yourGenres: "選んだジャンル · ドラッグで並べ替え",
     otherGenre: "リストにない他のジャンル",
     genresOrderHint: "最初の{{n}}つがプロフィールとシェア画像の先頭に表示され、残りは「+N」から見られます",

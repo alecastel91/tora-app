@@ -23,7 +23,7 @@ import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../u
 import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
 import { setsOf } from '../../utils/mediaLinks';
-import { sameGenre, suggestGenres, typedGenres } from '../../utils/genres';
+import { onlyOtherGenres, sameGenre, sameGenres, suggestGenres, typedGenres } from '../../utils/genres';
 import { hasMusic, hasNights, nightsWording, PROMOTER_KIND_KEYS } from '../../utils/roles';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
@@ -217,6 +217,11 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [editedUser.pastHighlights, user?.role]
   );
+
+  // At least one genre of the main list; one stored before that rule blocks nothing until it changes.
+  const genresBlocked = onlyOtherGenres([...selectedGenres]) && !sameGenres([...selectedGenres], opening.genres);
+  // What to correct before saving, said by the buttons too.
+  const blockedText = (genresBlocked && t('editProfile.genreFromList')) || (highlightsBlocked && t('editProfile.highlightIncomplete'));
 
   // Pointer-based drag-to-reorder. Mouse drags start immediately; touch
   // requires a ~250ms long-press (a wandering finger cancels it), so normal
@@ -443,7 +448,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
   return (
     <div ref={screenRef} className={`screen active edit-profile-screen${nativeDesktop ? ' d3-edit' : ''}`}>
       {nativeDesktop ? (
-        <EditHeader title={title} onCancel={onClose} onSave={handleSave} saving={saving} blocked={highlightsBlocked} />
+        <EditHeader title={title} onCancel={onClose} onSave={handleSave} saving={saving} blocked={!!blockedText} />
       ) : (
       <div className="edit-profile-header">
         <button className="back-btn" onClick={onClose}>
@@ -744,6 +749,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
                 ))}
               </div>
             )}
+            {genresBlocked && <p className="mt-2 mb-0 text-[11px] text-role-venue/90" role="alert">{t('editProfile.genreFromList')}</p>}
             <p className="mt-2 mb-0 text-[10px] text-white/30">
               {selectedGenres.size > 0
                 ? t('search.nSelected', { n: selectedGenres.size })
@@ -1063,9 +1069,9 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
         <PublicPageSettings profileId={user.id} managed={!!managed} focused={focus?.section === 'publicPage'} />
 
         {/* Action Buttons */}
-        {highlightsBlocked && (
+        {blockedText && (
           <p className="m-0 mb-2 text-[11px] text-role-venue/90 text-center">
-            {t('editProfile.highlightIncomplete')}
+            {blockedText}
           </p>
         )}
         {/* Why the save was refused, by the buttons; brought into view because
@@ -1092,7 +1098,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
           <button
             className="btn btn-primary btn-full"
             onClick={handleSave}
-            disabled={saving || highlightsBlocked}
+            disabled={saving || !!blockedText}
           >
             {saving ? t('editProfile.saving') : t('editProfile.saveChanges')}
           </button>
