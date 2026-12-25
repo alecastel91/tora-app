@@ -3208,6 +3208,9 @@ const it = {
     inviteBody: "Invita i tuoi amici a fare domanda per diventare membri fondatori di TORA prima del lancio.",
   },
   artistPage: {
+    flyer: "Flyer",
+    replaceFlyer: "Sostituisci il flyer",
+    removeFlyer: "Rimuovi il flyer",
     addLink: "Aggiungi un link",
     addMix: "Aggiungi un mix",
     addMixSub: "Link SoundCloud, Mixcloud o YouTube",

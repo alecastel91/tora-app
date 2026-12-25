@@ -55,7 +55,7 @@ const ImageLightbox = ({ url, title, download = false, onClose }) => {
           <div style={{ display: 'none', color: '#F5576C', textAlign: 'center', maxWidth: '420px' }}>
             <p style={{ marginBottom: '8px' }}>{t('bookings.imageLoadFailed')}</p>
             <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)' }}>
-              <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#FF3366' }}>{t('bookings.viewProof')}</a>
+              <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#FF3366' }}>{t('docs.openInNewTab')}</a>
             </p>
           </div>
         </div>

@@ -20,6 +20,13 @@ async function testPdf(outDir) {
   return file;
 }
 
+async function testFlyer(outDir, size) {
+  const sharp = createRequire(path.join(BACKEND, 'package.json'))('sharp');
+  const file = path.join(outDir, `flyer-${size}.png`);
+  await sharp({ create: { width: 800, height: 1000, channels: 3, background: '#FF3366' } }).png().toFile(file);
+  return file;
+}
+
 /** The night of this event was two days ago. */
 async function letTheShowPass(eventName, artistName) {
   const { Client } = createRequire(path.join(BACKEND, 'package.json'))('pg');
@@ -30,8 +37,8 @@ async function letTheShowPass(eventName, artistName) {
 }
 
 export const JOURNEYS = {
-  /** Invitation link → account → profile edited → out → wrong password → in. */
-  async join({ open, size }) {
+  /** Invitation link → account → profile edited (a typed genre, a night with its flyer) → out → wrong password → in. */
+  async join({ open, size, outDir }) {
     const email = `new.${size}@journey.local`; const code = `TORA-NEW-${size.toUpperCase()}`; const password = 'Journey1234';
     // What the website's admin page does when an application is approved.
     const invited = await fetch(`${API_URL}/invitations/create`, {
@@ -50,11 +57,28 @@ export const JOURNEYS = {
     await page.tap({ text: 'Edit profile', css: 'button' });
     await page.fill('textarea', 'Edited by the journey', { nth: 0 });
     await page.tap({ text: 'Ambient', css: 'button' });
+    await page.fill('input[placeholder^="Other genre"]', 'dnb, acid h');
+    await page.tap({ text: '+ Acid House', css: 'button' });
+    await page.tap({ text: 'Add highlight', css: 'button' }, { partial: true });
+    const night = '[data-edit-section="highlights"]';
+    await page.fill('input[placeholder^="Venue"]', 'Flyer Club', { within: night });
+    await page.fill('input[placeholder="City"], input[placeholder^="Search"], input[placeholder^="Type"]', 'Berlin', { within: night });
+    await page.tap('Berlin, Germany', { within: night });
+    await page.fill('input[inputmode=numeric]', '2024', { within: night });
+    await page.upload(`${night} input[type=file]`, await testFlyer(outDir, size));
+    await page.see({ css: 'button[aria-label="Remove the flyer"]' });
+    await page.shot('edit-flyer');
     await page.tap('Save changes');
     await page.gone({ css: 'textarea' }); // the button says "Saving…" first: only leaving the editor means saved
     await page.open();
     await openOwnProfile(page);
     await page.see('Edited by the journey'); await page.see('Ambient');
+    await page.see('Acid House'); await page.see('Drum & Bass');
+    await page.tap({ text: 'Flyer: Flyer Club', css: 'button' });
+    await page.see('Flyer Club · Berlin · 2024');
+    await page.shot('flyer-open');
+    await page.tap({ css: '.modal-close' });
+    await page.shot('profile-flyer');
 
     await page.tap({ text: 'Settings', css: 'button' });
     await page.tap('Sign out');

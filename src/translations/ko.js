@@ -3208,6 +3208,9 @@ const ko = {
     inviteBody: "친구들이 출시 전에 TORA 파운딩 멤버로 가입 신청을 할 수 있도록 초대하세요.",
   },
   artistPage: {
+    flyer: "플라이어",
+    replaceFlyer: "플라이어 교체",
+    removeFlyer: "플라이어 삭제",
     addLink: "링크 추가",
     addMix: "믹스 추가",
     addMixSub: "SoundCloud, Mixcloud, YouTube 링크",

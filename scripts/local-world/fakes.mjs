@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
 
   const storage = url.pathname.match(/^\/storage\/v1\/(object|bucket)\/?(.*)$/);
   if (!storage) return json({ error: `local world has no ${req.method} ${url.pathname}` }, 404);
+  if (storage[1] === 'bucket' && !storage[2] && req.method === 'GET') return json(['avatars', 'contracts'].map((name) => ({ id: name, name, public: name === 'avatars' })));
   if (storage[1] === 'bucket') return json({ id: storage[2], name: storage[2], public: true, allowed_mime_types: null });
   const [, action, rest] = storage[2].match(/^(?:(sign|list|public|authenticated|info)\/)?(.*)$/);
   const key = decodeURIComponent(rest);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import InlineDrawer from './InlineDrawer';
+import ImageLightbox from './ImageLightbox';
 
 export const RA_URL_RE = /^https:\/\/(www\.)?(ra\.co|residentadvisor\.net)\//i;
 
@@ -21,10 +22,12 @@ const RAMark = () => (
 // Past-highlights dot-rows shared by ProfileScreen/ViewProfileScreen: shows
 // three rows, the rest expand inline (same drawer pattern as the galleries
 // and network strips) with a "See more"/"See less" toggle. Entries with a
-// Resident Advisor link get the RA mark, opening the event page.
+// Resident Advisor link get the RA mark, opening the event page; an artist's
+// entry with a flyer shows it small, a tap opens it large.
 const HighlightsList = ({ highlights }) => {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
+  const [open, setOpen] = useState(null);
 
   const list = Array.isArray(highlights) ? highlights : [];
   if (list.length === 0) return null;
@@ -32,7 +35,13 @@ const HighlightsList = ({ highlights }) => {
   const extras = list.slice(3);
 
   const row = (h, i) => (
-    <div key={i} className="poster-row">
+    <div key={i} className={`poster-row${h.flyer ? ' !items-center' : ''}`}>
+      {h.flyer && (
+        <button type="button" aria-label={`${t('artistPage.flyer')}: ${h.venue}`} onClick={() => setOpen(h)}
+          className="h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-white/15 bg-white/[0.04] p-0">
+          <img src={h.flyer} alt="" loading="lazy" className="h-full w-full object-cover" />
+        </button>
+      )}
       <span className="flex-1 text-sm text-white min-w-0">
         {h.venue}
         {(h.artist || h.city) && (
@@ -73,6 +82,7 @@ const HighlightsList = ({ highlights }) => {
           {expanded ? t('profile.seeLess') : t('profile.seeMore')}
         </button>
       )}
+      <ImageLightbox url={open?.flyer} title={[open?.venue, open?.city, open?.year].filter(Boolean).join(' · ')} onClose={() => setOpen(null)} />
     </div>
   );
 };

@@ -3208,6 +3208,9 @@ const ja = {
     inviteBody: "友達を招待して、ローンチ前にTORAのファウンディングメンバーに応募してもらいましょう。",
   },
   artistPage: {
+    flyer: "フライヤー",
+    replaceFlyer: "フライヤーを差し替える",
+    removeFlyer: "フライヤーを削除",
     addLink: "リンクを追加",
     addMix: "ミックスを追加",
     addMixSub: "SoundCloud・Mixcloud・YouTubeのリンク",

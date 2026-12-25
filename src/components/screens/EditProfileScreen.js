@@ -14,7 +14,7 @@ import { useNativeDesktop } from '../../utils/desktopV2';
 import { EditHeader, EditIndex, EditPreview } from '../desktop/EditShell';
 import GenreOrder from '../common/GenreOrder';
 import useFitScreenHeight from '../../hooks/useFitScreenHeight';
-import { MediaLinksEditor, ReleasesEditor, PressPhotosEditor, NightsEditor, PublicPageSettings, MoveButtons, move, MEDIA_CAPS, mediaUrls, isNewMedia } from '../common/ProfileMediaEditors';
+import { MediaLinksEditor, ReleasesEditor, PressPhotosEditor, NightsEditor, FlyerPicker, PublicPageSettings, MoveButtons, move, MEDIA_CAPS, mediaUrls, isNewMedia } from '../common/ProfileMediaEditors';
 import FillWithClaudeSheet from '../common/FillWithClaude';
 import { TRAVEL_ENABLED } from '../../utils/travelFlag';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
@@ -23,6 +23,7 @@ import { agentActionErrorText, verifiedLinkText, serverErrorText } from '../../u
 import { isSubmitEnter } from '../../utils/keyboard';
 import { agentWording } from '../../utils/agentWording';
 import { setsOf } from '../../utils/mediaLinks';
+import { sameGenre, suggestGenres, typedGenres } from '../../utils/genres';
 import { hasMusic, hasNights, nightsWording, PROMOTER_KIND_KEYS } from '../../utils/roles';
 
 const ALL_COUNTRIES = Object.values(countriesByZone).flat().sort((a, b) => a.localeCompare(b));
@@ -46,8 +47,8 @@ const highlightMidField = (role) => (role === 'ARTIST' ? 'city' : 'artist');
 const highlightRowBlank = (h) =>
   !String(h?.venue || '').trim() && !String(h?.city || '').trim()
   && !String(h?.artist || '').trim() && !String(h?.year || '').trim()
-  && !String(h?.raUrl || '').trim();
-// Mirrors the server's grandfather signature (raw values, all fields).
+  && !String(h?.raUrl || '').trim() && !h?.flyer;
+// Mirrors the server's grandfather signature (raw values, all fields but the flyer).
 const highlightSignature = (h) => JSON.stringify([
   String(h?.venue || ''), String(h?.city || ''), String(h?.artist || ''),
   String(h?.year || ''), String(h?.raUrl || ''), String(h?.country || ''),
@@ -395,17 +396,19 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
     }
   };
 
-  // A genre that isn't on the list, typed in "Other": kept as written
-  // (deduped against the list and the picks, case-insensitive) so new scenes
-  // show up in the data and can join the main list later.
+  // Genres typed in "Other", comma between two: a known one takes its usual
+  // spelling (one from the list ticks its button), an unknown one stays as
+  // written. Suggestions follow the one being typed.
   const [otherGenre, setOtherGenre] = useState('');
-  const addOtherGenre = () => {
-    const typed = otherGenre.trim().replace(/\s+/g, ' ').slice(0, 40);
-    if (!typed) return;
-    const known = [...genresList, ...selectedGenres].find((g) => g.toLowerCase() === typed.toLowerCase());
-    setSelectedGenres(new Set([...selectedGenres, known || typed]));
+  const addGenres = (names) => {
+    const next = [...selectedGenres];
+    for (const g of names) if (!next.some((x) => sameGenre(x, g))) next.push(g);
+    setSelectedGenres(new Set(next));
     setOtherGenre('');
   };
+  const addOtherGenre = () => addGenres(typedGenres(otherGenre));
+  const [, beforeLast, lastTyped] = /^(.*[,、，;])?(.*)$/s.exec(otherGenre);
+  const genreSuggestions = suggestGenres(lastTyped, Array.from(selectedGenres));
 
   // New picks go to the end; the order is set by dragging in "Your genres".
   const handleGenreToggle = (genre) => {
@@ -733,6 +736,14 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
               />
               <button type="button" className="btn btn-outline btn-sm shrink-0" onClick={addOtherGenre} disabled={!otherGenre.trim()}>+ {t('artistPage.add')}</button>
             </div>
+            {genreSuggestions.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {genreSuggestions.map((g) => (
+                  <button key={g} type="button" onClick={() => addGenres([...typedGenres(beforeLast || ''), g])}
+                    className="cursor-pointer rounded-full border border-dashed border-white/25 bg-transparent px-3 py-1.5 text-[12px] text-white/70 transition-colors hover:border-infrared/50 hover:text-white">+ {g}</button>
+                ))}
+              </div>
+            )}
             <p className="mt-2 mb-0 text-[10px] text-white/30">
               {selectedGenres.size > 0
                 ? t('search.nSelected', { n: selectedGenres.size })
@@ -1001,6 +1012,7 @@ const EditProfileScreen = ({ onClose, focus = null, managed = null, onManagedCha
                 </div>
                 {/* optional RA event link — only ra.co / residentadvisor.net URLs are stored */}
                 <div className="flex items-center gap-2">
+                  {isArtist && <FlyerPicker flyer={h.flyer} onChange={(flyer) => patchHighlight(i, { flyer })} />}
                   <input
                     type="url"
                     className="form-input min-w-0 flex-1 !text-xs !py-2"

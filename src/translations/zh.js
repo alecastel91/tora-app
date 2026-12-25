@@ -3208,6 +3208,9 @@ const zh = {
     inviteBody: "邀请好友在正式上线前申请成为 TORA 创始会员。",
   },
   artistPage: {
+    flyer: "海报",
+    replaceFlyer: "更换海报",
+    removeFlyer: "删除海报",
     addLink: "添加链接",
     addMix: "添加混音",
     addMixSub: "SoundCloud、Mixcloud 或 YouTube 链接",

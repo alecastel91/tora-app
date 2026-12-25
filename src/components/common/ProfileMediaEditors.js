@@ -237,6 +237,35 @@ export const PressPhotosEditor = ({ items, onChange }) => {
   );
 };
 
+/** A highlight's optional flyer: "+ Flyer", or the picture (tap to replace it) with its ×. */
+export const FlyerPicker = ({ flyer, onChange }) => {
+  const { t } = useLanguage();
+  const inputRef = useRef(null);
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      onChange(await downscaleImageToDataUrl(file, { maxDimension: 1280, quality: 0.8 }));
+    } catch (err) {
+      appAlert(serverErrorText(err, t, t('editProfile.saveFailed')));
+    }
+  };
+  return (
+    <span className="relative shrink-0">
+      <button type="button" aria-label={flyer ? t('artistPage.replaceFlyer') : undefined} onClick={() => inputRef.current?.click()}
+        className={`flex h-10 cursor-pointer items-center justify-center overflow-hidden rounded-lg border bg-transparent p-0 text-[11px] text-white/50 transition-colors hover:border-infrared/50 hover:text-infrared ${flyer ? 'w-10 border-white/15' : 'border-dashed border-white/20 !px-2.5'}`}>
+        {flyer ? <img src={flyer} alt="" className="h-full w-full object-cover" /> : <>+ {t('artistPage.flyer')}</>}
+      </button>
+      {flyer && (
+        <button type="button" aria-label={t('artistPage.removeFlyer')} onClick={() => onChange(null)}
+          className="absolute -right-2 -top-2 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/80 p-0 text-[12px] leading-none text-white">×</button>
+      )}
+      <input ref={inputRef} type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />
+    </span>
+  );
+};
+
 /** Nights a promoter (as a person) runs, or a radio's shows (`wording`, from nightsWording): name, where, how often. */
 export const NightsEditor = ({ items, onChange, wording }) => {
   const { t } = useLanguage();
