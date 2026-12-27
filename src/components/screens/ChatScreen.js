@@ -2992,6 +2992,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                   const deal = counterOfferDeal;
                   const dateFmt = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(t('dateFormat.locale'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
                   const setMins = entrySetLength(entry);
+                  const hasExtras = Object.keys(counterOfferData.extras || {}).length > 0;
+                  const extrasRemoved = !hasExtras && isCounterChanged('extras') && Object.keys(dealExtras(deal)).length === 0;
                   const anyChanged = ['fee', 'performanceType', 'setDuration', 'depositDeadline', 'finalPaymentDeadline', 'technicalRequirements', 'notes', 'extras'].some((f) => isCounterChanged(f));
                   return (
                     <>
@@ -3027,12 +3029,13 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                         </span>
                       </div>
                       <EventLogisticsDetails deal={deal} rowClass="offer-detail-row" />
-                      {Object.keys(counterOfferData.extras || {}).length === 0 ? isCounterChanged('extras') && Object.keys(dealExtras(deal)).length === 0 && (
+                      {extrasRemoved && (
                         <div className="offer-detail-row">
                           <span className="detail-label">{t('chat.extrasLabel')}</span>
                           <span className="detail-value" style={counterHighlight('extras')}>—</span>
                         </div>
-                      ) : (
+                      )}
+                      {hasExtras && (
                         <div className="offer-detail-row">
                           <span className="detail-label">{t('chat.extrasLabel')}</span>
                           <div className="detail-value extras-list" style={counterHighlight('extras')}>

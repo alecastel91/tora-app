@@ -104,13 +104,42 @@ export function takeUnsaved(profileId) {
   } catch { return null; }
 }
 
+// Requests not answered yet, per profile, in the order they were asked for:
+// a calendar closed and opened again waits its turn behind its own older taps.
+const lines = new Map(); // profileId → [{ change, done }]
+
+/** Send `change` once every earlier one of this profile is answered. → send()'s own result. */
+export function sendInOrder(profileId, change, send) {
+  const line = lines.get(profileId) || [];
+  lines.set(profileId, line);
+  const sent = Promise.resolve(line.at(-1)?.done).then(send);
+  const entry = { change };
+  entry.done = sent.catch(() => {}).then(() => {
+    line.splice(line.indexOf(entry), 1);
+    if (!line.length) lines.delete(profileId);
+  });
+  line.push(entry);
+  return sent;
+}
+
+/** Resolves when all that was asked for so far is answered; null when nothing waits. */
+export const waitingSends = (profileId) => lines.get(profileId)?.at(-1)?.done || null;
+
 const without = (days, others) => days.filter((d) => !others.includes(d));
 
-/** A change was saved after its calendar left the screen: only the rest stays kept. */
-export function settleUnsaved(profileId, { add, remove }) {
+/**
+ * A change was saved after its calendar left the screen: only the rest stays
+ * kept, with the days a request still waiting is about to decide.
+ */
+export function settleUnsaved(profileId, change) {
   const kept = takeUnsaved(profileId);
   if (!kept) return;
-  const rest = { add: without(kept.change.add, add), remove: without(kept.change.remove, remove) };
+  const line = lines.get(profileId) || [];
+  const later = line.slice(line.findIndex((e) => e.change === change) + 1).flatMap((e) => [...e.change.add, ...e.change.remove]);
+  const rest = {
+    add: without(kept.change.add, without(change.add, later)),
+    remove: without(kept.change.remove, without(change.remove, later)),
+  };
   if (rest.add.length || rest.remove.length) putBackUnsaved(profileId, { ...kept, change: rest });
 }
 

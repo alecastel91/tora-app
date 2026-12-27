@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDateSaveQueue, keepUnsaved, putBackUnsaved, settleUnsaved, takeUnsaved } from './dateSaveQueue.js';
+import { createDateSaveQueue, keepUnsaved, putBackUnsaved, sendInOrder, settleUnsaved, takeUnsaved, waitingSends } from './dateSaveQueue.js';
 
 const sorted = (set) => [...set].sort();
 const A = '2027-01-10';
@@ -128,6 +128,34 @@ test('a save answered after the calendar was left no longer stays kept, the othe
   keepUnsaved('one', { add: [A], remove: [] });
   settleUnsaved('one', { add: [A], remove: [] });
   assert.equal(takeUnsaved('one'), null);
+});
+
+test('requests of a calendar go one at a time in order, a failed one holds nobody back', async () => {
+  const log = []; const answers = [];
+  const send = (name) => () => { log.push(name); return new Promise((ok, no) => { answers.push({ ok, no }); }); };
+  const tick = () => new Promise((r) => { setTimeout(r); });
+  const change = { add: [A], remove: [] };
+  assert.equal(waitingSends('one'), null);
+  const first = sendInOrder('one', change, send('first'));
+  const second = sendInOrder('one', change, send('second'));
+  sendInOrder('two', change, send('other calendar'));
+  let all = false; waitingSends('one').then(() => { all = true; });
+  await tick(); assert.deepEqual(log, ['first', 'other calendar']);
+  answers[0].no(new Error('refused')); await assert.rejects(first, /refused/);
+  await tick(); assert.deepEqual(log, ['first', 'other calendar', 'second']); assert.equal(all, false);
+  answers[2].ok('saved'); assert.equal(await second, 'saved');
+  await tick(); assert.equal(all, true); assert.equal(waitingSends('one'), null);
+  answers[1].ok(); await tick();
+});
+
+test('open, closed, open again, then left: the day stays kept until its last request is answered', async (t) => {
+  fakeStorage(t);
+  const open = { add: [A], remove: [] }; const close = { add: [], remove: [A] }; const again = { add: [A], remove: [] };
+  keepUnsaved('one', { add: [A], remove: [] });
+  const seen = [];
+  const answered = (change) => async () => { settleUnsaved('one', change); const k = takeUnsaved('one'); seen.push(k?.change ?? null); if (k) putBackUnsaved('one', k); };
+  await Promise.all([open, close, again].map((change) => sendInOrder('one', change, answered(change))));
+  assert.deepEqual(seen, [{ add: [A], remove: [] }, { add: [A], remove: [] }, null]);
 });
 
 test('what could not be sent is kept again, as old as it was, under newer taps', (t) => {

@@ -118,6 +118,16 @@ export const JOURNEYS = {
     await page.open(); await page.slow(0); await toCalendar(); await page.tap(next);
     await page.see(day(12, true)); await page.see(day(10, true)); await page.gone(day(11, true));
 
+    // Closed and opened again while taps still wait: the last tap decides.
+    await page.slow(1500);
+    await page.tap(day(14)); await page.see(day(14, true)); await page.tap(day(14)); await page.gone(day(14, true));
+    await page.tap({ text: 'Matches', css: 'button' }); await page.gone({ css: '.calendar-nav-btn' });
+    await page.tap({ text: 'Calendar', css: 'button' }); await page.tap(next);
+    await page.tap(day(14)); await page.see(day(14, true));
+    await new Promise((r) => { setTimeout(r, 8000); }); // all of them answered
+    await page.slow(0); await page.open(); await toCalendar(); await page.tap(next);
+    await page.see(day(14, true)); await page.see(day(10, true));
+
     await page.tap({ text: 'Add schedule', css: 'button' });
     await page.fill('.schedule-form select', 'Asia', { nth: 0 });
     await page.fill('.schedule-form select', 'Japan', { nth: 1 });

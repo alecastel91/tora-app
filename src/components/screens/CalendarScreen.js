@@ -20,7 +20,7 @@ import useExternalEvents, { announceEventsChanged } from '../../hooks/useExterna
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { serverErrorText } from '../../utils/errors';
 import { ensureCalendarAiConsent } from '../../utils/aiConsent';
-import { createDateSaveQueue, keepUnsaved, putBackUnsaved, settleUnsaved, takeUnsaved } from '../../utils/dateSaveQueue';
+import { createDateSaveQueue, keepUnsaved, putBackUnsaved, sendInOrder, settleUnsaved, takeUnsaved, waitingSends } from '../../utils/dateSaveQueue';
 
 /**
  * Own availability + travel schedule. With `targetProfile` (an agent editing a
@@ -47,6 +47,10 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
   // have changed meanwhile and would be put back).
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  const mountedRef = useRef(true);
+  React.useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+  /** Another calendar, or none, is on screen by now. */
+  const hasLeft = (profileId) => !mountedRef.current || profileRef.current?.id !== profileId;
   const applyLatest = (fields) => applyUpdate({ ...fields, id: profileRef.current?.id });
   // Calendar privacy: tightening to CONNECTED_ONLY is the Yearly perk;
   // relaxing back to EVERYONE stays available at any tier so a lapsed
@@ -179,13 +183,15 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
   React.useEffect(() => {
     tripsReadFor.current = null;
     // Taps the app was closed on before they were saved: after any save still
-    // under way (a profile left and reopened at once), before the read.
+    // under way (a calendar left and reopened at once), before the read.
     const unsaved = profile?.id && takeUnsaved(profile.id);
+    const waiting = profile?.id && waitingSends(profile.id);
+    if (!unsaved && waiting) saving('dates', waiting);
     if (unsaved) {
-      saving('dates', savesRef.current.dates.chain.then(() => apiService.changeAvailableDates(profile.id, unsaved.change))).catch((error) => {
+      saving('dates', sendInOrder(profile.id, unsaved.change, () => apiService.changeAvailableDates(profile.id, unsaved.change))).catch((error) => {
         console.error('[CalendarScreen] Unsaved dates could not be sent:', error);
-        // Another calendar is open by now: tried again when this one next opens.
-        if (profileRef.current?.id !== profile.id) putBackUnsaved(profile.id, unsaved);
+        // No longer on this calendar: tried again when it next opens.
+        if (hasLeft(profile.id)) putBackUnsaved(profile.id, unsaved);
         // It may come up as the app opens, away from the calendar: always say it is about the dates.
         else appAlert(t('calendar.datesSaveFailed'));
       });
@@ -369,8 +375,8 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     const send = async () => {
       try {
         const { availableDates } = await apiService.changeAvailableDates(profileId, entry.delta);
-        // The member switched profile meanwhile: this answer is the previous calendar's.
-        if (profileRef.current?.id !== profileId) { settleUnsaved(profileId, entry.delta); return; }
+        // This calendar left the screen meanwhile: its answer is not for the one there now.
+        if (hasLeft(profileId)) { settleUnsaved(profileId, entry.delta); return; }
         saveBurstRef.current.alerted = false;
         const next = saveQueue.succeed(entry, availableDates, selectedRef.current);
         keepUnsaved(profileId, saveQueue.pending());
@@ -378,8 +384,11 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
       } catch (error) {
         console.error('[CalendarScreen] Failed to save available dates:', error);
         if (profileRef.current?.id !== profileId) return;
-        showDates(saveQueue.fail(entry, selectedRef.current));
-        keepUnsaved(profileId, saveQueue.pending());
+        // Closed meanwhile: said all the same, and still kept for its next opening.
+        if (mountedRef.current) {
+          showDates(saveQueue.fail(entry, selectedRef.current));
+          keepUnsaved(profileId, saveQueue.pending());
+        }
         if (!saveBurstRef.current.alerted) {
           saveBurstRef.current.alerted = true;
           appAlert(serverErrorText(error, t, t('calendar.datesSaveFailed')));
@@ -391,7 +400,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
       }
     };
     saveBurstRef.current.pending += 1;
-    await saving('dates', savesRef.current.dates.chain.then(send));
+    await saving('dates', sendInOrder(profileId, entry.delta, send));
   };
 
   // Handle mouse/touch down on a date (start potential drag).

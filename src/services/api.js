@@ -197,18 +197,15 @@ class ApiService {
   }
 
   async logout() {
-    // Call logout endpoint if needed
+    // The token goes first: a slow answer must not keep it, nor take away the
+    // one of whoever signs in meanwhile.
+    const headers = this.getHeaders();
+    this.removeToken();
     try {
-      await fetch(`${API_URL}/auth/logout`, {
-        method: 'POST',
-        headers: this.getHeaders()
-      });
+      await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers });
     } catch (error) {
       console.error('Logout error:', error);
     }
-
-    // Remove token regardless
-    this.removeToken();
   }
 
   async getCurrentUser() {
