@@ -6,6 +6,7 @@ import { useAppContext } from '../../contexts/AppContext';
 import LimitReachedModal from './LimitReachedModal';
 import { CloseIcon } from '../../utils/icons';
 import apiService from '../../services/api';
+import { receivedFrom, receivedRequestsOf } from '../../utils/receivedRequests';
 import ViewProfileScreen from '../screens/ViewProfileScreen';
 import LoadingGlobe from './LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -29,7 +30,6 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
   const [acceptedRequestIds, setAcceptedRequestIds] = useState(new Set());
   const [declinedRequestIds, setDeclinedRequestIds] = useState(new Set());
   const [connectedIds, setConnectedIds] = useState(new Set());
-  const [pendingConnectionIds, setPendingConnectionIds] = useState(new Set());
   const [sending, setSending] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [selectedArtist, setSelectedArtist] = useState(null);
@@ -63,16 +63,8 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
         .filter(req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'PENDING')
         .map(req => String(req.to.id || req.to));
 
-      // Extract IDs of artists who sent us PENDING representation OR connection requests
-      const receivedRepRequestArtistIds = (data.requests || [])
-        .filter(req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'PENDING')
-        .map(req => String(req.from.id || req.from));
-
-      const receivedConnRequestArtistIds = (data.requests || [])
-        .filter(req => req.type === 'CONNECTION_REQUEST' && req.status === 'PENDING')
-        .map(req => String(req.from.id || req.from));
-
-      const receivedRequestedArtistIds = [...receivedRepRequestArtistIds, ...receivedConnRequestArtistIds];
+      // Artists waiting for an answer to a representation or connection request
+      const receivedRequestedArtistIds = receivedRequestsOf(data).map((r) => String(r.profile.id));
 
       // Extract IDs from representingArtists array (source of truth for accepted representations)
       const representedArtistIds = (data.profile?.representingArtists || [])
@@ -86,15 +78,11 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
         .filter(req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'ACCEPTED')
         .map(req => String(req.to.id || req.to));
 
-      const acceptedReceivedArtistIds = (data.requests || [])
-        .filter(req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'ACCEPTED')
-        .map(req => String(req.from.id || req.from));
-
       // Combine both sent and received pending requests
       const allPendingRequestIds = [...sentRequestedArtistIds, ...receivedRequestedArtistIds];
 
       // Combine all accepted: from representingArtists array + ACCEPTED requests
-      const allAcceptedRequestIds = [...representedArtistIds, ...acceptedRequestedArtistIds, ...acceptedReceivedArtistIds];
+      const allAcceptedRequestIds = [...representedArtistIds, ...acceptedRequestedArtistIds];
 
       console.log('[SearchArtistsModal] allAcceptedRequestIds:', allAcceptedRequestIds);
 
@@ -119,19 +107,12 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
       setConnectedIds(new Set(connectedArtistIds));
 
-      // Extract IDs of artists with pending connection requests
-      const pendingConnectionArtistIds = (data.sentRequests || [])
-        .filter(req => req.type === 'CONNECTION_REQUEST' && req.status === 'PENDING')
-        .map(req => String(req.to.id || req.to));
-      setPendingConnectionIds(new Set(pendingConnectionArtistIds));
-
       console.log('[SearchArtistsModal] Final state:', {
         connectedCount: connectedArtistIds.length,
-        pendingCount: pendingConnectionArtistIds.length,
         representationRequestsCount: allPendingRequestIds.length,
         acceptedRepresentationCount: allAcceptedRequestIds.length,
         representedArtistIds: representedArtistIds,
-        acceptedRequestIds: [...acceptedRequestedArtistIds, ...acceptedReceivedArtistIds],
+        acceptedRequestIds: acceptedRequestedArtistIds,
         allAcceptedIds: allAcceptedRequestIds
       });
     } catch (error) {
@@ -250,9 +231,6 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
       // Send connection request (from currentAgentId to artistId)
       await sendConnectionRequest(artistId, connectionMessage.trim());
 
-      // Update local state to show "Requested" immediately
-      setPendingConnectionIds(prev => new Set([...prev, artistId]));
-
       // Close the connection modal
       setShowConnectionModal(false);
       setSelectedArtist(null);
@@ -289,25 +267,17 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
   const handleReviewClick = async (artist) => {
     try {
-      const artistId = String(artist.id);
-      // Fetch the full profile data to get the request details
-      const data = await apiService.getProfileData(currentAgentId);
-
-      // Find the request from this artist (either representation or connection)
-      const request = (data.requests || []).find(req => {
-        const fromId = String(req.from.id || req.from);
-        return fromId === artistId &&
-               (req.type === 'REPRESENTATION_REQUEST' || req.type === 'CONNECTION_REQUEST') &&
-               req.status === 'PENDING';
-      });
-
+      const request = receivedFrom(await apiService.getProfileData(currentAgentId), artist.id);
       if (request) {
-        setReviewingRequest(request);
+        setReviewingRequest({ ...request, id: request.requestId });
         setSelectedArtist(artist);
         setShowReviewModal(true);
+      } else {
+        await fetchSentRequests(); // answered elsewhere, or withdrawn
       }
     } catch (error) {
       console.error('Error fetching request details:', error);
+      appAlert(agentActionErrorText(error, t, t('auth.somethingWentWrong')));
     }
   };
 
@@ -316,7 +286,6 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
     setSending(true);
     try {
-      const requestId = reviewingRequest.id;
       const artistId = String(selectedArtist.id);
 
       await apiService.acceptRequestByType(reviewingRequest);
@@ -352,7 +321,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
     } catch (error) {
       console.error('Error accepting request:', error);
-      appAlert(t('findArtist.failedToAccept'));
+      if (!isVerificationGate(error)) appAlert(agentActionErrorText(error, t, t('findArtist.failedToAccept')));
     } finally {
       setSending(false);
     }
@@ -363,8 +332,6 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
     setSending(true);
     try {
-      const requestId = reviewingRequest.id;
-
       await apiService.declineRequestByType(reviewingRequest);
 
       // Update local state
@@ -391,7 +358,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
 
     } catch (error) {
       console.error('Error declining representation request:', error);
-      appAlert(t('findArtist.failedToDecline'));
+      appAlert(agentActionErrorText(error, t, t('findArtist.failedToDecline')));
     } finally {
       setSending(false);
     }
@@ -474,6 +441,7 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
                     const hasAccepted = acceptedRequestIds.has(artistId);
                     const wasDeclined = declinedRequestIds.has(artistId);
                     const isConnected = connectedIds.has(artistId);
+                    const hasReceivedRequest = receivedRequestIds.has(artistId);
 
                     console.log('[SearchArtistsModal] Checking artist:', artist.name, artistId, 'hasAccepted:', hasAccepted, 'acceptedRequestIds:', [...acceptedRequestIds]);
 
@@ -488,6 +456,11 @@ const SearchArtistsModal = ({ onClose, onSelectArtist, currentAgentId, onOpenPre
                       buttonClass = 'btn-success';
                       buttonDisabled = true;
                       buttonAction = null;
+                    } else if (hasReceivedRequest) {
+                      // Before the rest: only the member can move this one on
+                      buttonText = t('chat.review');
+                      buttonClass = 'btn-primary';
+                      buttonAction = () => handleReviewClick(artist);
                     } else if (wasDeclined) {
                       buttonText = t('findArtist.declined');
                       buttonClass = 'btn-secondary';

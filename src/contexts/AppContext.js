@@ -633,8 +633,7 @@ export const AppProvider = ({ children }) => {
     setLiked(!isCurrentlyLiked);
 
     try {
-      // Call backend to toggle like
-      await apiService.toggleLike(user.id, profileId);
+      await apiService.toggleLike(user.id, profileId, !isCurrentlyLiked);
       announceTravelAlert(likedProfile, !isCurrentlyLiked);
 
       await reloadProfileData();

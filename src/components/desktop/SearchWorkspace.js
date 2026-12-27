@@ -39,6 +39,9 @@ const SearchGlobe = lazy(() => import('../common/SearchGlobe'));
      what it reads becomes filters and chips, like on the phone. */
 
 const EMPTY = { roles: [], genres: [], zone: 'all', country: 'all', city: 'all' };
+// The drawer picks one place of each kind; a description can name several
+// ("in Japan and Korea"): the others wait in extras.more, by the api's name.
+const PLACES = [['zone', 'zones'], ['country', 'countries'], ['city', 'cities']];
 
 const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium }) => {
   const { user, likedProfiles, toggleLike } = useAppContext(); // connect state lives in ConnectAction
@@ -86,9 +89,10 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       if (query.trim()) params.search = query.trim();
       if (filters.roles.length) params.roles = filters.roles.join(',');
       if (filters.genres.length) params.genres = filters.genres.join(',');
-      if (filters.zone !== 'all') params.zones = filters.zone;
-      if (filters.country !== 'all') params.countries = filters.country;
-      if (filters.city !== 'all') params.cities = filters.city;
+      for (const [one, many] of PLACES) {
+        const all = [...(filters[one] !== 'all' ? [filters[one]] : []), ...(extras.more?.[many] || [])];
+        if (all.length) params[many] = all.join(',');
+      }
       Object.assign(params, extrasParams(extras));
       const r = await apiService.searchProfiles(params);
       if (n !== seq.current) return;
@@ -143,7 +147,8 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
         roles: read.roles || [], genres: read.genres || [],
         zone: read.zones?.[0] || 'all', country: read.countries?.[0] || 'all', city: read.cities?.[0] || 'all',
       });
-      setExtras({ ...NO_EXTRAS, near: read.near, minCapacity: read.minCapacity, maxCapacity: read.maxCapacity, gear: read.gear || [], travel: read.travel });
+      setExtras({ ...NO_EXTRAS, near: read.near, minCapacity: read.minCapacity, maxCapacity: read.maxCapacity, gear: read.gear || [], travel: read.travel, more: Object.fromEntries(PLACES.map(([, many]) => [many, (read[many] || []).slice(1)])) });
+      setMapSel(null); // the description decides the place, not the globe
       setSheetKey((k) => k + 1);
       setQuery(name);
       setAsk({ unmatched: unmatched || [], placeLocked });
@@ -181,6 +186,8 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       // ask for. The sheet stays open to change the place.
       return;
     }
+    // Another place picked in the drawer replaces all of the described ones.
+    if (PLACES.some(([one]) => v[one] !== filters[one])) setExtras((x) => ({ ...x, more: undefined }));
     setFilters(v);
     setShowFilters(false);
   };
@@ -195,6 +202,12 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
     return byRole;
   }, [results, premium, user?.city, mapSel, mapRoles]);
 
+  // Removing the place in the drawer brings the next described one in.
+  const clearPlace = (one, many, reset = {}) => () => {
+    const [next = 'all', ...rest] = extras.more?.[many] || [];
+    setFilters((f) => ({ ...f, ...reset, [one]: next }));
+    setExtras((x) => ({ ...x, more: { ...x.more, [many]: rest } }));
+  };
   const activeChips = [
     ...(mapSel?.city || mapSel?.country ? [{ key: 'map', label: mapSel.city || mapSel.country, clear: () => setMapSel(null) }] : []),
     ...filters.roles.map((r) => ({ key: `r:${r}`, label: roleLabel(r, t), clear: () => {
@@ -203,13 +216,16 @@ const SearchWorkspace = ({ onOpenChat, onOpenProfile: openProfile, onOpenPremium
       if (r === 'VENUE') setExtras((x) => ({ ...x, minCapacity: null, maxCapacity: null, gear: [] }));
     } })),
     ...filters.genres.map((g) => ({ key: `g:${g}`, label: g, clear: () => setFilters((f) => ({ ...f, genres: f.genres.filter((x) => x !== g) })) })),
-    ...(filters.city !== 'all' ? [{ key: 'city', label: filters.city, clear: () => setFilters((f) => ({ ...f, city: 'all' })) }]
-      : filters.country !== 'all' ? [{ key: 'country', label: filters.country, clear: () => setFilters((f) => ({ ...f, country: 'all', city: 'all' })) }]
-      : filters.zone !== 'all' ? [{ key: 'zone', label: filters.zone, clear: () => setFilters((f) => ({ ...f, zone: 'all' })) }] : []),
+    ...(filters.city !== 'all' ? [{ key: 'city', label: filters.city, clear: clearPlace('city', 'cities') }]
+      : filters.country !== 'all' ? [{ key: 'country', label: filters.country, clear: clearPlace('country', 'countries', { city: 'all' }) }]
+      : filters.zone !== 'all' ? [{ key: 'zone', label: filters.zone, clear: clearPlace('zone', 'zones') }] : []),
+    ...PLACES.flatMap(([, many]) => (extras.more?.[many] || []).map((v) => ({
+      key: `${many}:${v}`, label: v, clear: () => setExtras((x) => ({ ...x, more: { ...x.more, [many]: x.more[many].filter((y) => y !== v) } })),
+    }))),
     ...extraChips(extras, t).map((c) => ({
       ...c,
       clear: () => {
-        setExtras((x) => ({ ...x, ...c.clear }));
+        setExtras((x) => ({ ...x, ...c.clear, ...('travel' in c.clear && { more: undefined }) }));
         // The place named where they were going: without the dates it would become where they live.
         if ('travel' in c.clear) setFilters((f) => ({ ...f, zone: 'all', country: 'all', city: 'all' }));
       },

@@ -9,7 +9,8 @@ import { formatEventDate } from './dates';
  * cannot express (older rows without the structured field, free-text types)
  * falls back to the stored English text, so nothing ever renders empty.
  */
-const quoted = (text) => (text || '').match(/: «(.*)»$/)?.[1] || null;
+// The note of a connection request, from the stored text of rows without it in relatedData.
+const quoted = (text) => { const m = (text || '').match(/: (?:«([^]*)»|"([^]*)")$/); return m?.[1] || m?.[2] || null; };
 
 export function renderNotificationText(notif, t, locale) {
   const type = notif?.type || '';
@@ -25,7 +26,7 @@ export function renderNotificationText(notif, t, locale) {
       // The beta welcome "like" carries a custom message — keep it verbatim.
       return /liked your profile$/.test(text) ? withName('LIKE') : text;
     case 'CONNECTION_REQUEST': {
-      const message = quoted(text);
+      const message = rd.message || quoted(text);
       return message ? withName('CONNECTION_REQUEST_MESSAGE', { message }) : withName('CONNECTION_REQUEST');
     }
     case 'CONNECTION_ACCEPTED': return withName('CONNECTION_ACCEPTED');

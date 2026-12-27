@@ -2351,6 +2351,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
               placeholder={t('tour.connectPlaceholder')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              maxLength={500}
               rows="4"
               className="message-textarea-bottom"
             />

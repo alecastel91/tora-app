@@ -166,7 +166,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                           setLocalDeal(nextDeal);
                           if (onDealUpdated) onDealUpdated(nextDeal);
                         } catch (err) {
-                          appAlert(err.message || `Failed to share ${cat.label.toLowerCase()}`);
+                          appAlert(serverErrorText(err, t, t('docs.shareFailed')));
                         } finally {
                           setActionBusy(false);
                         }

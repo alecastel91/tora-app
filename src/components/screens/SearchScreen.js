@@ -143,6 +143,11 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     setProfilesLoaded(false);
     setSearchResults([]);
     setAgencyResults([]);
+    // The list starts over, so the words and filters shown above it do too.
+    lastQuery.current = '';
+    setSearchQuery('');
+    clearFilters();
+    setHasSearched(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -296,7 +301,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
     }
   };
 
-  // Retry whatever failed: the search when there was one, else the browse list.
+  // Load again what is on screen: the search when there was one, else the browse list.
   const retryLoad = () => (hasSearched ? handleSearch() : fetchProfiles());
 
   // A block or unblock elsewhere: the server applies it per request, so drop
@@ -572,8 +577,8 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
         setMessage('');
         setSelectedProfile(null);
 
-        // Refetch profiles to update UI with new request status
-        await fetchProfiles();
+        // Refetch what is on screen (the search and its filters, or the browse list)
+        await retryLoad();
       } catch (error) {
         console.error('Error sending connection request:', error);
         console.error('Error details:', {
@@ -1106,6 +1111,7 @@ const SearchScreen = ({ onOpenChat, onNavigateToMessages, onOpenPremium, account
               placeholder={t('messages.writeMessage')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              maxLength={500}
               rows="5"
               className="message-textarea-bottom"
             />

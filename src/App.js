@@ -70,7 +70,7 @@ import PushNudge from './components/common/PushNudge';
 import { InstallSettingsSection } from './components/common/InstallSheet';
 import ToastHost from './components/common/ToastHost';
 import { isStandalone } from './services/install';
-import { releasePush, rebindPush } from './services/push';
+import { releasePush, rebindPush, resumePush } from './services/push';
 import { authErrorText } from './utils/authErrors';
 import { appAlert } from './utils/dialogs';
 import { goManageTab, goTourSubTab } from './utils/navigation';
@@ -348,6 +348,8 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, accountUser?.id, accountUser?.onboardedAt]);
+  // Signed in again: notifications come back if signing out is what stopped them.
+  useEffect(() => { if (isAuthenticated && accountUser?.id) resumePush(accountUser.id); }, [isAuthenticated, accountUser?.id]);
   // Install tracking: running standalone means the PWA is installed — record
   // it once per device (server keeps only the first timestamp per user).
   useEffect(() => {

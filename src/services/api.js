@@ -1060,11 +1060,12 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async toggleLike(fromProfileId, toProfileId) {
+  /** `liked`: what it should become, so a repeat after a lost answer can't undo it. */
+  async toggleLike(fromProfileId, toProfileId, liked) {
     const response = await fetch(`${API_URL}/connections/like/${toProfileId}`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body: JSON.stringify({ fromProfileId })
+      body: JSON.stringify({ fromProfileId, liked })
     });
 
     return this.handleResponse(response);

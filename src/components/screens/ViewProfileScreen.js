@@ -997,6 +997,7 @@ const ViewProfileScreen = ({ profile: passedProfile, onClose, onOpenChat, onNavi
                 placeholder={t('messages.writeMessage')}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
+                maxLength={500}
                 rows="5"
                 className="message-textarea-bottom"
               />

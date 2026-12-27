@@ -99,6 +99,7 @@ const ConnectionChoiceModal = ({ artist, onClose, onConnect }) => {
             placeholder={t('messages.writeMessage')}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
+            maxLength={500}
             rows="5"
             className="message-textarea-bottom"
           />
