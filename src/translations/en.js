@@ -3489,6 +3489,7 @@ const en = {
     calendarSyncTooSoon: "Your calendars were just refreshed. Try again in a few minutes.",
     requestFromThem: "They already sent you a request. Accept theirs in Requests to connect.",
     depositOverFee: "Deposits together cannot exceed the booking fee.",
+    paymentAlreadyRecorded: "This payment is already recorded on the booking",
     aiReadLimitDay: "You've used the AI document reader a lot today. Try again tomorrow, or fill it in by hand.",
     aiReadLimit: "You've used the AI document reader a lot lately. Try again later, or fill it in by hand.",
     partyDeactivated: "The other member has deactivated their account.",

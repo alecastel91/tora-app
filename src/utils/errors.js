@@ -106,6 +106,7 @@ export function requestFailureText(error, t, fallbackKey = 'search.failedToSendR
 const SERVER_ERROR_KEYS = {
   NOT_CONNECTED: 'errors.notConnected',
   DEPOSIT_OVER_FEE: 'errors.depositOverFee',
+  PAYMENT_ALREADY_RECORDED: 'errors.paymentAlreadyRecorded',
   PARTY_DEACTIVATED: 'errors.partyDeactivated',
   TOUR_CLOSED_TO_OFFERS: 'errors.tourClosedToOffers',
   DEAL_CLOSED: 'errors.dealClosed',

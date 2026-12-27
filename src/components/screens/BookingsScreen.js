@@ -127,6 +127,13 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     setShowPaymentModal(true);
   };
   const [paymentProofFile, setPaymentProofFile] = useState(null);
+  // The proof goes with its payment: never left attached for the next booking.
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+    setSelectedDealForWorkflow(null);
+    setDepositInput('');
+    setPaymentProofFile(null);
+  };
   const [proofImageUrl, setProofImageUrl] = useState(null);
   const [depositHistoryDeal, setDepositHistoryDeal] = useState(null);
 
@@ -261,6 +268,28 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       setError(serverErrorText(err, t, t('bookings.loadFailed')));
     } finally {
       setLoading(false);
+    }
+  };
+
+  // A deposit or the full payment, with its proof. When the server says it is
+  // already there (a retry after a lost answer), the page shows it.
+  const recordPayment = async (payment) => {
+    if (actionBusy) return;
+    const proofErr = validatePaymentProof(paymentProofFile, t);
+    if (proofErr) { appAlert(proofErr); return; }
+    setActionBusy(true);
+    try {
+      await apiService.updatePayment(selectedDealForWorkflow.id, currentUser.id, {
+        ...payment, paymentMethod: 'Bank Transfer', proofFile: paymentProofFile,
+      });
+      closePaymentModal();
+      fetchDeals();
+    } catch (err) {
+      if (err.code === 'PAYMENT_ALREADY_RECORDED') closePaymentModal();
+      fetchDeals(); // the payment may have been saved even when its answer was lost
+      appAlert(serverErrorText(err, t, t('bookings.updatePaymentFailed')));
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -2083,12 +2112,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
 
       {/* Update Payment Modal */}
       {showPaymentModal && selectedDealForWorkflow && (
-        <OverlayPortal><div className="delete-modal-overlay" onClick={() => {
-          setShowPaymentModal(false);
-          setSelectedDealForWorkflow(null);
-          setDepositInput('');
-          setPaymentProofFile(null);
-        }}>
+        <OverlayPortal><div className="delete-modal-overlay" onClick={closePaymentModal}>
           <div className="delete-modal" onClick={(e) => e.stopPropagation()}>
             <div className="delete-modal-header">
               <h3>{t('bookings.updatePaymentStatus')}</h3>
@@ -2187,8 +2211,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     className="btn btn-outline"
                     style={{ width: '100%', justifyContent: 'center' }}
                     disabled={actionBusy}
-                    onClick={async () => {
-                      if (actionBusy) return;
+                    onClick={() => {
                       // Whole yen and won, cents elsewhere.
                       const amount = readAmount(depositInput, paySummary.currency);
                       if (depositInput.trim() && Number.isNaN(amount)) {
@@ -2205,29 +2228,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                         appAlert(t('bookings.depositExceedsFee', { fee: `${formatFee(totalFee)} ${paySummary.currency}`, left: `${formatFee(roundAmount(Math.max(0, totalFee - paySummary.markedDeposit), paySummary.currency))} ${paySummary.currency}` }));
                         return;
                       }
-                      const proofErr = validatePaymentProof(paymentProofFile, t);
-                      if (proofErr) { appAlert(proofErr); return; }
-                      setActionBusy(true);
-                      try {
-                        await apiService.updatePayment(
-                          selectedDealForWorkflow.id,
-                          currentUser.id,
-                          {
-                            depositAmount: amount,
-                            paymentMethod: 'Bank Transfer',
-                            proofFile: paymentProofFile,
-                          }
-                        );
-                        setShowPaymentModal(false);
-                        setSelectedDealForWorkflow(null);
-                        setDepositInput('');
-                        setPaymentProofFile(null);
-                        fetchDeals();
-                      } catch (err) {
-                        appAlert(serverErrorText(err, t, t('bookings.updatePaymentFailed')));
-                      } finally {
-                        setActionBusy(false);
-                      }
+                      recordPayment({ depositAmount: amount });
                     }}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -2242,31 +2243,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   className="btn btn-primary"
                   style={{ width: '100%', justifyContent: 'center' }}
                   disabled={actionBusy}
-                  onClick={async () => {
-                    if (actionBusy) return;
-                    const proofErr = validatePaymentProof(paymentProofFile, t);
-                    if (proofErr) { appAlert(proofErr); return; }
-                    setActionBusy(true);
-                    try {
-                      await apiService.updatePayment(
-                        selectedDealForWorkflow.id,
-                        currentUser.id,
-                        {
-                          fullPayment: true,
-                          paymentMethod: 'Bank Transfer',
-                          proofFile: paymentProofFile,
-                        }
-                      );
-                      setShowPaymentModal(false);
-                      setSelectedDealForWorkflow(null);
-                      setPaymentProofFile(null);
-                      fetchDeals();
-                    } catch (err) {
-                      appAlert(serverErrorText(err, t, t('bookings.updatePaymentFailed')));
-                    } finally {
-                      setActionBusy(false);
-                    }
-                  }}
+                  onClick={() => recordPayment({ fullPayment: true })}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M3 17l6 6 13-13"></path>
@@ -2278,10 +2255,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             <div className="delete-modal-actions">
               <button
                 className="btn btn-outline"
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  setSelectedDealForWorkflow(null);
-                }}
+                onClick={closePaymentModal}
               >
                 {t('common.cancel')}
               </button>
@@ -2436,7 +2410,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
           }}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: '13px', fontWeight: 600 }}>
-                {label} · {amount} {currency}
+                {label} · {formatFee(amount)} {currency}
               </div>
               <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>
                 {date ? new Date(date).toLocaleString(t('dateFormat.locale'), { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}

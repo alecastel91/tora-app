@@ -3480,6 +3480,7 @@ const fr = {
     calendarSyncTooSoon: "Vos calendriers viennent d’être actualisés. Réessayez dans quelques minutes.",
     requestFromThem: "Ce membre vous a déjà envoyé une demande. Acceptez-la dans Demandes pour vous connecter.",
     depositOverFee: "Le total des acomptes ne peut pas dépasser le cachet du booking.",
+    paymentAlreadyRecorded: "Ce paiement est déjà enregistré dans le booking",
     aiReadLimitDay: "Vous avez beaucoup utilisé le lecteur de documents IA aujourd'hui. Réessayez demain, ou remplissez-le à la main.",
     aiReadLimit: "Vous avez beaucoup utilisé le lecteur de documents IA ces derniers temps. Réessayez plus tard, ou remplissez-le à la main.",
     partyDeactivated: "L'autre membre a désactivé son compte.",

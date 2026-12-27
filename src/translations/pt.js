@@ -3480,6 +3480,7 @@ const pt = {
     calendarSyncTooSoon: "Seus calendários acabaram de ser atualizados. Tente de novo em alguns minutos.",
     requestFromThem: "Essa pessoa já enviou um pedido para você. Aceite-o em Pedidos para se conectar.",
     depositOverFee: "A soma dos depósitos não pode ultrapassar o cachê do booking.",
+    paymentAlreadyRecorded: "Este pagamento já está registrado no booking",
     aiReadLimitDay: "Você usou bastante o leitor de documentos com IA hoje. Tente de novo amanhã ou preencha à mão.",
     aiReadLimit: "Você usou bastante o leitor de documentos com IA ultimamente. Tente de novo mais tarde ou preencha à mão.",
     partyDeactivated: "O outro membro desativou a conta.",

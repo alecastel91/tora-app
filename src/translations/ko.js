@@ -3480,6 +3480,7 @@ const ko = {
     calendarSyncTooSoon: "캘린더를 방금 새로고침했습니다. 몇 분 후 다시 시도하세요.",
     requestFromThem: "상대가 이미 요청을 보냈습니다. 요청 목록에서 상대의 요청을 수락해 연결하세요.",
     depositOverFee: "계약금 합계는 부킹 금액을 초과할 수 없습니다.",
+    paymentAlreadyRecorded: "이 결제는 이미 부킹에 기록되어 있습니다",
     aiReadLimitDay: "오늘 AI 문서 읽기를 많이 사용했습니다. 내일 다시 시도하거나 직접 입력하세요.",
     aiReadLimit: "최근 AI 문서 읽기를 많이 사용했습니다. 나중에 다시 시도하거나 직접 입력하세요.",
     partyDeactivated: "상대 회원이 계정을 비활성화했습니다.",

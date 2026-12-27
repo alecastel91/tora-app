@@ -3480,6 +3480,7 @@ const zhHant = {
     calendarSyncTooSoon: "你的行事曆才剛重新整理。請幾分鐘後再試。",
     requestFromThem: "對方已經向你傳送聯絡請求。請在「請求」中接受對方的請求，以建立聯繫。",
     depositOverFee: "訂金總額不能超過演出費。",
+    paymentAlreadyRecorded: "這筆付款已列入該場演出的付款紀錄",
     aiReadLimitDay: "你今天已多次使用 AI 文件讀取功能。請明天再試，或改為手動填寫。",
     aiReadLimit: "你最近已多次使用 AI 文件讀取功能。請稍後再試，或改為手動填寫。",
     partyDeactivated: "對方已停用自己的帳戶。",

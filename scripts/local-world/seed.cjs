@@ -30,7 +30,7 @@ async function main(password) {
     } });
     return prisma.profile.create({ data: {
       userId: user.id, name, role, city, country, zone, location: `${city}, ${country}`,
-      bio: BIO, genres: ['Techno', 'House'], instagram: 'https://instagram.com/tora.local.world',
+      bio: BIO, genres: ['Techno', 'House'], instagram: `https://instagram.com/local.${email.split('@')[0]}`,
       verifyStatus: 'VERIFIED', verifiedAt: new Date(now - 80 * DAY), verifyReviewedBy: 'local-world',
       subscriptionTier: 'YEARLY', subscriptionStartDate: new Date(now - 30 * DAY), subscriptionEndDate: new Date(now + 335 * DAY),
       requestFilter: 'EVERYONE', isDemo: true, ...extra,

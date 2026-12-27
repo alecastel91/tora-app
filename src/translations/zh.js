@@ -3480,6 +3480,7 @@ const zh = {
     calendarSyncTooSoon: "你的日历刚刚刷新过。请几分钟后再试。",
     requestFromThem: "对方已经向你发送了请求。请在“请求”中接受对方的请求以建立联系。",
     depositOverFee: "定金总额不能超过演出费用。",
+    paymentAlreadyRecorded: "这笔付款已记入该演出的付款记录",
     aiReadLimitDay: "你今天已多次使用 AI 文档读取。请明天再试，或手动填写。",
     aiReadLimit: "你最近已多次使用 AI 文档读取。请稍后再试，或手动填写。",
     partyDeactivated: "对方会员已停用其账户。",
