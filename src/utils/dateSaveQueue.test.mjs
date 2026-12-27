@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDateSaveQueue, keepUnsaved, takeUnsaved } from './dateSaveQueue.js';
+import { createDateSaveQueue, keepUnsaved, putBackUnsaved, settleUnsaved, takeUnsaved } from './dateSaveQueue.js';
 
 const sorted = (set) => [...set].sort();
 const A = '2027-01-10';
@@ -98,17 +98,44 @@ test('pending: the unanswered saves as one change, the last word on each day', (
   assert.deepEqual(q.pending(), { add: [], remove: [B, C] });
 });
 
-test('unsaved taps are kept per calendar, handed out once, and not when old', (t) => {
+const fakeStorage = (t) => {
   const store = new Map();
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
   t.after(() => { delete globalThis.localStorage; });
+  return store;
+};
+
+test('unsaved taps are kept per calendar, handed out once, and not when old', (t) => {
+  const store = fakeStorage(t);
   const change = { add: [A], remove: [] };
   keepUnsaved('one', change);
   assert.equal(takeUnsaved('two'), null);
-  assert.deepEqual(takeUnsaved('one'), change);
+  assert.deepEqual(takeUnsaved('one').change, change);
   assert.equal(takeUnsaved('one'), null);
   keepUnsaved('one', change); keepUnsaved('one', null);
   assert.equal(takeUnsaved('one'), null);
   store.set('tora:unsaved-dates:one', JSON.stringify({ at: Date.now() - 11 * 60 * 1000, change }));
   assert.equal(takeUnsaved('one'), null);
+});
+
+test('a save answered after the calendar was left no longer stays kept, the others do', (t) => {
+  fakeStorage(t);
+  settleUnsaved('one', { add: [A], remove: [] }); // nothing kept
+  assert.equal(takeUnsaved('one'), null);
+  keepUnsaved('one', { add: [A, B], remove: [C] });
+  settleUnsaved('one', { add: [A, C], remove: [] }); // C was closed again after this save
+  assert.deepEqual(takeUnsaved('one').change, { add: [B], remove: [C] });
+  keepUnsaved('one', { add: [A], remove: [] });
+  settleUnsaved('one', { add: [A], remove: [] });
+  assert.equal(takeUnsaved('one'), null);
+});
+
+test('what could not be sent is kept again, as old as it was, under newer taps', (t) => {
+  fakeStorage(t);
+  const at = Date.now() - 5 * 60 * 1000;
+  putBackUnsaved('one', { at, change: { add: [A], remove: [B] } });
+  assert.deepEqual(takeUnsaved('one'), { at, change: { add: [A], remove: [B] } });
+  keepUnsaved('one', { add: [B], remove: [C] });
+  putBackUnsaved('one', { at, change: { add: [A, C], remove: [B] } });
+  assert.deepEqual(takeUnsaved('one'), { at, change: { add: [A, B], remove: [C] } });
 });

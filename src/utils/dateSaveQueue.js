@@ -95,11 +95,32 @@ export function keepUnsaved(profileId, change) {
   } catch { /* storage full or off: nothing kept */ }
 }
 
-/** The kept change, once, or null. */
+/** What is kept, once, as { at, change }, or null. */
 export function takeUnsaved(profileId) {
   try {
     const kept = JSON.parse(localStorage.getItem(unsavedKey(profileId)));
     localStorage.removeItem(unsavedKey(profileId));
-    return kept && Date.now() - kept.at < UNSAVED_FOR ? kept.change : null;
+    return kept && Date.now() - kept.at < UNSAVED_FOR ? kept : null;
   } catch { return null; }
+}
+
+const without = (days, others) => days.filter((d) => !others.includes(d));
+
+/** A change was saved after its calendar left the screen: only the rest stays kept. */
+export function settleUnsaved(profileId, { add, remove }) {
+  const kept = takeUnsaved(profileId);
+  if (!kept) return;
+  const rest = { add: without(kept.change.add, add), remove: without(kept.change.remove, remove) };
+  if (rest.add.length || rest.remove.length) putBackUnsaved(profileId, { ...kept, change: rest });
+}
+
+/** Keep again what takeUnsaved gave, as old as it was; days kept meanwhile have the last word. */
+export function putBackUnsaved(profileId, { at, change }) {
+  const { add, remove } = takeUnsaved(profileId)?.change || { add: [], remove: [] };
+  const newer = [...add, ...remove];
+  try {
+    localStorage.setItem(unsavedKey(profileId), JSON.stringify({
+      at, change: { add: [...without(change.add, newer), ...add], remove: [...without(change.remove, newer), ...remove] },
+    }));
+  } catch { /* storage full or off: nothing kept */ }
 }

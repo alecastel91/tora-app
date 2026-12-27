@@ -755,9 +755,10 @@ function App() {
   const handleLogout = ({ pushReleased = false } = {}) => {
     // Release this browser's push binding with the session's own token, then
     // sign out on the server. The UI leaves at once; the token is dropped
-    // after the release unless a new login replaced it meanwhile.
+    // after the release unless a new login replaced it meanwhile. A server
+    // that never answers does not keep it: a reload would sign back in.
     const token = apiService.token;
-    releasePush({ server: !pushReleased }).finally(() => {
+    Promise.race([releasePush({ server: !pushReleased }), new Promise((done) => { setTimeout(done, 5000); })]).finally(() => {
       if (apiService.token === token) apiService.logout();
     });
     setSessionPending(false);
@@ -1124,7 +1125,9 @@ function App() {
   if (sessionPending && !user) {
     return (
       <div className="auth-screen flex min-h-[100dvh] !items-center justify-center">
-        <LoadError onRetry={() => retrySession.current?.()} />
+        <LoadError onRetry={() => retrySession.current?.()}>
+          <button type="button" className="settings-quiet-link" onClick={() => handleLogout()}>{t('settings.signOut')}</button>
+        </LoadError>
       </div>
     );
   }

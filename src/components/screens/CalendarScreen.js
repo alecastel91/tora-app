@@ -20,7 +20,7 @@ import useExternalEvents, { announceEventsChanged } from '../../hooks/useExterna
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { serverErrorText } from '../../utils/errors';
 import { ensureCalendarAiConsent } from '../../utils/aiConsent';
-import { createDateSaveQueue, keepUnsaved, takeUnsaved } from '../../utils/dateSaveQueue';
+import { createDateSaveQueue, keepUnsaved, putBackUnsaved, settleUnsaved, takeUnsaved } from '../../utils/dateSaveQueue';
 
 /**
  * Own availability + travel schedule. With `targetProfile` (an agent editing a
@@ -181,7 +181,15 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     // Taps the app was closed on before they were saved: after any save still
     // under way (a profile left and reopened at once), before the read.
     const unsaved = profile?.id && takeUnsaved(profile.id);
-    if (unsaved) saving('dates', savesRef.current.dates.chain.then(() => apiService.changeAvailableDates(profile.id, unsaved))).catch((error) => console.error('[CalendarScreen] Unsaved dates could not be sent:', error));
+    if (unsaved) {
+      saving('dates', savesRef.current.dates.chain.then(() => apiService.changeAvailableDates(profile.id, unsaved.change))).catch((error) => {
+        console.error('[CalendarScreen] Unsaved dates could not be sent:', error);
+        // Another calendar is open by now: tried again when this one next opens.
+        if (profileRef.current?.id !== profile.id) putBackUnsaved(profile.id, unsaved);
+        // It may come up as the app opens, away from the calendar: always say it is about the dates.
+        else appAlert(t('calendar.datesSaveFailed'));
+      });
+    }
     if (profile?.id) refreshCalendar(profile.id).catch((error) => console.error('[CalendarScreen] Failed to refresh calendar data:', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -362,7 +370,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
       try {
         const { availableDates } = await apiService.changeAvailableDates(profileId, entry.delta);
         // The member switched profile meanwhile: this answer is the previous calendar's.
-        if (profileRef.current?.id !== profileId) return;
+        if (profileRef.current?.id !== profileId) { settleUnsaved(profileId, entry.delta); return; }
         saveBurstRef.current.alerted = false;
         const next = saveQueue.succeed(entry, availableDates, selectedRef.current);
         keepUnsaved(profileId, saveQueue.pending());

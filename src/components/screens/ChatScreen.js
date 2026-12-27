@@ -3027,7 +3027,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                         </span>
                       </div>
                       <EventLogisticsDetails deal={deal} rowClass="offer-detail-row" />
-                      {counterOfferData.extras && Object.keys(counterOfferData.extras).length > 0 && (
+                      {Object.keys(counterOfferData.extras || {}).length === 0 ? isCounterChanged('extras') && Object.keys(dealExtras(deal)).length === 0 && (
+                        <div className="offer-detail-row">
+                          <span className="detail-label">{t('chat.extrasLabel')}</span>
+                          <span className="detail-value" style={counterHighlight('extras')}>—</span>
+                        </div>
+                      ) : (
                         <div className="offer-detail-row">
                           <span className="detail-label">{t('chat.extrasLabel')}</span>
                           <div className="detail-value extras-list" style={counterHighlight('extras')}>
