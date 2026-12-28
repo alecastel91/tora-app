@@ -33,7 +33,8 @@ const server = http.createServer(async (req, res) => {
     return json({ id: `local-${outbox.length}`, data: [] });
   }
   if (url.pathname.endsWith('/api/broadcast')) {
-    for (const m of data().messages || []) broadcast(`realtime:${m.topic}`, { type: 'broadcast', event: m.event, payload: m.payload });
+    // Only on private topics: the plain names are still sent for older phone apps, and the web app must not need them.
+    for (const m of (data().messages || []).filter((x) => x.topic.startsWith('live-'))) broadcast(`realtime:${m.topic}`, { type: 'broadcast', event: m.event, payload: m.payload });
     return json({}, 202);
   }
 

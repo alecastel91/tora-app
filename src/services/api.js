@@ -2056,6 +2056,12 @@ class ApiService {
   isAuthenticated() {
     return !!this.token;
   }
+
+  // Private topics of the live channels this account may listen to: { name: topic }.
+  async getRealtimeTopics(names) {
+    const response = await fetch(`${API_URL}/realtime/topics?names=${encodeURIComponent(names.join(','))}`, { headers: this.getHeaders() });
+    return (await this.handleResponse(response)).topics;
+  }
 }
 
 // Export single instance
