@@ -12,6 +12,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import EditProfileScreen from './EditProfileScreen';
 import InvoiceSetupSection from '../common/InvoiceSetupSection';
 import ContractTemplateSection from '../common/ContractTemplateSection';
+import { playedDeals, playedThisYear, upcomingDeals } from '../../utils/gigStats';
 import apiService from '../../services/api';
 import { libraryFromProfile, readLibrary, changeLibrary, libraryChangeFor, libraryErrorText } from '../../utils/documentLibrary';
 import { useAppContext } from '../../contexts/AppContext';
@@ -140,48 +141,25 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           // Store all deals for events list
           setDeals(artistDeals);
 
-          const today = new Date();
-          const yearStart = new Date(today.getFullYear(), 0, 1); // January 1st of current year
-
           // Count upcoming gigs with PENDING, NEGOTIATING, or ACCEPTED status
-          const upcoming = deals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const hasUpcomingDate = dealDate >= today;
-            const hasActiveStatus = ['PENDING', 'NEGOTIATING', 'ACCEPTED'].includes(deal.status);
-            return hasUpcomingDate && hasActiveStatus;
-          });
+          const upcoming = upcomingDeals(deals);
 
           setUpcomingGigs(upcoming.length);
           setGigsError(false);
 
           // Calculate This Year Gigs: only completed or past accepted deals this year
-          const thisYearDeals = deals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isThisYear = dealDate >= yearStart && dealDate <= today;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < today;
-            return isThisYear && (isCompleted || isAcceptedAndPast);
-          });
+          const thisYearDeals = playedThisYear(deals);
           setThisYearGigs(thisYearDeals.length);
 
-          // Calculate YTD Revenue: sum all COMPLETED or past ACCEPTED deals from current year
-          const ytdDeals = deals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isThisYear = dealDate >= yearStart && dealDate <= today;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < today;
-            return isThisYear && (isCompleted || isAcceptedAndPast);
-          });
-
           // Fetch exchange rates to convert all deals to preferred currency
-          if (ytdDeals.length > 0) {
+          if (thisYearDeals.length > 0) {
             try {
               const ratesResponse = await apiService.getCurrentRates();
               const rates = ratesResponse.rates;
 
               // Convert each deal to preferred currency and sum
               let totalRevenue = 0;
-              for (const deal of ytdDeals) {
+              for (const deal of thisYearDeals) {
                 const dealCurrency = deal.currency || 'USD';
                 const dealFee = parseFloat(deal.currentFee) || 0;
 
@@ -202,7 +180,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
             } catch (rateError) {
               console.error('Error fetching exchange rates:', rateError);
               // Fallback: calculate without conversion (assume all in same currency)
-              const total = ytdDeals.reduce((sum, deal) => sum + (parseFloat(deal.currentFee) || 0), 0);
+              const total = thisYearDeals.reduce((sum, deal) => sum + (parseFloat(deal.currentFee) || 0), 0);
               setYtdRevenue(Math.round(total * 100) / 100);
             }
           } else {
@@ -243,14 +221,7 @@ const ManageArtistScreen = ({ artist, onClose, onSwitchTab = () => {} }) => {
           }
 
           // Revenue events for the chart (converted once to the preferred currency)
-          const startDate = new Date('2024-01-01');
-          const historicalDeals = deals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isFrom2024 = dealDate >= startDate;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < new Date();
-            return isFrom2024 && (isCompleted || isAcceptedAndPast);
-          });
+          const historicalDeals = playedDeals(deals).filter((deal) => String(deal.date) >= '2024-01-01');
 
           let chartRates = null;
           if (historicalDeals.some(d => (d.currency || 'USD') !== preferredCurrency)) {

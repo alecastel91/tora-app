@@ -26,7 +26,7 @@ import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContract
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { OFF_STATUSES, formatFee, isConsentOnlyFor, performanceTypeLabel } from '../../utils/dealStatus';
 import { setLength } from '../../utils/setLength';
-import { bookingStatusLine, bookingStepsDone, isArtistViaAgent } from '../../utils/bookingStatus';
+import { bookingStatusLine, bookingStepsDone, canMarkPayment, isArtistViaAgent, wasAgreed } from '../../utils/bookingStatus';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatTimestamp, formatEventDate, localIsoDay } from '../../utils/dates';
@@ -977,9 +977,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                     // A SENT contract with no signature record was sent-and-signed by its sender.
                     || (sigs.length === 0 && deal.contract.status === 'SENT' && (deal.contract.sentBy ? deal.contract.sentBy === currentUser.id : onArtistSide));
 
-                  // Only the sender may withdraw (server rule) — the party who
+                  // Only the sender may withdraw, before the show (server rule) — the party who
                   // countersigned a received contract has nothing to withdraw.
-                  const canWithdraw = deal.contract.sentBy ? deal.contract.sentBy === currentUser.id : onArtistSide;
+                  const canWithdraw = live && (deal.contract.sentBy ? deal.contract.sentBy === currentUser.id : onArtistSide);
 
                   if (mySideSigned) {
                     return (
@@ -1171,30 +1171,19 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
                   );
                 })()}
 
-                {/* Payment Actions (venue/promoter only). Unlock only once the
-                    artist side has committed to the contract — i.e. the
-                    contract is at least artist-signed, or was skipped. Avoids
-                    bookers paying into a deal nobody's signed yet. */}
-                {deal.venue.id === currentUser.id && deal.payment && deal.payment.status !== 'FULLY_PAID' && (() => {
-                  const cStatus = deal.contract?.status;
-                  const contractCommitted = cStatus === 'ARTIST_SIGNED'
-                    || cStatus === 'VENUE_SIGNED'
-                    || cStatus === 'FULLY_SIGNED'
-                    || deal.contract?.skipped === true;
-                  if (!contractCommitted) return null;
-                  return (
-                    <button
-                      className="btn btn-outline"
-                      onClick={() => openPaymentModal(deal)}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="12" y1="1" x2="12" y2="23"></line>
-                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-                      </svg>
-                      {t('bookings.updatePayment')}
-                    </button>
-                  );
-                })()}
+                {/* Payment (venue/promoter only): see canMarkPayment. */}
+                {deal.venue.id === currentUser.id && deal.payment && deal.payment.status !== 'FULLY_PAID' && canMarkPayment(deal) && (
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => openPaymentModal(deal)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="1" x2="12" y2="23"></line>
+                      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                    </svg>
+                    {t('bookings.updatePayment')}
+                  </button>
+                )}
 
       </>
     );
@@ -1334,6 +1323,8 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     const artistSide = isArtistSideForDeal(deal, currentUser);
     // Sending, signing and withdrawing live in the Next step box until both have signed.
     const contractOpen = deal.contract?.status !== 'FULLY_SIGNED' && !deal.contract?.skipped;
+    // Marked as completed first: a contract already sent can still be signed.
+    const signatureMissing = deal.status === 'COMPLETED' && ['SENT', 'ARTIST_SIGNED', 'VENUE_SIGNED'].includes(deal.contract?.status);
     // "Completed" is a claim about something that already happened.
     // The show's own day counts as passed (same rule as the phone app).
     const eventPassed = !!deal.date && dealDayKey(deal) <= localIsoDay();
@@ -1516,7 +1507,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
               <p className="booking-next-text">{statusLine.text}</p>
               {timelineShown && (
                 <div className="workflow-actions booking-next-actions">
-                  {live && contractOpen && contractSlot()}
+                  {(live || signatureMissing) && contractOpen && contractSlot()}
                   {statusLine.key === 'shareDocs' && (
                     <>
                       <button className="btn btn-primary" onClick={() => { setSelectedDealForWorkflow(deal); setShowDocumentModal(true); }}>
@@ -1626,7 +1617,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             const isOwedSide = isArtistSideForDeal(deal, currentUser) && !isArtistViaAgent(deal, currentUser);
             const isBookerSide = deal.venue.id === currentUser.id;
             // A fee was agreed or money moved: something for the two of them to settle.
-            const hasMoneyQuestion = summary.hasAnyPayment || summary.totalFee > 0;
+            const hasMoneyQuestion = wasAgreed(deal) && (summary.hasAnyPayment || summary.totalFee > 0);
 
             return (
               <div className="cancelled-settlement">

@@ -757,7 +757,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           id: document.id,
           title: document.title,
           url: document.url,
-          category: category
+          category,
+          ...(category === 'attachment' ? { contentType: 'application/pdf' } : {}), // libraries hold PDFs only
         }
       };
       await apiService.sendDocumentMessage(documentMessage);
@@ -3285,7 +3286,10 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
           ? (selectedArtistForDocs || null)
           : currentUser;
         const needsArtistSelector = currentUser.role === 'AGENT' && !selectedArtistForDocs && !loadingArtistDocs;
-        const categories = DOC_CATEGORIES.filter((c) => c.broadcast);
+        // Promoters and venues keep one flat list (Manage → Documents): sent as
+        // plain chat files, which no booking files under a rider.
+        const flatLibrary = ['PROMOTER', 'VENUE'].includes(currentUser.role);
+        const categories = flatLibrary ? [{ key: 'general' }] : DOC_CATEGORIES.filter((c) => c.broadcast);
         const closeModal = () => {
           setShowDocumentPicker(false);
           setSelectedArtistForDocs(null);
@@ -3351,6 +3355,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                     )}
                     {categories.map((cat) => {
                       const docs = docsOwner?.documents?.[cat.key] || [];
+                      const label = flatLibrary ? t('manage.documents') : catLabel(cat.key, t);
                       return (
                         <div key={cat.key} style={{
                           border: '1px solid rgba(255,255,255,0.1)',
@@ -3358,11 +3363,11 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                           padding: '14px',
                           background: 'rgba(255,255,255,0.02)',
                         }}>
-                          <strong className="block mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">{catLabel(cat.key, t)}</strong>
+                          <strong className="block mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">{label}</strong>
                           {docs.length === 0 ? (
                             <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', margin: 0 }}>
                               {t('chat.noDocsInLibrary', {
-                                label: catLabel(cat.key, t).toLowerCase(),
+                                label: label.toLowerCase(),
                                 library: currentUser.role === 'AGENT'
                                   ? t('chat.libraryOf', { name: selectedArtistForDocs?.name || t('chat.their') })
                                   : t('chat.yourLibrary'),
@@ -3372,7 +3377,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
                             docs.map((doc) => (
                               <div
                                 key={doc.id}
-                                onClick={() => handleSendDocument(doc, cat.key)}
+                                onClick={() => handleSendDocument(doc, flatLibrary ? 'attachment' : cat.key)}
                                 title={doc.title}
                                 style={{
                                   padding: '10px 12px',

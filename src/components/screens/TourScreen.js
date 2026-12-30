@@ -7,6 +7,7 @@ import ReactDOM from 'react-dom';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatEventDate, clampDateRange, localIsoDay } from '../../utils/dates';
+import { tripsOverlap } from '../../utils/trips';
 import { subscribeToTours } from '../../services/realtime';
 import ViewProfileScreen from './ViewProfileScreen';
 import PhotoCard from '../common/PhotoCard';
@@ -436,9 +437,11 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     return {
       from: `${y}-${mm}-01`,
       to: `${y}-${mm}-${String(last).padStart(2, '0')}`,
-      fromDate: new Date(y, idx, 1),
-      toDate: new Date(y, idx + 1, 0, 23, 59, 59),
     };
+  };
+  const tourInMonth = (tour) => {
+    const range = tourMonthFilter !== 'all' ? monthKeyToRange(tourMonthFilter) : null;
+    return !range || tripsOverlap(tour, { startDate: range.from, endDate: range.to });
   };
 
   // Generate month/year options starting from current month for next 12 months
@@ -667,6 +670,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
   // one action is Connect.
   const openMatchOffer = (prof, match) => {
     setSelectedTourArtist(prof);
+    setOfferTour(null); // about these dates, not a tour offered to before
     setOfferCountry(prof.country || null);
     setOfferDate(match ? firstSharedDate(match) : null);
     setShowMakeOfferModal(true);
@@ -1350,9 +1354,9 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
 
       const response = await apiService.updateTour(selectedTour.id, tourData);
 
-      // Update tours list with the updated tour
+      // The answer is the tour alone: the counts shown on its card stay.
       const updatedTour = response.tour;
-      setMyTours(prev => prev.map(t => t.id === updatedTour.id ? updatedTour : t));
+      setMyTours(prev => prev.map((tour) => (tour.id === updatedTour.id ? { ...tour, ...updatedTour } : tour)));
 
       // Close modal and reset form
       setShowEditTourModal(false);
@@ -1398,9 +1402,8 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
     setShowEditTourModal(false);
     setShowTourGigsModal(false);
     setShowMyProposalModal(false);
-    setShowMakeOfferModal(false);
+    closeOffer();
     setShowInterestsModal(false);
-    setSelectedTourArtist(null);
     setViewingProfile(null);
   };
 
@@ -1451,7 +1454,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
       setTourInterests((prev) => prev.map((i) => (i.id === interest.id ? { ...i, invitedAt } : i)));
     } catch (error) {
       console.error('Error inviting interest:', error);
-      appAlert(t('tour.inviteFailed'));
+      appAlert(serverErrorText(error, t, t('tour.inviteFailed')));
     } finally {
       setInvitingInterestId(null);
     }
@@ -1538,13 +1541,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                   className="form-input"
                 >
                   <option value="">{t('offer.selectAnArtist')}</option>
-                  {(user?.representingArtists || [])
-                    .filter((a) => a.profileId || a.id)
-                    .map((a) => (
-                      <option key={a.profileId || a.id} value={a.profileId || a.id}>
-                        {a.name}
-                      </option>
-                    ))}
+                  {roster.map((a) => <option key={rosterEntryId(a)} value={rosterEntryId(a)}>{a.name}</option>)}
                 </select>
               </div>
             )}
@@ -2016,15 +2013,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
         const countryMatch = tourCountryFilter === 'all' || tour.country === tourCountryFilter;
         const genreMatch = tourGenreFilter.length === 0 ||
           (tour.artist && tour.artist.genres && tour.artist.genres.some(g => tourGenreFilter.includes(g)));
-        let monthMatch = true;
-        if (tourMonthFilter !== 'all') {
-          const range = monthKeyToRange(tourMonthFilter);
-          if (range) {
-            const ts = new Date(tour.startDate); const te = new Date(tour.endDate);
-            monthMatch = ts <= range.toDate && te >= range.fromDate;
-          }
-        }
-        return (!only || tour.id === only) && zoneMatch && countryMatch && genreMatch && monthMatch;
+        return (!only || tour.id === only) && zoneMatch && countryMatch && genreMatch && tourInMonth(tour);
       });
 
       return (
@@ -2241,12 +2230,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
               const zoneMatch = tourZoneFilter === 'all' || tour.zone === tourZoneFilter;
               const countryMatch = tourCountryFilter === 'all' || tour.country === tourCountryFilter;
               const genreMatch = tourGenreFilter.length === 0 || (tour.artist?.genres || []).some((g) => tourGenreFilter.includes(g));
-              let monthMatch = true;
-              if (tourMonthFilter !== 'all') {
-                const range = monthKeyToRange(tourMonthFilter);
-                if (range) { const ts = new Date(tour.startDate); const te = new Date(tour.endDate); monthMatch = ts <= range.toDate && te >= range.fromDate; }
-              }
-              return zoneMatch && countryMatch && genreMatch && monthMatch;
+              return zoneMatch && countryMatch && genreMatch && tourInMonth(tour);
             });
         const modeTabs = (
           <div className="d3-tour-modes">
@@ -2648,7 +2632,7 @@ const TourScreen = ({ onOpenChat, onNavigateToMessages, onUnreadProposalsChange,
                         }}>
                           {t('tour.invited')}
                         </span>
-                      ) : (
+                      ) : !selectedTour?.ended && !selectedTour?.closedToOffers && (
                         <button
                           className="btn btn-primary btn-small"
                           style={{ flexShrink: 0 }}

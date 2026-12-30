@@ -87,6 +87,8 @@ export async function openPage(name, size, outDir) {
     allow: (line) => allowed.push(line),
     /** A slow connection: every answer takes `ms` longer (0: back to normal). */
     slow: (ms) => cdp('Network.emulateNetworkConditions', { offline: false, latency: ms, downloadThroughput: -1, uploadThroughput: -1 }),
+    /** The device's time zone from now on. */
+    zone: (timezoneId) => cdp('Emulation.setTimezoneOverride', { timezoneId }),
     open: (path = '/') => cdp('Page.navigate', { url: APP_URL + path }),
     see: (target, options = {}) => until(`never saw "${label(asTarget(target))}"`, () => ev(`!!(${FIND})(${JSON.stringify(asTarget(target))}, ${JSON.stringify(options)})`), options.wait),
     gone: (target, options = {}) => until(`"${label(asTarget(target))}" never went away`, () => ev(`!(${FIND})(${JSON.stringify(asTarget(target))}, ${JSON.stringify(options)})`)),

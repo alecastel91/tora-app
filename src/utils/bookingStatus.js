@@ -17,6 +17,24 @@ export function bookingStepsDone(deal, summary = summarizeDealPayment(deal)) {
   };
 }
 
+/** The artist side stands behind the contract: signed by one of the two at least, or skipped. */
+export const contractCommitted = (deal) => !!deal.contract?.skipped
+  || ['ARTIST_SIGNED', 'VENUE_SIGNED', 'FULLY_SIGNED'].includes(deal.contract?.status);
+
+/**
+ * May the booker mark a payment now? Once the contract is committed, so nobody
+ * pays into a booking no one has signed; a show already played is owed anyway.
+ */
+export const canMarkPayment = (deal) => contractCommitted(deal)
+  || (deal.status === 'COMPLETED' && summarizeDealPayment(deal).totalFee > 0);
+
+/**
+ * Was the booking ever agreed? An offer its tagged venue turned down ends up
+ * CANCELLED too, with nothing to pay or settle (server: utils/dealParticipants).
+ */
+export const wasAgreed = (deal) => ['ACCEPTED', 'COMPLETED'].includes(deal.status)
+  || (deal.status === 'CANCELLED' && !(deal.eventVenueStatus === 'DECLINED' && !deal.acceptedAt && !deal.cancelledById));
+
 /** An artist on an agent-led deal: their agent holds the buttons. */
 export function isArtistViaAgent(deal, viewer) {
   return !!deal.bookedArtistId && viewer.role === 'ARTIST';
@@ -71,6 +89,12 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
 
   const contract = deal.contract || {};
   const status = contract.status || 'NOT_SENT';
+  // Whose signature is missing: the side that did not send it, then the side that has not signed.
+  const myTurnToSign = () => {
+    if (contract.skipped) return false;
+    if (status === 'SENT') return artistSide === (contract.sentBy === deal.venueId);
+    return status === (artistSide ? 'VENUE_SIGNED' : 'ARTIST_SIGNED');
+  };
   const confirmLine = () => (artistSide
     ? line('confirmPayment', true, { amount: amountOf(awaiting) })
     : line('waitingConfirm', false, { amount: amountOf(awaiting) }));
@@ -79,11 +103,13 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
     : line(categoryStatus(deal.sharedDocuments, 'invoice') === 'shared' ? 'sendPaymentInvoice' : 'sendPayment', true));
 
   if (deal.status === 'COMPLETED') {
-    // The show is over, the money may not be. Contract and documents no longer ask.
+    // The show is over, the money may not be: owed whatever became of the
+    // contract. A signature still missing is asked for until then; the
+    // documents no longer are.
     if (summary.isFullyConfirmed || deal.payment?.settlement) return line('completed', false);
     if (awaiting > 0) return confirmLine();
-    const committed = contract.skipped || ['ARTIST_SIGNED', 'VENUE_SIGNED', 'FULLY_SIGNED'].includes(status);
-    return committed ? payLine() : line('completed', false);
+    if (myTurnToSign()) return line('signContract', true);
+    return contractCommitted(deal) || summary.totalFee > 0 ? payLine() : line('completed', false);
   }
   if (deal.status !== 'ACCEPTED') return null;
 
@@ -94,13 +120,7 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
   if (awaiting > 0) return confirmLine();
 
   if (status !== 'FULLY_SIGNED' && !contract.skipped) {
-    // Whose signature is missing: the side that did not send it, then the side that has not signed.
-    const sentByBooker = contract.sentBy === deal.venueId;
-    const myTurn = status === 'SENT' ? artistSide === sentByBooker
-      : status === 'ARTIST_SIGNED' ? !artistSide
-      : status === 'VENUE_SIGNED' ? artistSide
-      : false;
-    return myTurn ? line('signContract', true) : line('waitingSignature', false);
+    return myTurnToSign() ? line('signContract', true) : line('waitingSignature', false);
   }
 
   if (artistSide && hasPendingDocs) return line('shareDocs', true);

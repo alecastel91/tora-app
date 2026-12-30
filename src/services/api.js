@@ -2,6 +2,7 @@
  * API Service
  * Handles all communication with the backend
  */
+import { onRefusedToken } from '../utils/refusedToken';
 import { normalizeBillingStatus } from '../utils/subscription';
 
 // Use relative URL to work with proxy
@@ -25,26 +26,29 @@ const SHARE_MS = 300;
 const inFlight = new Map();
 /** Something changed on the server (a realtime event, a push): the next GETs go out fresh. */
 export const invalidateSharedGets = () => inFlight.clear();
+// The Authorization each answer was asked with, for a refusal (see handleResponse).
+const sentWith = new WeakMap();
+const askedWith = (options, response) => { sentWith.set(response, options.headers?.Authorization); return response; };
 const fetch = (url, options = {}) => {
   const method = (options.method || 'GET').toUpperCase();
   const { method: _m, headers = {}, ...rest } = options;
   if (method !== 'GET') {
     inFlight.clear();
-    const write = window.fetch(url, options);
+    const write = window.fetch(url, options).then((response) => askedWith(options, response));
     const clear = () => inFlight.clear();
     write.then(clear, clear);
     return write;
   }
   // Only plain GETs are shared: an abortable call or one with any other option goes out on its own.
-  if (Object.keys(rest).length || headers instanceof Headers) return window.fetch(url, options);
+  if (Object.keys(rest).length || headers instanceof Headers) return window.fetch(url, options).then((response) => askedWith(options, response));
   const key = `${String(url)} ${JSON.stringify(headers)}`;
   const shared = inFlight.get(key);
-  if (shared && Date.now() - shared.at < SHARE_MS) return shared.request.then((response) => response.clone());
+  if (shared && Date.now() - shared.at < SHARE_MS) return shared.request.then((response) => askedWith(options, response.clone()));
   const request = window.fetch(url, options);
   inFlight.set(key, { request, at: Date.now() });
   const done = () => { if (inFlight.get(key)?.request === request) inFlight.delete(key); };
   request.then(done, done);
-  return request.then((response) => response.clone());
+  return request.then((response) => askedWith(options, response.clone()));
 };
 
 class ApiService {
@@ -119,7 +123,9 @@ class ApiService {
       // every call site failing silently until a manual reload.
       if (response.status === 401 && /token/i.test(errorData.error || '')
           && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('tora:session-expired', { detail: errorData }));
+        const next = onRefusedToken({ sent: sentWith.get(response)?.replace('Bearer ', ''), held: this.token, stored: localStorage.getItem('token') });
+        if (next === 'reload') window.location.reload();
+        else if (next === 'signOut') window.dispatchEvent(new CustomEvent('tora:session-expired', { detail: errorData }));
       }
 
       // Create an error object that mimics axios structure
@@ -712,6 +718,11 @@ class ApiService {
   /** Open / close days by change ({ add, remove } day lists), applied to the stored set → { availableDates }. */
   async changeAvailableDates(profileId, { add = [], remove = [] }) {
     const response = await fetch(`${API_URL}/profiles/${profileId}/available-dates`, { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify({ add, remove }), keepalive: true }); // keepalive: finishes even if the app is closed meanwhile
+    return this.handleResponse(response);
+  }
+  /** Add, edit or remove trips ({ add, update, remove }, utils/trips), applied to the stored ones → { travelSchedule }. */
+  async changeTravelSchedule(profileId, change) {
+    const response = await fetch(`${API_URL}/profiles/${profileId}/travel-schedule`, { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify(change) });
     return this.handleResponse(response);
   }
   /** The owner's imported events touching [from, to] (YYYY-MM-DD, inclusive). */

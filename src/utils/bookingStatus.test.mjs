@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingStatusLine } from './bookingStatus.js';
+import { bookingStatusLine, canMarkPayment, wasAgreed } from './bookingStatus.js';
 
 const t = (key, vars = {}) => `${key}|${Object.entries(vars).map(([k, v]) => `${k}=${v}`).join(',')}`;
 const artist = { id: 'A', role: 'ARTIST' };
@@ -103,9 +103,27 @@ test('completed: only an open payment still asks', () => {
   assert.equal(bookingStatusLine(marked, booker, t).key, 'waitingConfirm');
   const paid = { ...done, payment: { depositHistory: [{ amount: 800, confirmedAt: '2026-12-01' }], currency: 'EUR' } };
   const settled = { ...done, payment: { settlement: { outcome: 'waived' } } };
-  const noContract = { ...base, status: 'COMPLETED' };
-  for (const deal of [paid, settled, noContract]) {
+  for (const deal of [paid, settled]) {
     assert.deepEqual([bookingStatusLine(deal, booker, t).key, bookingStatusLine(deal, booker, t).mine], ['completed', false]);
     assert.equal(bookingStatusLine(deal, artist, t).key, 'completed');
   }
+});
+
+test('completed before the contract was settled: the fee is still owed, a sent contract still signable', () => {
+  const noContract = { ...base, status: 'COMPLETED', contract: {} };
+  assert.equal(bookingStatusLine(noContract, booker, t).key, 'sendPayment');
+  assert.equal(bookingStatusLine(noContract, artist, t).key, 'waitingPayment');
+  assert.equal(canMarkPayment(noContract), true);
+  assert.equal(canMarkPayment({ ...noContract, status: 'ACCEPTED' }), false);
+  const sent = { ...base, status: 'COMPLETED', contract: { status: 'SENT', sentBy: base.venueId } };
+  assert.equal(bookingStatusLine(sent, artist, t).key, 'signContract');
+  assert.equal(bookingStatusLine(sent, booker, t).key, 'sendPayment');
+});
+
+test('an offer its tagged venue turned down was never agreed; a cancelled booking was', () => {
+  const declined = { ...base, status: 'CANCELLED', eventVenueStatus: 'DECLINED', acceptedAt: null, cancelledById: null };
+  assert.equal(wasAgreed(declined), false);
+  assert.equal(wasAgreed({ ...declined, acceptedAt: '2026-12-01' }), true);
+  assert.equal(wasAgreed({ ...declined, eventVenueStatus: 'APPROVED', cancelledById: 'x' }), true);
+  assert.equal(wasAgreed({ ...base, status: 'PENDING' }), false);
 });

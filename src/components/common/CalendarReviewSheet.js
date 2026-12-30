@@ -4,8 +4,11 @@ import apiService from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { appAlert } from '../../utils/dialogs';
 import { showToast } from '../../utils/toast';
+import { zones, countriesByZone } from '../../data/profiles';
 import { formatEventDate } from '../../utils/dates';
 import { serverErrorText } from '../../utils/errors';
+
+const COUNTRIES = zones.flatMap((z) => countriesByZone[z]).sort((a, b) => a.localeCompare(b));
 
 /**
  * "Found in your calendar": the gigs and trips TORA recognised in the
@@ -14,6 +17,7 @@ import { serverErrorText } from '../../utils/errors';
  * entry; "Not a gig / trip" → the event stays on the grid as an ordinary
  * entry and nothing else happens. Agents pick which roster artist a row is
  * about. Nothing is applied until the member says so.
+ * A trip needs its country, from the list: without one it would match nobody.
  * Trips are Premium: without them (review.tripsAllowed) every row is a gig.
  */
 const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) => {
@@ -26,7 +30,7 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
   const roster = review.roster || [];
   // An artist who left the roster, or a trip once Premium ended, no longer counts as chosen.
   const edit = (it) => {
-    const e = { kind: it.kind, artistProfileId: it.artistProfileId, city: it.details?.city || '', country: it.details?.country || '', ...(edits[it.id] || {}) };
+    const e = { kind: it.kind, artistProfileId: it.artistProfileId, city: it.details?.city || '', country: COUNTRIES.includes(it.details?.country) ? it.details.country : '', ...(edits[it.id] || {}) };
     return { ...e, kind: review.tripsAllowed === false ? 'GIG' : e.kind, artistProfileId: roster.some((r) => r.id === e.artistProfileId) ? e.artistProfileId : '' };
   };
   const setEdit = (id, patch) => setEdits((m) => ({ ...m, [id]: { ...(m[id] || {}), ...patch } }));
@@ -36,7 +40,7 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
     setBusyId(it.id);
     try {
       const e = edit(it);
-      const body = { action, kind: e.kind, city: e.city, country: e.country, ...(roster.length ? { artistProfileId: e.artistProfileId || null } : {}) };
+      const body = { action, kind: e.kind, city: e.city, ...(e.country || edits[it.id]?.country === '' ? { country: e.country } : {}), ...(roster.length ? { artistProfileId: e.artistProfileId || null } : {}) };
       const r = await apiService.decideCalendarEvent(profileId, it.id, body);
       showToast(action === 'confirm' ? (e.kind === 'TRAVEL' ? 'calendarSync.tripAdded' : 'calendarSync.gigAdded') : 'calendarSync.dismissed');
       onDecided(r);
@@ -85,11 +89,14 @@ const CalendarReviewSheet = ({ isOpen, profileId, review, onClose, onDecided }) 
                       </select>
                     )}
                     <input type="text" className="form-input" placeholder={t('calendar.city')} value={e.city} onChange={(ev) => setEdit(it.id, { city: ev.target.value })} />
-                    <input type="text" className="form-input" placeholder={t('calendar.country')} value={e.country} onChange={(ev) => setEdit(it.id, { country: ev.target.value })} />
+                    <select className="form-input" aria-label={t('calendar.country')} value={e.country} onChange={(ev) => setEdit(it.id, { country: ev.target.value })}>
+                      <option value="">{t('editProfile.selectCountry')}</option>
+                      {COUNTRIES.map((country) => <option key={country} value={country}>{country}</option>)}
+                    </select>
                   </div>
                   <div className="calendar-review-actions">
                     <button type="button" className="btn btn-outline btn-sm" disabled={!!busyId} onClick={() => decide(it, 'dismiss')}>{t(e.kind === 'TRAVEL' ? 'calendarSync.notTrip' : 'calendarSync.notGig')}</button>
-                    <button type="button" className="btn btn-primary btn-sm" disabled={!!busyId || (roster.length > 0 && !e.artistProfileId)} onClick={() => decide(it, 'confirm')}>{busy ? '…' : t('calendarSync.confirm')}</button>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={!!busyId || (roster.length > 0 && !e.artistProfileId) || (e.kind === 'TRAVEL' && !e.country)} onClick={() => decide(it, 'confirm')}>{busy ? '…' : t('calendarSync.confirm')}</button>
                   </div>
                 </div>
               );

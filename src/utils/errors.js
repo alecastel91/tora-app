@@ -131,6 +131,13 @@ const SERVER_ERROR_KEYS = {
   REFERRAL_DAILY_LIMIT: 'errors.referralDailyLimit',
   APPLICATION_PENDING: 'errors.applicationPending',
   ROLE_TAKEN: 'errors.roleTaken',
+  LIVE_BOOKINGS: 'profile.deleteLiveBookings', // a profile; the account's own text is in App.js
+  // Trips (server: utils/trips.js, routes/calendar.js).
+  TRIP_OVERLAP: 'calendar.scheduleOverlap',
+  TRIP_NOT_FOUND: 'calendar.tripGone',
+  TRIP_DATES_INVALID: 'calendar.endBeforeStart',
+  TRIP_ZONE_REQUIRED: 'editProfile.selectZone',
+  TRIP_COUNTRY_REQUIRED: 'editProfile.selectCountry',
   // Calendar imports (server: routes/calendar.js).
   CALENDAR_IMPORT_DUPLICATE: 'errors.calendarImportDuplicate',
   CALENDAR_IMPORT_LIMIT: 'errors.calendarImportLimit',

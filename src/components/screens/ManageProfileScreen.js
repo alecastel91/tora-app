@@ -11,6 +11,7 @@ import InvoiceSetupSection from '../common/InvoiceSetupSection';
 import ContractTemplateSection from '../common/ContractTemplateSection';
 import { useAppContext } from '../../contexts/AppContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { playedDeals, playedThisYear, upcomingDeals } from '../../utils/gigStats';
 import apiService from '../../services/api';
 import { libraryFromProfile, readLibrary, changeLibrary, libraryChangeFor, libraryErrorText } from '../../utils/documentLibrary';
 import { localizeActionItem, getActionIcon, handleActionTarget } from '../../utils/actionItems';
@@ -167,10 +168,6 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
       try {
         console.log('[ManageProfileScreen] Fetching deals for user:', user.id);
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const yearStart = new Date(today.getFullYear(), 0, 1);
-
         // Fetch deals using profileId parameter
         const response = await apiService.getDeals({ profileId: user.id });
         console.log('[ManageProfileScreen] Deals response:', response);
@@ -181,41 +178,21 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
           setDeals(fetchedDeals);
 
           // Count upcoming gigs with PENDING, NEGOTIATING, or ACCEPTED status
-          const upcoming = fetchedDeals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const hasUpcomingDate = dealDate >= today;
-            const hasActiveStatus = ['PENDING', 'NEGOTIATING', 'ACCEPTED'].includes(deal.status);
-            return hasUpcomingDate && hasActiveStatus;
-          });
+          const upcoming = upcomingDeals(fetchedDeals);
           setUpcomingGigs(upcoming.length);
 
           // Calculate This Year Gigs: only completed or past accepted deals this year
-          const thisYearDeals = fetchedDeals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isThisYear = dealDate >= yearStart && dealDate <= today;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < today;
-            return isThisYear && (isCompleted || isAcceptedAndPast);
-          });
+          const thisYearDeals = playedThisYear(fetchedDeals);
           setThisYearGigs(thisYearDeals.length);
 
-          // Calculate YTD Revenue: sum all COMPLETED or past ACCEPTED deals from current year
-          const ytdDeals = fetchedDeals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isThisYear = dealDate >= yearStart && dealDate <= today;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < today;
-            return isThisYear && (isCompleted || isAcceptedAndPast);
-          });
-
           // Fetch exchange rates to convert all deals to preferred currency
-          if (ytdDeals.length > 0) {
+          if (thisYearDeals.length > 0) {
             try {
               const ratesResponse = await apiService.getCurrentRates();
               const rates = ratesResponse.rates;
 
               let totalRevenue = 0;
-              for (const deal of ytdDeals) {
+              for (const deal of thisYearDeals) {
                 const dealCurrency = deal.currency || 'USD';
                 const dealFee = parseFloat(deal.currentFee) || 0;
 
@@ -232,7 +209,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
               setYtdRevenue(Math.round(totalRevenue * 100) / 100);
             } catch (rateError) {
               console.error('Error fetching exchange rates:', rateError);
-              const total = ytdDeals.reduce((sum, deal) => sum + (parseFloat(deal.currentFee) || 0), 0);
+              const total = thisYearDeals.reduce((sum, deal) => sum + (parseFloat(deal.currentFee) || 0), 0);
               setYtdRevenue(Math.round(total * 100) / 100);
             }
           } else {
@@ -271,14 +248,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
           }
 
           // Revenue events for the chart (converted once to the preferred currency)
-          const startDate = new Date('2024-01-01');
-          const historicalDeals = fetchedDeals.filter(deal => {
-            const dealDate = new Date(deal.date);
-            const isFrom2024 = dealDate >= startDate;
-            const isCompleted = deal.status === 'COMPLETED';
-            const isAcceptedAndPast = deal.status === 'ACCEPTED' && dealDate < new Date();
-            return isFrom2024 && (isCompleted || isAcceptedAndPast);
-          });
+          const historicalDeals = playedDeals(fetchedDeals).filter((deal) => String(deal.date) >= '2024-01-01');
 
           let chartRates = null;
           if (historicalDeals.some(d => (d.currency || 'USD') !== preferredCurrency)) {
@@ -314,7 +284,7 @@ const ManageProfileScreen = ({ onClose, onSwitchTab = () => {}, onOpenPremium = 
           console.log('[ManageProfileScreen] Dashboard metrics set:', {
             upcomingGigs: upcoming.length,
             thisYearGigs: thisYearDeals.length,
-            ytdRevenue: ytdDeals.length
+            ytdRevenue: thisYearDeals.length
           });
         } else {
           // No deals found

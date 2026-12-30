@@ -8,7 +8,8 @@ import { zones, countriesByZone, citiesByCountry } from '../../data/profiles';
 import { CalendarIcon, ListIcon, LockIcon } from '../../utils/icons';
 import Modal from '../common/Modal';
 import apiService from '../../services/api';
-import { clampDateRange, localIsoDay } from '../../utils/dates';
+import { clampDateRange, formatEventDate, localIsoDay } from '../../utils/dates';
+import { tripChange, tripClashes, tripDay, tripOnDay, tripRemoval, tripsOverlap } from '../../utils/trips';
 import { appAlert } from '../../utils/dialogs';
 import { isYearlyViewer } from '../../utils/subscription';
 import { useNativeDesktop } from '../../utils/desktopV2';
@@ -126,7 +127,8 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     setSchedules(profile?.travelSchedule || []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
-  const [editingScheduleId, setEditingScheduleId] = useState(null);
+  const [editingSchedule, setEditingSchedule] = useState(null); // the trip being edited, as listed
+  const newTripIdRef = useRef(''); // one per opened form: saving again after a lost answer is the same trip
 
   // Delete confirmation state
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
@@ -499,162 +501,77 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     };
   }, [isDragging, selectedDates]);
 
+  // One change to the stored trips. The answer is the list as it is now: a
+  // trip added meanwhile by the member's agent, or in another tab, is in it.
+  const changeTrips = async (change) => {
+    const profileId = profile.id;
+    const { travelSchedule } = await saving('trips', apiService.changeTravelSchedule(profileId, change));
+    if (profileRef.current?.id === profileId) setSchedules(travelSchedule);
+    applyUpdate({ id: profileId, travelSchedule });
+  };
+  const [tripBusy, setTripBusy] = useState(false);
+
   const handleSaveSchedule = async () => {
-    if (scheduleForm.startDate && scheduleForm.endDate) {
-      // Validate that end date is not before start date
-      const startDate = new Date(scheduleForm.startDate);
-      const endDate = new Date(scheduleForm.endDate);
-
-      if (endDate < startDate) {
-        appAlert(t('calendar.endBeforeStart'));
-        return;
-      }
-
-      // Check for overlapping schedules
-      const hasOverlap = schedules.some((schedule) => {
-        // Skip the schedule being edited
-        if (editingScheduleId && schedule.id === editingScheduleId) {
-          return false;
-        }
-
-        const existingStart = new Date(schedule.startDate);
-        const existingEnd = new Date(schedule.endDate);
-
-        // Check if date ranges overlap
-        // Two date ranges overlap if: start1 <= end2 AND start2 <= end1
-        return startDate <= existingEnd && existingStart <= endDate;
-      });
-
-      if (hasOverlap) {
-        appAlert(t('calendar.scheduleOverlap'));
-        return;
-      }
-
-      let updatedSchedules;
-      if (editingScheduleId) {
-        // Editing existing schedule - preserve all existing fields
-        updatedSchedules = schedules.map(s => {
-          if (s.id === editingScheduleId) {
-            return {
-              ...s,              // Preserve all existing fields (including id, createdAt, etc.)
-              ...scheduleForm    // Override with new form data
-            };
-          }
-          return s;
-        });
-        console.log('[CalendarScreen] Editing existing schedule with id:', editingScheduleId);
-      } else {
-        // Adding new schedule
-        const newSchedule = {
-          id: `schedule-${Date.now()}`,
-          ...scheduleForm,
-          createdAt: new Date().toISOString()
-        };
-        updatedSchedules = [...schedules, newSchedule];
-        console.log('[CalendarScreen] Adding new schedule with id:', newSchedule.id);
-      }
-
-      // Update local state immediately for instant feedback
-      setSchedules(updatedSchedules);
-
-      try {
-        const profileId = profile.id;
-
-        if (!profileId) {
-          console.error('Profile ID is missing');
-          return;
-        }
-
-        // Save to backend
-        // Send only the field that changed — a spread of a not-yet-refreshed
-        // target would carry the roster's stale name.
-        const updatedProfile = await saving('trips', apiService.updateProfile(profileId, { travelSchedule: updatedSchedules }));
-
-        // The trips only: its open dates may be from before a tap still saving.
-        applyUpdate({ id: profileId, travelSchedule: updatedProfile.travelSchedule || updatedSchedules });
-
-        setShowLocationModal(false);
-        setEditingScheduleId(null);
-        setScheduleForm({
-          zone: '',
-          country: '',
-          city: '',
-          startDate: '',
-          endDate: ''
-        });
-      } catch (error) {
-        console.error('Failed to save schedule:', error);
-        // Revert local state on error
-        if (profileRef.current?.id === profile.id) setSchedules(schedules);
-        appAlert(t('calendar.saveScheduleFailed'));
-      }
+    if (tripBusy || !scheduleForm.zone || !scheduleForm.startDate || !scheduleForm.endDate) return;
+    if (scheduleForm.endDate < scheduleForm.startDate) {
+      appAlert(t('calendar.endBeforeStart'));
+      return;
+    }
+    if (tripClashes(scheduleForm, schedules, editingSchedule, newTripIdRef.current)) {
+      appAlert(t('calendar.scheduleOverlap'));
+      return;
+    }
+    setTripBusy(true);
+    try {
+      await changeTrips(tripChange(scheduleForm, editingSchedule, newTripIdRef.current));
+      setShowLocationModal(false);
+      setEditingSchedule(null);
+      setScheduleForm({ zone: '', country: '', city: '', startDate: '', endDate: '' });
+    } catch (error) {
+      console.error('Failed to save schedule:', error);
+      // The trips changed since they were read: show them as they are now.
+      const code = error?.response?.data?.code;
+      if (['TRIP_OVERLAP', 'TRIP_NOT_FOUND'].includes(code)) refreshCalendar(profile.id, ['trips']).catch(() => {});
+      if (code === 'TRIP_NOT_FOUND') { setShowLocationModal(false); setEditingSchedule(null); }
+      appAlert(serverErrorText(error, t, t('calendar.saveScheduleFailed')));
+    } finally {
+      setTripBusy(false);
     }
   };
 
   const handleEditSchedule = async (schedule) => {
     if (!(await tripsReady())) return;
-    // Format dates for HTML date input (YYYY-MM-DD)
-    const formatDateForInput = (dateString) => {
-      if (!dateString) return '';
-      const date = new Date(dateString);
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-
     // Set schedule form with properly formatted data
     setScheduleForm({
       zone: schedule.zone || '',
       country: schedule.country || '',
       city: schedule.city || '',
-      startDate: formatDateForInput(schedule.startDate),
-      endDate: formatDateForInput(schedule.endDate)
+      startDate: tripDay(schedule.startDate),
+      endDate: tripDay(schedule.endDate)
     });
 
-    const scheduleId = schedule.id;
-    console.log('[CalendarScreen] Editing schedule with id:', scheduleId);
-    setEditingScheduleId(scheduleId);
+    setEditingSchedule(schedule);
+    newTripIdRef.current = `schedule-${Date.now()}`;
     setShowLocationModal(true);
   };
 
-  const handleRemoveSchedule = async (scheduleId) => {
+  const handleRemoveSchedule = async (schedule) => {
     if (!(await tripsReady())) return;
     // Show confirmation dialog
-    setScheduleToDelete(scheduleId);
+    setScheduleToDelete(schedule);
     setShowDeleteConfirmation(true);
   };
 
   const confirmDeleteSchedule = async () => {
-    if (!scheduleToDelete) return;
-
-    const updatedSchedules = schedules.filter(s => {
-      return s.id !== scheduleToDelete;
-    });
-
+    if (!scheduleToDelete || tripBusy) return;
+    setTripBusy(true);
     try {
-      const profileId = profile.id;
-
-      if (!profileId) {
-        console.error('Profile ID is missing');
-        setShowDeleteConfirmation(false);
-        setScheduleToDelete(null);
-        return;
-      }
-
-      // Save to backend
-      const updatedProfile = await saving('trips', apiService.updateProfile(profileId, { travelSchedule: updatedSchedules }));
-
-      // Update local state
-      if (profileRef.current?.id === profileId) setSchedules(updatedSchedules);
-      applyUpdate({ id: profileId, travelSchedule: updatedProfile.travelSchedule || updatedSchedules });
-
-      // Close confirmation dialog
-      setShowDeleteConfirmation(false);
-      setScheduleToDelete(null);
+      await changeTrips(tripRemoval(scheduleToDelete));
     } catch (error) {
       console.error('Failed to remove schedule:', error);
-      appAlert(t('calendar.removeScheduleFailed'));
+      appAlert(serverErrorText(error, t, t('calendar.removeScheduleFailed')));
+    } finally {
+      setTripBusy(false);
       setShowDeleteConfirmation(false);
       setScheduleToDelete(null);
     }
@@ -667,16 +584,16 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
 
   const openNewScheduleModal = async () => {
     if (!(await tripsReady())) return;
-    const today = new Date();
-    const dateFormatted = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const today = localIsoDay();
     setScheduleForm({
       zone: '',
       country: '',
       city: '',
-      startDate: dateFormatted,
-      endDate: dateFormatted
+      startDate: today,
+      endDate: today
     });
-    setEditingScheduleId(null);
+    newTripIdRef.current = `schedule-${Date.now()}`;
+    setEditingSchedule(null);
     setShowLocationModal(true);
   };
 
@@ -698,50 +615,24 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
     return parts.length > 0 ? parts.join(', ') : t('calendar.noLocation');
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   const isDateInSchedule = (day) => {
     const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return schedules.some(schedule => {
-      const start = new Date(schedule.startDate);
-      const end = new Date(schedule.endDate);
-      const current = new Date(dateStr);
-      return current >= start && current <= end;
-    });
+    return !!tripOnDay(schedules, dateStr);
   };
 
   const getSchedulePosition = (day, month = currentMonth, year = currentYear) => {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const current = new Date(dateStr);
-
-    for (const schedule of schedules) {
-      const start = new Date(schedule.startDate);
-      const end = new Date(schedule.endDate);
-
-      if (current >= start && current <= end) {
-        const isStart = current.getTime() === start.getTime();
-        const isEnd = current.getTime() === end.getTime();
-        const isSingle = isStart && isEnd;
-
-        return {
-          hasSchedule: true,
-          isStart: isStart && !isSingle,
-          isEnd: isEnd && !isSingle,
-          isSingle: isSingle,
-          isMiddle: !isStart && !isEnd,
-          schedule: schedule  // Include the schedule object
-        };
-      }
-    }
-
-    return { hasSchedule: false };
+    const on = tripOnDay(schedules, dateStr);
+    if (!on) return { hasSchedule: false };
+    const { trip, first, last } = on;
+    return {
+      hasSchedule: true,
+      isStart: first && !last,
+      isEnd: last && !first,
+      isSingle: first && last,
+      isMiddle: !first && !last,
+      schedule: trip
+    };
   };
 
   const getLocationDisplayText = (schedule) => {
@@ -761,15 +652,6 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
   const getStatusBadgeClass = (status) => {
     const statusLower = status?.toLowerCase() || '';
     return `status-badge status-${statusLower}`;
-  };
-
-  const formatEventDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString(t('dateFormat.locale'), {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
   };
 
   // Deals of the month shown, keyed by day number (deal.date is date-only),
@@ -998,10 +880,9 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
       (n, { month, year }) => n + Object.values(dealsFor(month, year)).reduce((m, list) => m + list.length, 0), 0)
       + new Set(Object.values(externalByDay).flat().filter((e) => e.kind === 'GIG' && e.status === 'CONFIRMED').map((e) => e.id)).size;
     // A trip counts once if any of its nights fall inside the window.
-    const windowStart = new Date(monthsShown[0].year, monthsShown[0].month, 1);
-    const last = monthsShown[monthsShown.length - 1];
-    const windowEnd = new Date(last.year, last.month + 1, 0);
-    const trips = schedules.filter((s) => new Date(s.startDate) <= windowEnd && new Date(s.endDate) >= windowStart).length;
+    const monthKey = (m) => `${m.year}-${String(m.month + 1).padStart(2, '0')}`;
+    const shown = { startDate: `${monthKey(monthsShown[0])}-01`, endDate: `${monthKey(monthsShown[monthsShown.length - 1])}-31` };
+    const trips = schedules.filter((s) => tripsOverlap(s, shown)).length;
     return { free, gigs, trips };
   })();
 
@@ -1071,7 +952,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
           className="add-travel-schedule-btn"
           onClick={openNewScheduleModal}
         >
-          + ADD TRAVEL SCHEDULE
+          {t('calendar.addTravelScheduleCta')}
         </button>
       </div>
     )) : (
@@ -1082,7 +963,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
               {getLocationLabel(schedule)}
             </div>
             <div className="schedule-bottom-row">
-              {formatDate(schedule.startDate)} - {formatDate(schedule.endDate)}
+              {tripDay(schedule.startDate)} - {tripDay(schedule.endDate)}
               {!limited && (
               <button className="icon-btn-edit" onClick={() => handleEditSchedule(schedule)} title={t('calendar.editSchedule')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1091,7 +972,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
                 </svg>
               </button>
               )}
-              <button className="icon-btn-delete" onClick={() => handleRemoveSchedule(schedule.id)} title={t('calendar.deleteSchedule')}>
+              <button className="icon-btn-delete" onClick={() => handleRemoveSchedule(schedule)} title={t('calendar.deleteSchedule')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M3 6h18"/>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
@@ -1583,7 +1464,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
       <Modal
         isOpen={showLocationModal}
         onClose={() => setShowLocationModal(false)}
-        title={editingScheduleId ? t('calendar.editSchedule') : t('calendar.addSchedule')}
+        title={editingSchedule ? t('calendar.editSchedule') : t('calendar.addSchedule')}
       >
         <div className="schedule-form">
           {/* Level guidance: a zone or a country is a complete schedule —
@@ -1695,9 +1576,10 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
             </button>
             <button 
               className="btn btn-primary"
+              disabled={tripBusy || !scheduleForm.zone || !scheduleForm.startDate || !scheduleForm.endDate}
               onClick={handleSaveSchedule}
             >
-              {editingScheduleId ? t('calendar.updateSchedule') : t('calendar.saveSchedule')}
+              {editingSchedule ? t('calendar.updateSchedule') : t('calendar.saveSchedule')}
             </button>
           </div>
         </div>
@@ -1720,6 +1602,7 @@ const CalendarScreen = ({ onSeeMatches = null, targetProfile = null, limited = f
             </button>
             <button
               className="btn btn-danger"
+              disabled={tripBusy}
               onClick={confirmDeleteSchedule}
             >
               {t('common.delete')}

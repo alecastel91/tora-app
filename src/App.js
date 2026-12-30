@@ -31,6 +31,7 @@ import { premiumFeatureRows } from './utils/premiumFeatures';
 import { formatMoney, MEMBER_PRICES, AGENT_PRICES, normalizeCurrency, yearlyPerMonth, yearlySaving } from './utils/money';
 import { useLanguage } from './contexts/LanguageContext';
 import { useAppContext } from './contexts/AppContext';
+import { profilesToZone } from './utils/profileZones';
 import apiService, { invalidateSharedGets } from './services/api';
 import { StarIcon } from './utils/icons';
 import { CURRENCIES } from './utils/currencies';
@@ -82,6 +83,21 @@ const CHECKOUT_OUTCOME_COPY = {
   planChange: { title: 'premium.planChangedTitle', desc: 'premium.planChangedDesc' },
   extra: { desc: 'premium.extrasSuccess' },
 };
+
+// A new profile starts on UTC: it takes the browser's zone, however the member
+// got in (login, signup, a kept session), or its month and its imported events
+// would run on UTC days.
+async function adoptBrowserZone(profiles) {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  for (const profile of profilesToZone(profiles, timezone)) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await apiService.updateProfile(profile.id, { timezone });
+    } catch (error) {
+      console.error('[App] Failed to update timezone:', error);
+    }
+  }
+}
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -467,6 +483,7 @@ function App() {
           }
           updateUser(data.profiles || data.profile);
           setIsAuthenticated(true);
+          adoptBrowserZone(data.profiles || data.profile);
         } catch (error) {
           // Only clear the token on a genuine auth failure. 429 (rate limit),
           // 5xx, or network errors are transient — keep the user signed in
@@ -474,7 +491,8 @@ function App() {
           const status = error?.response?.status;
           if (status === 401 || status === 403) {
             console.error('Auth check failed — token rejected:', error);
-            localStorage.removeItem('token');
+            // Unless another tab signed in again meanwhile: that one stays.
+            if (localStorage.getItem('token') === token) localStorage.removeItem('token');
           } else {
             console.warn(`Auth check transient error (status ${status ?? 'network'}); keeping session`, error);
             // Optimistically authenticate based on token presence; the
@@ -515,10 +533,12 @@ function App() {
         }
         updateUser(data.profiles || data.profile);
         setSessionPending(false);
+        adoptBrowserZone(data.profiles || data.profile);
       } catch (error) {
         const status = error?.response?.status;
         if (status === 401 || status === 403) {
-          window.dispatchEvent(new CustomEvent('tora:session-expired', { detail: error?.response?.data }));
+          // Signed out already by api.js, unless a newer session took over.
+          if (localStorage.getItem('token') === apiService.token) window.dispatchEvent(new CustomEvent('tora:session-expired', { detail: error?.response?.data }));
         } else {
           console.warn(`[auth] account retry failed (status ${status ?? 'network'})`);
         }
@@ -679,30 +699,7 @@ function App() {
     // fields); /auth/me does, so Settings is right straight after a login.
     refreshAccountUser();
 
-    // Detect and update user timezone if not set
-    const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    console.log('[App] Detected timezone:', userTimezone);
-
-    // Update timezone for all profiles if not already set
-    if (Array.isArray(profileData)) {
-      for (const profile of profileData) {
-        if (!profile.timezone || profile.timezone === 'UTC') {
-          try {
-            await apiService.updateProfile(profile.id, { timezone: userTimezone });
-            console.log(`[App] Updated timezone for profile ${profile.id} to ${userTimezone}`);
-          } catch (error) {
-            console.error('[App] Failed to update timezone:', error);
-          }
-        }
-      }
-    } else if (profileData && (!profileData.timezone || profileData.timezone === 'UTC')) {
-      try {
-        await apiService.updateProfile(profileData.id, { timezone: userTimezone });
-        console.log(`[App] Updated timezone for profile ${profileData.id} to ${userTimezone}`);
-      } catch (error) {
-        console.error('[App] Failed to update timezone:', error);
-      }
-    }
+    adoptBrowserZone(profileData);
   };
 
   const handleSignupSuccess = (data) => {
@@ -716,6 +713,7 @@ function App() {
     updateUser(data.profiles || data.profile);
     setSessionPending(false);
     setIsAuthenticated(true);
+    adoptBrowserZone(data.profiles || data.profile);
   };
 
   // Delete account (Settings): password re-check, then the GDPR cascade.

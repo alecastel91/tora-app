@@ -99,7 +99,7 @@ export const JOURNEYS = {
     await page.see({ text: 'News', css: '.tab-item' });
   },
 
-  /** Open two dates, close one, add a trip; all there after a reload. */
+  /** Open two dates, close one, add a trip; all there after a reload. The trip changed and deleted from Los Angeles. */
   async calendar({ open, size }) {
     const page = await open('traveller');
     await page.signIn(`traveller.${size}@journey.local`, PASSWORD);
@@ -140,6 +140,19 @@ export const JOURNEYS = {
     await page.open(); await toCalendar();
     await page.see({ text: 'Osaka' }, { partial: true });
     await page.tap(next); await page.see(day(10, true)); await page.gone(day(11, true));
+
+    // West of UTC a trip keeps its days: read, changed and deleted there.
+    await page.zone('America/Los_Angeles'); await page.open(); await toCalendar();
+    await page.see({ text: `${later(70)} - ${later(75)}` }, { partial: true });
+    await page.tap({ css: '.icon-btn-edit' });
+    await page.fill('.schedule-form input[type=date]', later(77), { nth: 1 });
+    await page.tap('Update schedule'); await page.gone({ css: '.schedule-form' });
+    await page.open(); await toCalendar();
+    await page.see({ text: `${later(70)} - ${later(77)}` }, { partial: true });
+    await page.tap({ css: '.icon-btn-delete' }); await page.tap({ text: 'Delete', css: '.btn-danger' });
+    await page.gone({ text: 'Osaka' }, { partial: true });
+    await page.open(); await toCalendar(); await page.see({ text: 'Add schedule', css: 'button' });
+    await page.gone({ text: 'Osaka' }, { partial: true });
   },
 
   /** Search → offer → accepted → contract sent signed → countersigned → chat → played → payment still open. */

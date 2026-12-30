@@ -51,6 +51,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
             {DOC_CATEGORIES.map((cat) => {
               const status = categoryStatus(localDeal.sharedDocuments, cat.key);
               const docsSource = artistProfile?.documents?.[cat.key] || currentUser.documents?.[cat.key] || [];
+              const label = t(`chat.${cat.key}`);
               const sharedEntry = localDeal.sharedDocuments?.[cat.key];
 
               return (
@@ -61,7 +62,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                   backgroundColor: 'rgba(255,255,255,0.02)',
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: status === 'shared' ? '6px' : '10px', gap: '8px', minWidth: 0 }}>
-                    <strong className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60" style={{ flexShrink: 0 }}>{cat.label}</strong>
+                    <strong className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60" style={{ flexShrink: 0 }}>{label}</strong>
                     {status !== 'pending' && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1, justifyContent: 'flex-end' }}>
                         {status === 'skipped' && (
@@ -83,7 +84,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                           disabled={actionBusy}
                           onClick={async () => {
                             if (actionBusy) return;
-                                                        if (!(await appConfirm(t(status === 'shared' ? 'docs.deleteDocConfirm' : 'docs.unskipDocConfirm', { label: cat.label }), { danger: status === 'shared' }))) return;
+                                                        if (!(await appConfirm(t(status === 'shared' ? 'docs.deleteDocConfirm' : 'docs.unskipDocConfirm', { label }), { danger: status === 'shared' }))) return;
                             setActionBusy(true);
                             try {
                               await apiService.resetDocument(localDeal.id, currentUser.id, cat.key);
@@ -118,7 +119,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
                             flexShrink: 0,
                           }}
                           title={status === 'shared' ? t('docs.removeShared') : t('docs.unskipHint')}
-                          aria-label={status === 'shared' ? `Delete ${cat.label}` : `Unskip ${cat.label}`}
+                          aria-label={`${label}: ${t(status === 'shared' ? 'docs.removeShared' : 'docs.unskip')}`}
                         >
                           {status === 'shared' ? '✕' : t('docs.unskip')}
                         </button>
@@ -222,7 +223,7 @@ const ShareDocumentsModal = ({ isOpen, deal, currentUser, onClose, onDealUpdated
 
                   {status === 'pending' && !cat.uploadOnly && docsSource.length === 0 && (
                     <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)', margin: 0, lineHeight: 1.5 }}>
-                      {t('docs.noneInLibraryBefore', { label: cat.label.toLowerCase() })} <strong>{t(currentUser?.role === 'AGENT' ? 'chat.manageDocsPathAgent' : 'chat.manageDocsPath')}</strong>{t('docs.noneInLibraryAfter')}
+                      {t('docs.noneInLibraryBefore', { label: label.toLowerCase() })} <strong>{t(currentUser?.role === 'AGENT' ? 'chat.manageDocsPathAgent' : 'chat.manageDocsPath')}</strong>{t('docs.noneInLibraryAfter')}
                     </p>
                   )}
                 </div>
@@ -307,10 +308,10 @@ const UploadOnlyPicker = ({ category, actionBusy, profileId, onUploaded }) => {
           textAlign: 'center',
         }}
       >
-        {uploading ? 'Uploading…' : `Upload ${category.label} PDF`}
+        {uploading ? '…' : t('docs.uploadAPdf')}
       </button>
       <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)', margin: '6px 0 0 0' }}>
-        Fresh upload per booking — PDF only, max 10 MB.
+        {t('docs.pdfOnlyMax')}
       </p>
       {error && <p style={{ fontSize: '11px', color: '#F5576C', margin: '6px 0 0 0' }}>{error}</p>}
     </div>

@@ -163,7 +163,7 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
   const [artistActionsMap, setArtistActionsMap] = useState({});
   const [showAddProfile, setShowAddProfile] = useState(false);
   const [profileToDelete, setProfileToDelete] = useState(null);
-  const [agentProfile, setAgentProfile] = useState(null); // For artists: their agent
+  const [agentProfile, setAgentProfile] = useState(null); // the agent whose chat is open
   const [viewingArtistProfile, setViewingArtistProfile] = useState(null);
   const [managingArtist, setManagingArtist] = useState(null);
   const fileInputRef = useRef(null);
@@ -223,40 +223,6 @@ const ProfileScreen = ({ onOpenPremium, onOpenAchievements, accountUser, onSwitc
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, user?.role, user?.representingArtists?.length]);
-
-  // Fetch representation status for artists
-  useEffect(() => {
-    const fetchRepresentationStatus = async () => {
-      if (user?.role === 'ARTIST' && user?.id) {
-        try {
-          const data = await apiService.getProfileData(user.id);
-
-          // Check if there's an accepted representation request where the artist received it
-          const acceptedRepresentation = (data.requests || []).find(
-            req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'ACCEPTED'
-          );
-
-          // Or check if there's an accepted sent request (artist requested agent)
-          const acceptedSentRequest = (data.sentRequests || []).find(
-            req => req.type === 'REPRESENTATION_REQUEST' && req.status === 'ACCEPTED'
-          );
-
-          if (acceptedRepresentation) {
-            setAgentProfile(acceptedRepresentation.from);
-          } else if (acceptedSentRequest) {
-            setAgentProfile(acceptedSentRequest.to);
-          } else {
-            setAgentProfile(null);
-          }
-        } catch (error) {
-          console.error('Error fetching representation status:', error);
-          setAgentProfile(null);
-        }
-      }
-    };
-
-    fetchRepresentationStatus();
-  }, [user]);
 
   // OPTIMIZED: Use cached profile data from AppContext instead of fetching
   const likedProfilesList = likedProfilesData || [];
