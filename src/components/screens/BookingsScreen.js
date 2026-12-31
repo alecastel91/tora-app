@@ -26,7 +26,7 @@ import { getAuthedBackendUrl, buildPaymentProofUrl, contractFileUrl, hasContract
 import useLiveDeals from '../../hooks/useLiveDeals';
 import { OFF_STATUSES, formatFee, isConsentOnlyFor, performanceTypeLabel } from '../../utils/dealStatus';
 import { setLength } from '../../utils/setLength';
-import { bookingStatusLine, bookingStepsDone, canMarkPayment, isArtistViaAgent, wasAgreed } from '../../utils/bookingStatus';
+import { bookingStatusLine, bookingStepsDone, canMarkPayment, isArtistViaAgent, lastOfferIsOurs, offerSeen, wasAgreed } from '../../utils/bookingStatus';
 import LoadingGlobe from '../common/LoadingGlobe';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatTimestamp, formatEventDate, localIsoDay } from '../../utils/dates';
@@ -358,12 +358,11 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     }
   };
 
-  const handleAcceptDeal = async (dealId) => {
+  const handleAcceptDeal = async (deal) => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
-      await apiService.acceptDeal(dealId, currentUser.id);
-      fetchDeals();
+      await apiService.acceptDeal(deal.id, currentUser.id, offerSeen(deal));
       reloadProfileData();
     } catch (err) {
       console.error('Error accepting deal:', err);
@@ -371,6 +370,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       if (!isVerificationGate(err)) appAlert(serverErrorText(err, t, t('chat.failedToAcceptOffer')));
     } finally {
       setActionBusy(false);
+      fetchDeals(); // also when refused: the offer may have changed meanwhile
     }
   };
 
@@ -416,10 +416,9 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
 
     setActionBusy(true);
     try {
-      await apiService.declineDeal(dealToDecline, currentUser.id, declineReason);
+      await apiService.declineDeal(dealToDecline.id, currentUser.id, declineReason, offerSeen(dealToDecline));
       setDealToDecline(null);
       setDeclineReason('');
-      fetchDeals();
       reloadProfileData();
     } catch (err) {
       console.error('Error declining deal:', err);
@@ -428,6 +427,7 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       setDeclineReason('');
     } finally {
       setActionBusy(false);
+      fetchDeals();
     }
   };
 
@@ -508,6 +508,21 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
       setDealToDelete(null);
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const handleWithdrawCounter = async (deal, name) => {
+    if (actionBusy) return;
+    if (!(await appConfirm(t('bookings.withdrawCounterConfirm', { name }), { confirmLabel: t('externalOffer.withdraw'), danger: true }))) return;
+    setActionBusy(true);
+    try {
+      await apiService.withdrawCounter(deal.id, currentUser.id);
+    } catch (err) {
+      console.error('Error withdrawing counter-offer:', err);
+      appAlert(serverErrorText(err, t, t('externalOffer.withdrawFailed')));
+    } finally {
+      setActionBusy(false);
+      fetchDeals(); // also when refused: the other side may have answered meanwhile
     }
   };
 
@@ -1311,11 +1326,10 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
     }
 
     // ── The booking page ──
-    const offerHistory = deal.offerHistory || [];
-    const lastOffer = offerHistory.length > 0 ? offerHistory[offerHistory.length - 1] : null;
-    // PENDING: the recipient answers. NEGOTIATING: whoever did NOT send the last counter.
-    const canRespond = (lastOffer ? lastOffer.offeredBy !== currentUser.id : !isOutgoing)
-      && !hideWorkflow && (deal.status === 'PENDING' || deal.status === 'NEGOTIATING');
+    // The side that did not send the offer on the table answers it; the other can take a counter back.
+    const negotiating = !hideWorkflow && (deal.status === 'PENDING' || deal.status === 'NEGOTIATING');
+    const canRespond = negotiating && !lastOfferIsOurs(deal, currentUser);
+    const canWithdrawCounter = negotiating && deal.status === 'NEGOTIATING' && !canRespond;
     // Buttons for what is due now live in the Next step box.
     const live = deal.status === 'ACCEPTED' && !hideWorkflow;
     // After "Completed" only the payment can still move.
@@ -1698,6 +1712,12 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             </button>
           )}
 
+          {canWithdrawCounter && (
+            <button type="button" className="booking-page-cancel" disabled={actionBusy} onClick={() => handleWithdrawCounter(deal, shownParty.name)}>
+              {t('bookings.withdrawCounter')}
+            </button>
+          )}
+
           {isOutgoing && !hideWorkflow && deal.status === 'PENDING' && (
             <button type="button" className="booking-page-cancel" onClick={() => setDealToDelete(deal.id)}>
               {t('bookings.deleteOffer')}
@@ -1720,13 +1740,13 @@ const BookingsScreen = ({ onOpenChat, onNavigateToMessages, isActive = true, onA
             )}
             {canRespond ? (
               <>
-                <button type="button" className="booking-page-bar-text" onClick={() => setDealToDecline(deal.id)}>
+                <button type="button" className="booking-page-bar-text" onClick={() => setDealToDecline(deal)}>
                   {t('search.decline')}
                 </button>
                 <button type="button" className="btn btn-outline booking-page-bar-btn" onClick={() => onOpenChat && onOpenChat(messageTarget, deal)}>
                   {t('chat.review')}
                 </button>
-                <button type="button" className="btn btn-primary booking-page-bar-btn" disabled={actionBusy} onClick={() => handleAcceptDeal(deal.id)}>
+                <button type="button" className="btn btn-primary booking-page-bar-btn" disabled={actionBusy} onClick={() => handleAcceptDeal(deal)}>
                   {actionBusy ? '...' : t('messages.accept')}
                 </button>
               </>

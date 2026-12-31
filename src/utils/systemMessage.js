@@ -32,6 +32,7 @@ const LINES = [
   [/^Counter-Offer from (.+)$/, 'counterOfferFrom', ['name']],
   [/^Booking [Oo]ffer [Dd]eclined: (.+)$/, 'offerDeclined', ['event']],
   [/^(.+) withdrew the offer$/, 'withdrewOffer', ['name']],
+  [/^(.+) withdrew the counter-offer$/, 'withdrewCounter', ['name']],
   [/^📄 Contract sent for (.+)$/, 'contractSentFor', ['event']],
   [/^Contract sent \+ signed: (.+)$/, 'contractSentSigned', ['title']],
   [/^Contract sent: (.+)$/, 'contractSent', ['title']],

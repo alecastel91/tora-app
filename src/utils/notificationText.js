@@ -45,6 +45,7 @@ export function renderNotificationText(notif, t, locale) {
     case 'EVENT_PHOTO_ADDED': return withName('EVENT_PHOTO_ADDED');
     case 'DEAL_CANCELLED': return rd.eventName ? tr('DEAL_CANCELLED', { event: rd.eventName }) : text;
     case 'DEAL_HANDED_TO_AGENT': return rd.eventName ? tr('DEAL_HANDED_TO_AGENT', { name: rd.artistName, event: rd.eventName }) : text;
+    case 'DEAL_BACK_TO_ARTIST': return rd.eventName ? tr('DEAL_BACK_TO_ARTIST', { name: rd.agentName, event: rd.eventName }) : text;
     case 'DEAL_AGENT_TOOK_OVER': return rd.eventName ? tr('DEAL_AGENT_TOOK_OVER', { name: rd.agentName, event: rd.eventName }) : text;
     case 'DEAL_COMPLETED': return rd.eventName ? tr('DEAL_COMPLETED', { event: rd.eventName }) : text;
     case 'VENUE_EVENT_REQUEST':

@@ -41,6 +41,27 @@ export function isArtistViaAgent(deal, viewer) {
 }
 
 /**
+ * Did the offer on the table come from the viewer's side? Then the other side
+ * answers it. Agents offer on the artist's behalf, also one who has since left:
+ * anyone who is not the booker is artist side.
+ */
+export function lastOfferIsOurs(deal, viewer) {
+  const last = Array.isArray(deal.offerHistory) ? deal.offerHistory[deal.offerHistory.length - 1] : null;
+  const fromBooker = (last ? last.offeredBy : deal.initiatorId || deal.initiator?.id) === deal.venueId;
+  return fromBooker !== isArtistSideForDeal(deal, viewer);
+}
+
+/**
+ * Which offer the member is looking at, sent with their answer: the server
+ * refuses it when another one took its place (OFFER_CHANGED). Undefined, so not
+ * checked, when the screen does not have the history.
+ */
+export function offerSeen(deal) {
+  if (!deal?.id || !Array.isArray(deal.offerHistory)) return undefined;
+  return deal.offerHistory[deal.offerHistory.length - 1]?.createdAt || 'first';
+}
+
+/**
  * One sentence per booking card, written from the viewer's side: what is
  * waiting, and on whom. Mirrors the backend action-summary rules (which drive
  * the tab dot) and adds the "waiting for the other side" half, so a card never
@@ -77,13 +98,8 @@ export function bookingStatusLine(deal, viewer, t, { hasPendingDocs = false } = 
   }
 
   if (deal.status === 'PENDING' || deal.status === 'NEGOTIATING') {
-    const history = Array.isArray(deal.offerHistory) ? deal.offerHistory : [];
-    const last = history[history.length - 1];
     const isCounter = deal.status === 'NEGOTIATING'; // lists carry only the newest offerHistory entry
-    // Agents offer on the artist's behalf: anyone who is not the booker is artist side.
-    const lastFromArtistSide = last ? last.offeredBy !== deal.venueId : deal.initiator?.id !== deal.venueId;
-    const mine = artistSide !== lastFromArtistSide;
-    if (mine) return line(isCounter ? 'counterToAnswer' : 'offerToAnswer', true);
+    if (!lastOfferIsOurs(deal, viewer)) return line(isCounter ? 'counterToAnswer' : 'offerToAnswer', true);
     return line(isCounter ? 'waitingCounter' : 'waitingAnswer', false);
   }
 

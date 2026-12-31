@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serverErrorText, requestFailureText, likeLimitOf, calendarImportErrorKey, slugErrorText } from './errors.js';
+import { isOfferChanged, serverErrorText, requestFailureText, likeLimitOf, calendarImportErrorKey, slugErrorText } from './errors.js';
 
 const t = (key) => `[${key}]`;
 const serverError = (data, status = 400) => Object.assign(new Error(data.error || 'English from the server'), { response: { status, data } });
@@ -69,6 +69,14 @@ test('calendar import refusals and read failures are translated, never the serve
   // An unknown code (or an import read before codes existed) is the general sentence.
   assert.equal(calendarImportErrorKey('SOMETHING_NEW'), 'calendarSync.errFailed');
   assert.equal(calendarImportErrorKey(undefined), 'calendarSync.errFailed');
+});
+
+test('an offer that changed under the member says so, whichever way it changed', () => {
+  for (const code of ['OFFER_CHANGED', 'DEAL_CHANGED_HANDS', 'NO_COUNTER_TO_WITHDRAW']) {
+    assert.equal(isOfferChanged(serverError({ code })), true);
+    assert.equal(serverErrorText(serverError({ code }), t, 'fallback'), '[errors.offerChanged]');
+  }
+  assert.equal(isOfferChanged(serverError({ code: 'EVENT_DATE_PASSED' })), false);
 });
 
 test('a refused public page link says why; anything else is not about the link', () => {

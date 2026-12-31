@@ -176,6 +176,21 @@ export const JOURNEYS = {
     await openChat(artist, `Promoter ${size}`);
     await artist.tap({ text: 'View details', css: 'button' });
     await artist.see('Journey night'); await artist.see('1500 USD');
+    // A counter-offer sent and taken back: the promoter's offer stands again, as it was.
+    await artist.tap({ text: 'Review', css: 'button' });
+    await artist.fill('.review-modal input[inputmode=decimal]', '1800');
+    await artist.tap({ text: 'Send Counter-Offer', css: 'button' });
+    await artist.open(); await go(artist, 'Bookings'); await artist.tap('Journey night', { partial: true });
+    await artist.tap({ text: 'Withdraw counter-offer', css: 'button' });
+    await artist.shot('withdraw-counter');
+    await artist.tap({ text: 'Withdraw', css: 'button.flex-1' });
+    await artist.see({ text: 'Accept', css: 'button' });
+    await artist.shot('counter-withdrawn');
+    await openChat(promoter, `Artist ${size}`); await promoter.see(`Artist ${size} withdrew the counter-offer`);
+    await promoter.shot('counter-withdrawn');
+    await promoter.open();
+    await artist.open(); await openChat(artist, `Promoter ${size}`); await artist.tap({ text: 'View details', css: 'button' });
+    await artist.see('1500 USD');
     await artist.tap({ text: 'Accept', css: 'button' });
     await artist.tap({ text: 'Send contract', css: 'button' });
     await artist.upload('.modal-content input[type=file]', await testPdf(outDir));

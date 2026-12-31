@@ -69,6 +69,9 @@ export function agentActionErrorText(error, t, fallback) {
   return serverErrorText(error, t, fallback, { self: true });
 }
 
+// The offer on screen is no longer the one on the table (server: routes/deals.js).
+export const isOfferChanged = (error) => ['OFFER_CHANGED', 'DEAL_CHANGED_HANDS', 'NO_COUNTER_TO_WITHDRAW'].includes(error?.response?.data?.code);
+
 // An artist draft taken over by the artist or erased meanwhile (server: routes/artistDrafts).
 export const isDraftGone = (error) => ['DRAFT_NOT_FOUND', 'DRAFT_CLAIMED'].includes(error?.response?.data?.code);
 
@@ -117,6 +120,9 @@ const SERVER_ERROR_KEYS = {
   CONTRACT_SIGNED: 'errors.contractSigned',
   CONTRACT_CHANGED: 'errors.contractChanged',
   EVENT_DATE_PASSED: 'errors.eventDatePassed',
+  OFFER_CHANGED: 'errors.offerChanged',
+  DEAL_CHANGED_HANDS: 'errors.offerChanged',
+  NO_COUNTER_TO_WITHDRAW: 'errors.offerChanged',
   GENRE_FROM_LIST_REQUIRED: 'editProfile.genreFromList',
   ALREADY_COMPLETED: 'errors.alreadyCompleted',
   ALREADY_SETTLED: 'errors.alreadySettled',

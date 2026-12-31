@@ -19,6 +19,7 @@ import PdfViewerModal from '../common/PdfViewerModal';
 import ImageLightbox from '../common/ImageLightbox';
 import SafetyMenu from '../common/SafetyMenu';
 import EventLogisticsDetails from '../common/EventLogisticsDetails';
+import { lastOfferIsOurs, offerSeen } from '../../utils/bookingStatus';
 import { deriveSignerCapacity, signerCapacityLabel, deriveRecipientName, isArtistSideForDeal, signatureIsArtistSide, hasViewedContract } from '../../utils/contractSigner';
 import { DOC_CATEGORIES, DOC_CATEGORY_KEYS, BROADCAST_DOC_CATEGORY_KEYS } from '../../utils/documentCategories';
 import { getAuthedBackendUrl, isPdfFile } from '../../utils/urls';
@@ -27,7 +28,7 @@ import { profileRoleLabel, getAvatarClass } from '../../utils/roles';
 import { appAlert, appConfirm } from '../../utils/dialogs';
 import { translateWithConsent } from '../../utils/aiConsent';
 import { performanceTypeLabel } from '../../utils/dealStatus';
-import { isNotConnected, isVerificationGate, serverErrorText } from '../../utils/errors';
+import { isNotConnected, isOfferChanged, isVerificationGate, serverErrorText } from '../../utils/errors';
 import { isSubmitEnter } from '../../utils/keyboard';
 import { dealDeadlines } from '../../utils/paymentSummary';
 import { counterExtras, dealExtras, extraLabel, parseExtras } from '../../utils/offerExtras';
@@ -239,10 +240,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     if (!d || !msg || !['PENDING', 'NEGOTIATING'].includes(d.status)) return false;
     const newest = userMessages.findLast((m) => m.dealId === msg.dealId && isCounterOfferMessage(m));
     if (newest && newest.id !== msg.id) return false;
-    const history = d.offerHistory || [];
-    const last = history[history.length - 1];
-    return !!last && last.offeredBy !== currentUser.id
-      && (last.offeredBy !== d.venueId) !== isArtistSideForDeal(d, currentUser);
+    return !!d.offerHistory?.length && !lastOfferIsOurs(d, currentUser);
   })();
   // Whether the server takes a message from me to this member: the two are
   // connected, or a booking in progress ties them. The thread says which
@@ -849,19 +847,32 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     }
   };
 
+  // The offer on screen is no longer the one on the table: say so, close it and show the chat as it is now.
+  const offerActionFailed = (error, fallbackKey) => {
+    // The verification gate opens its own screen: no "failed" on top of it.
+    if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t(fallbackKey)));
+    if (!isOfferChanged(error)) return;
+    setShowOfferDetails(false);
+    setShowOfferDeclineComment(false);
+    setShowCounterOfferDetails(false);
+    setShowDeclineComment(false);
+    setShowReviewModal(false);
+    setSelectedOffer(null);
+    fetchMessages();
+  };
+
   const handleAcceptOffer = async () => {
     if (busyRef.current || !selectedOffer) return;
     setActionBusy(true);
     try {
-      await apiService.acceptDeal(selectedOffer.id, currentUser.id);
+      await apiService.acceptDeal(selectedOffer.id, currentUser.id, offerSeen(selectedOffer));
       setShowOfferDetails(false);
       setSelectedOffer(null);
       // Refresh messages to show updated status
       fetchMessages();
     } catch (error) {
       console.error('Error accepting offer:', error);
-      // The verification gate opens its own screen: no "failed" on top of it.
-      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToAcceptOffer')));
+      offerActionFailed(error, 'chat.failedToAcceptOffer');
     } finally {
       setActionBusy(false);
     }
@@ -878,7 +889,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     setActionBusy(true);
     try {
       // Decline deal with reason - this will update the deal status
-      await apiService.declineDeal(selectedOffer.id, currentUser.id, offerDeclineComment);
+      await apiService.declineDeal(selectedOffer.id, currentUser.id, offerDeclineComment, offerSeen(selectedOffer));
 
       setShowOfferDetails(false);
       setShowOfferDeclineComment(false);
@@ -888,8 +899,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error declining offer:', error);
-      // The verification gate opens its own screen: no "failed" on top of it.
-      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToDeclineOffer')));
+      offerActionFailed(error, 'chat.failedToDeclineOffer');
     } finally {
       setActionBusy(false);
     }
@@ -1020,13 +1030,12 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
     setActionBusy(true);
     try {
-      await apiService.acceptDeal(counterOfferData.dealId, currentUser.id);
+      await apiService.acceptDeal(counterOfferData.dealId, currentUser.id, offerSeen(counterOfferDeal));
       setShowCounterOfferDetails(false);
       fetchMessages();
     } catch (error) {
       console.error('Error accepting counter-offer:', error);
-      // The verification gate opens its own screen: no "failed" on top of it.
-      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToAcceptCounterOffer')));
+      offerActionFailed(error, 'chat.failedToAcceptCounterOffer');
     } finally {
       setActionBusy(false);
     }
@@ -1045,15 +1054,14 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
 
     setActionBusy(true);
     try {
-      await apiService.declineDeal(counterOfferData.dealId, currentUser.id, declineComment);
+      await apiService.declineDeal(counterOfferData.dealId, currentUser.id, declineComment, offerSeen(counterOfferDeal));
       setShowCounterOfferDetails(false);
       setShowDeclineComment(false);
       setDeclineComment('');
       fetchMessages();
     } catch (error) {
       console.error('Error declining counter-offer:', error);
-      // The verification gate opens its own screen: no "failed" on top of it.
-      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToDeclineCounterOffer')));
+      offerActionFailed(error, 'chat.failedToDeclineCounterOffer');
     } finally {
       setActionBusy(false);
     }
@@ -1173,6 +1181,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
     try {
       await apiService.counterDeal(dealId, {
         profileId: currentUser.id,
+        offerSeen: offerSeen(selectedOffer),
         fee: feeValue,
         currency: reviewData.currency,
         additionalTerms: counterExtras(reviewData.extras, dealExtras(selectedOffer)),
@@ -1188,8 +1197,7 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
       fetchMessages();
     } catch (error) {
       console.error('Error submitting counter-offer:', error);
-      // The verification gate opens its own screen: no "failed" on top of it.
-      if (!isVerificationGate(error)) appAlert(serverErrorText(error, t, t('chat.failedToSubmitCounterOffer')));
+      offerActionFailed(error, 'chat.failedToSubmitCounterOffer');
     } finally {
       setActionBusy(false);
     }
@@ -2570,24 +2578,8 @@ const ChatScreen = ({ user, onClose, onOpenProfile, openDeal = null, onOpenDealH
             </div>
             <div className="modal-footer">
               {selectedOffer && !selectedOffer.isHistoricalView && (selectedOffer.status === 'PENDING' || selectedOffer.status === 'NEGOTIATING') &&
-               (() => {
-                 // Determine who can respond: the party who did NOT send the last offer
-                 const offerHistory = selectedOffer.offerHistory || [];
-                 const lastOffer = offerHistory.length > 0 ? offerHistory[offerHistory.length - 1] : null;
-                 if (lastOffer) {
-                   // Counter-offer exists: the other party can respond
-                   return lastOffer.offeredBy !== currentUser.id;
-                 }
-                 // No counter-offers: the recipient (not initiator) can respond
-                 const isArtistOrAgent = selectedOffer.artist?.id === currentUser.id ||
-                   (currentUser.role === 'AGENT' && selectedOffer.bookedArtistId &&
-                    currentUser.representingArtists?.some(a => a.profileId === selectedOffer.bookedArtistId)) ||
-                   (currentUser.role === 'AGENT' && selectedOffer.artist?.id &&
-                    currentUser.representingArtists?.some(a => a.profileId === selectedOffer.artist.id));
-                 const isVenue = selectedOffer.venue?.id === currentUser.id;
-                 const isInitiator = selectedOffer.initiator?.id === currentUser.id;
-                 return (isArtistOrAgent || isVenue) && !isInitiator;
-               })() ? (
+               (selectedOffer.venueId === currentUser.id || isArtistSideForDeal(selectedOffer, currentUser))
+               && !lastOfferIsOurs(selectedOffer, currentUser) ? (
                 // Show Decline/Review/Accept for the party who can respond
                 showOfferDeclineComment ? (
                   <div className="decline-comment-container">

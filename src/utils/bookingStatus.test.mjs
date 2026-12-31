@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingStatusLine, canMarkPayment, wasAgreed } from './bookingStatus.js';
+import { lastOfferIsOurs, offerSeen, bookingStatusLine, canMarkPayment, wasAgreed } from './bookingStatus.js';
 
 const t = (key, vars = {}) => `${key}|${Object.entries(vars).map(([k, v]) => `${k}=${v}`).join(',')}`;
 const artist = { id: 'A', role: 'ARTIST' };
@@ -126,4 +126,25 @@ test('an offer its tagged venue turned down was never agreed; a cancelled bookin
   assert.equal(wasAgreed({ ...declined, acceptedAt: '2026-12-01' }), true);
   assert.equal(wasAgreed({ ...declined, eventVenueStatus: 'APPROVED', cancelledById: 'x' }), true);
   assert.equal(wasAgreed({ ...base, status: 'PENDING' }), false);
+});
+
+test('the counter of an agent who left still belongs to the artist side', () => {
+  const deal = { ...base, status: 'NEGOTIATING', bookedArtistId: null, agentId: null, offerHistory: [{ offeredBy: 'V', fee: 800 }, { offeredBy: 'EX', fee: 900 }] };
+  assert.equal(lastOfferIsOurs(deal, artist), true);
+  assert.equal(lastOfferIsOurs(deal, booker), false);
+  assert.equal(bookingStatusLine(deal, artist, t).mine, false);
+});
+
+test('without a history the first offer is the initiator\'s', () => {
+  const deal = { ...base, status: 'PENDING', offerHistory: [], initiatorId: 'V' };
+  assert.equal(lastOfferIsOurs(deal, artist), false);
+  assert.equal(lastOfferIsOurs(deal, booker), true);
+});
+
+test('the offer on screen is named by its newest entry, and only when the screen has the history', () => {
+  assert.equal(offerSeen({ id: 'd', offerHistory: [{ createdAt: 'a' }, { createdAt: 'b' }] }), 'b');
+  assert.equal(offerSeen({ id: 'd', offerHistory: [] }), 'first');
+  assert.equal(offerSeen({ id: 'd', offerHistory: [{ fee: 1 }] }), 'first');
+  // A chat card's deal has no history, and a deal that failed to load has no id: not checked.
+  for (const deal of [{ id: 'd' }, { offerHistory: [] }, null]) assert.equal(offerSeen(deal), undefined);
 });

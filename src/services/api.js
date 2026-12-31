@@ -1633,21 +1633,22 @@ class ApiService {
     return this.handleResponse(response);
   }
 
-  async acceptDeal(dealId, profileId) {
+  // `offerSeen` (utils/bookingStatus.js): the offer on the member's screen.
+  async acceptDeal(dealId, profileId, offerSeen) {
     const response = await fetch(`${API_URL}/deals/${dealId}/accept`, {
       method: 'PUT',
       headers: this.getHeaders(),
-      body: JSON.stringify({ profileId })
+      body: JSON.stringify({ profileId, offerSeen })
     });
 
     return this.handleResponse(response);
   }
 
-  async declineDeal(dealId, profileId, reason) {
+  async declineDeal(dealId, profileId, reason, offerSeen) {
     const response = await fetch(`${API_URL}/deals/${dealId}/decline`, {
       method: 'PUT',
       headers: this.getHeaders(),
-      body: JSON.stringify({ profileId, reason })
+      body: JSON.stringify({ profileId, reason, offerSeen })
     });
 
     return this.handleResponse(response);
@@ -1658,6 +1659,17 @@ class ApiService {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(counterData)
+    });
+
+    return this.handleResponse(response);
+  }
+
+  // Takes back a counter-offer nobody answered: the offer before it stands again.
+  async withdrawCounter(dealId, profileId) {
+    const response = await fetch(`${API_URL}/deals/${dealId}/withdraw-counter`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ profileId })
     });
 
     return this.handleResponse(response);
