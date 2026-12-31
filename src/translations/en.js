@@ -2102,7 +2102,7 @@ const en = {
     visibilitySaveFailed: 'Could not update calendar visibility. Please try again.',
     datesSaveFailed: "Could not save that change to your open dates. Please try again.",
     endBeforeStart: 'End date cannot be before start date. Please adjust your dates.',
-    tripGone: "This trip was removed meanwhile. The list now shows what is there",
+    tripGone: "This trip has since been deleted. The list is now up to date",
     scheduleOverlap: 'This travel schedule overlaps with an existing schedule. Please choose different dates.',
     saveScheduleFailed: 'Failed to save schedule. Please try again.',
     removeScheduleFailed: 'Failed to remove schedule. Please try again.',
